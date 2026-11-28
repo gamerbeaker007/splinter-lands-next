@@ -14,6 +14,15 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v1.51.3] - 2026-11-28
+
+### Added
+
+- **Tract analysis:** Filter deed cards by players in the selected tract
+  without changing the tract statistics.
+
+---
+
 ## [v1.51.2] - 2026-11-28
 
 ### Added

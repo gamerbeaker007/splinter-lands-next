@@ -9,8 +9,10 @@ import { WorksiteType } from "@/types/planner/primitives";
 import { ProductionPoints } from "@/types/productionPoints";
 import {
   Alert,
+  Autocomplete,
   Box,
   LinearProgress,
+  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
@@ -31,6 +33,7 @@ type ZoomKey = "small" | "medium" | "large";
 export default function TractAnalysisPage() {
   const [selectedRegion, setSelectedRegion] = useState<number | "">("");
   const [selectedTract, setSelectedTract] = useState<number | "">("");
+  const [selectedPlayers, setSelectedPlayers] = useState<string[]>([]);
   const {
     cardDetails,
     loading: cardLoading,
@@ -59,10 +62,12 @@ export default function TractAnalysisPage() {
   const handleRegionChange = (value: number) => {
     setSelectedRegion(value);
     setSelectedTract(""); // Reset tract when region changes
+    setSelectedPlayers([]);
   };
 
   const handleTractChange = (value: number) => {
     setSelectedTract(value);
+    setSelectedPlayers([]);
   };
 
   if (cardLoading) {
@@ -144,6 +149,18 @@ export default function TractAnalysisPage() {
   );
 
   const hasDataLoaded = cardDetails && tractData && deeds && deeds.length > 0;
+  const playerOptions = Array.from(
+    new Set(deeds.flatMap((deed) => (deed.player ? [deed.player] : [])))
+  ).sort((a, b) => a.localeCompare(b));
+  const activePlayers = selectedPlayers.filter((player) =>
+    playerOptions.includes(player)
+  );
+  const visibleDeeds =
+    activePlayers.length === 0
+      ? deeds
+      : deeds.filter(
+          (deed) => deed.player && activePlayers.includes(deed.player)
+        );
 
   return (
     <>
@@ -207,26 +224,39 @@ export default function TractAnalysisPage() {
               </Box>
             </Box>
           )}
-          {hasDataLoaded && isLargeUp && (
-            <Box sx={{ display: "flex", justifyContent: "left", mb: 2 }}>
-              <ToggleButtonGroup
-                color="primary"
-                exclusive
-                value={lgZoom}
-                onChange={handleZoomChange}
-                aria-label="Zoom controls"
+          {hasDataLoaded && (
+            <Box sx={{ mb: 2 }}>
+              <Autocomplete
+                multiple
+                options={playerOptions}
+                value={activePlayers}
+                onChange={(_, players) => setSelectedPlayers(players)}
                 size="small"
-              >
-                <ToggleButton value="small" aria-label="Small zoom">
-                  Small
-                </ToggleButton>
-                <ToggleButton value="medium" aria-label="Medium zoom">
-                  Medium
-                </ToggleButton>
-                <ToggleButton value="large" aria-label="Large zoom">
-                  Large
-                </ToggleButton>
-              </ToggleButtonGroup>
+                sx={{ maxWidth: 400, mb: 2 }}
+                renderInput={(params) => (
+                  <TextField {...params} label="Filter deed cards by player" />
+                )}
+              />
+              {isLargeUp && (
+                <ToggleButtonGroup
+                  color="primary"
+                  exclusive
+                  value={lgZoom}
+                  onChange={handleZoomChange}
+                  aria-label="Zoom controls"
+                  size="small"
+                >
+                  <ToggleButton value="small" aria-label="Small zoom">
+                    Small
+                  </ToggleButton>
+                  <ToggleButton value="medium" aria-label="Medium zoom">
+                    Medium
+                  </ToggleButton>
+                  <ToggleButton value="large" aria-label="Large zoom">
+                    Large
+                  </ToggleButton>
+                </ToggleButtonGroup>
+              )}
             </Box>
           )}
 
@@ -239,7 +269,7 @@ export default function TractAnalysisPage() {
             }}
           >
             {hasDataLoaded
-              ? deeds.map((deed) => (
+              ? visibleDeeds.map((deed) => (
                   <Box
                     key={deed.plot_id}
                     sx={{
