@@ -1,6 +1,7 @@
 "use client";
 
 import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
+import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import {
   affinities,
   buildings,
@@ -249,6 +250,7 @@ export default function BuildingProductionCalculator() {
             helperText="Enter boosted PP per hour available to this building from its workers and applicable bonuses. Work-order level discounts are applied to the PP cost."
           />
         </Box>
+        <BuildingLevelInfo level={buildingLevel} />
         {buildingId === "mill" ? (
           <Alert severity="info" sx={{ mt: 2 }}>
             Select one food output per simulation. Higher-level Mills can have

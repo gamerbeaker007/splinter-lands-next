@@ -12,6 +12,7 @@ import {
   type BuildingId,
 } from "@/lib/shared/buildings/building-data";
 import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
+import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import {
   Alert,
   Box,
@@ -267,6 +268,10 @@ export default function BuildingCostCalculator({ mode }: Props) {
             helperText="Enter base PP per hour. Construction and level-up time use base plot PP, before card and plot bonuses."
           />
         </Box>
+        {mode === "upgrade" && (
+          <BuildingLevelInfo level={currentLevel} label="Current building" />
+        )}
+        <BuildingLevelInfo level={targetLevel} label="Target building" />
       </Paper>
 
       <Paper variant="outlined" sx={{ p: 2 }}>

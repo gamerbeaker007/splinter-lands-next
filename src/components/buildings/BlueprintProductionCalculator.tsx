@@ -1,6 +1,7 @@
 "use client";
 
 import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
+import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import {
   affinities,
   buildings,
@@ -174,6 +175,7 @@ export default function BlueprintProductionCalculator() {
             helperText="Enter boosted PP per hour available to the Runology Tower from its workers and applicable bonuses."
           />
         </Box>
+        <BuildingLevelInfo level={towerLevel} label="Runology Tower" />
       </Paper>
 
       <Paper variant="outlined" sx={{ p: 2 }}>

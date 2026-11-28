@@ -14,6 +14,15 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v1.51.1] - 2026-11-28
+
+### Added
+
+- **Building calculators:** Show worker slots and base PP caps for selected
+  building levels, including the effect of foreman limits.
+
+---
+
 ## [v1.51.0] - 2026-11-28
 
 ### Added
