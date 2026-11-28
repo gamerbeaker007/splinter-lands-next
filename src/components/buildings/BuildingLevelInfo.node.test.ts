@@ -9,7 +9,9 @@ describe("BuildingLevelInfo", () => {
     [3, 30, "60,000"],
     [5, 50, "100,000"],
   ])("shows the level %i worker and base PP limits", (level, slots, cap) => {
-    const markup = renderToStaticMarkup(createElement(BuildingLevelInfo, { level }));
+    const markup = renderToStaticMarkup(
+      createElement(BuildingLevelInfo, { level })
+    );
 
     expect(markup).toContain(`${slots} worker slots`);
     expect(markup).toContain(`base PP cap of ${cap}`);
