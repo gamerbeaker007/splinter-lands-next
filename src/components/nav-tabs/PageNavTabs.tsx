@@ -15,6 +15,7 @@ type PageNavItem = {
   key: string;
   label: string;
   path: string;
+  image?: string;
 };
 
 type PageNavTabsProps = {
@@ -63,6 +64,26 @@ export default function PageNavTabs({
     }
   };
 
+  const pageLabel = (page: PageNavItem, size = 24) => (
+    <Box display="flex" alignItems="center" gap={0.75}>
+      {page.image && (
+        <Box
+          component="img"
+          src={page.image}
+          alt=""
+          aria-hidden="true"
+          sx={{
+            width: size,
+            height: size,
+            objectFit: "contain",
+            flexShrink: 0,
+          }}
+        />
+      )}
+      <span>{page.label}</span>
+    </Box>
+  );
+
   return (
     <Box
       sx={{
@@ -90,8 +111,8 @@ export default function PageNavTabs({
             }}
           >
             {pages.map((page) => (
-              <MenuItem key={page.key} value={page.label}>
-                {page.label}
+              <MenuItem key={page.key} value={page.label} sx={{ gap: 1 }}>
+                {pageLabel(page, 30)}
               </MenuItem>
             ))}
           </Select>
@@ -108,7 +129,11 @@ export default function PageNavTabs({
           }}
         >
           {pages.map((page) => (
-            <GlowingTab key={page.key} label={page.label} />
+            <GlowingTab
+              key={page.key}
+              label={pageLabel(page)}
+              sx={{ textTransform: "none" }}
+            />
           ))}
         </Tabs>
       )}

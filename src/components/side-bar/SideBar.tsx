@@ -14,7 +14,14 @@ import {
   Typography,
 } from "@mui/material";
 import { useState } from "react";
-import { FiDatabase, FiHome, FiMap, FiMenu, FiUsers } from "react-icons/fi";
+import {
+  FiBox,
+  FiDatabase,
+  FiHome,
+  FiMap,
+  FiMenu,
+  FiUsers,
+} from "react-icons/fi";
 import { GrPlan } from "react-icons/gr";
 import { MdOutlineLeaderboard } from "react-icons/md";
 import { RiPlantLine } from "react-icons/ri";
@@ -23,6 +30,7 @@ import Link from "../ui/LinkWrapper";
 const links = [
   { href: "/", label: "Home", icon: <FiHome /> },
   { href: "/resource/conversion", label: "Resource", icon: <FiDatabase /> },
+  { href: "/buildings", label: "Buildings", icon: <FiBox /> },
   {
     href: "/region-overview/activity",
     label: "Region Overview",

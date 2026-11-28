@@ -14,6 +14,24 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v1.51.0] - 2026-11-28
+
+### Added
+
+- **Buildings:** Added an image-led overview and calculators for construction,
+  upgrades, production, and blueprints, plus a worksites reference page with PP
+  time estimates.
+
+### Changed
+
+- **Building calculators:** Clarified base vs. boosted PP, organized production
+  as parameters → work order → resources → output/time, showed level-up
+  work-order discounts, and limited Mill simulations to one output.
+- **Navigation and imagery:** Added Buildings to the home page and menu, centered
+  the home tile artwork, and used the provided blueprint image.
+
+---
+
 ## [v1.50.0] - 2026-11-28
 
 ### Added
