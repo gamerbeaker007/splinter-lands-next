@@ -14,6 +14,15 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v1.51.2] - 2026-11-28
+
+### Added
+
+- **Region and tract analysis:** Add player dashboard links to the top player
+  and tax owner lists.
+
+---
+
 ## [v1.51.1] - 2026-11-28
 
 ### Added

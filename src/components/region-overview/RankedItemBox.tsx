@@ -1,9 +1,11 @@
+import { PlayerDashboardLink } from "@/components/region-overview/PlayerDashboardLink";
 import { Box, Divider, Typography } from "@mui/material";
 
 interface RankedItemBoxProps {
   rank: number;
   value: string | number;
   subValue?: string | number | undefined;
+  player?: string | null;
   otherSubValues?: (string | number | undefined)[];
   showDivider?: boolean;
   highlight?: boolean;
@@ -13,6 +15,7 @@ export const RankedItemBox: React.FC<RankedItemBoxProps> = ({
   rank,
   value,
   subValue,
+  player,
   otherSubValues,
   showDivider = true,
   highlight = false,
@@ -54,7 +57,8 @@ export const RankedItemBox: React.FC<RankedItemBoxProps> = ({
             fontSize={12}
             sx={{ wordBreak: "break-word" }}
           >
-            {subValue} {subValues}
+            {subValue}
+            {player && <PlayerDashboardLink player={player} />} {subValues}
           </Typography>
         </Box>
       </Box>

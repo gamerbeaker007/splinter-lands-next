@@ -20,7 +20,7 @@ export function TopCaptureRateList({
 }: TopCaptureRateListProps) {
   const owners: {
     captureRate: number;
-    player: string;
+    player: string | null;
     regionUid: string;
     tractNumber?: number;
     plotNumber?: number;
@@ -30,7 +30,7 @@ export function TopCaptureRateList({
     if (type === "castle" && region.castleOwner.captureRate !== undefined) {
       owners.push({
         captureRate: region.castleOwner.captureRate,
-        player: region.castleOwner.player ?? "unknown",
+        player: region.castleOwner.player ?? null,
         regionUid: region.castleOwner.regionUid,
         tractNumber: region.castleOwner.tractNumber,
         plotNumber: region.castleOwner.plotNumber,
@@ -41,7 +41,7 @@ export function TopCaptureRateList({
         if (owner.captureRate !== undefined) {
           owners.push({
             captureRate: owner.captureRate,
-            player: owner.player ?? "unknown",
+            player: owner.player ?? null,
             regionUid: owner.regionUid,
             tractNumber: owner.tractNumber,
             plotNumber: owner.plotNumber,
@@ -82,7 +82,8 @@ export function TopCaptureRateList({
             key={`ranked-box-${o.regionUid}-${o.tractNumber ?? "NA"}`}
             rank={i + 1}
             value={`${(o.captureRate * 100).toFixed(1)}%`}
-            subValue={o.player}
+            subValue={o.player ?? "unknown"}
+            player={o.player}
             otherSubValues={[o.regionUid, o.tractNumber, o.plotNumber]}
           />
         ))}

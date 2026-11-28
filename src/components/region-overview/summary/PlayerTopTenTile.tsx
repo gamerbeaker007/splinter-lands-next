@@ -37,6 +37,7 @@ export default function PlayerTopTenTile({ players }: Props) {
               rank={idx + 1}
               value={formatCompactNumber(value, { maximumFractionDigits: 2 })}
               subValue={player}
+              player={player === "Unknown" ? null : player}
             />
           ))}
         </Paper>

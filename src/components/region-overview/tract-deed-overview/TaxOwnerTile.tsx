@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { PlayerDashboardLink } from "@/components/region-overview/PlayerDashboardLink";
 import {
   land_castle_icon_url,
   land_keep_icon_url,
@@ -35,9 +36,14 @@ export default function TaxOwnerTile({ player, worksiteType }: Props) {
                     height={32}
                   />
                 </Avatar>
-                {player}
               </Box>
             </Tooltip>
+            <Box display="flex" alignItems="center">
+              {player}
+              {player && player !== "Unknown" && (
+                <PlayerDashboardLink player={player} />
+              )}
+            </Box>
           </Box>
         </Paper>
       </Box>

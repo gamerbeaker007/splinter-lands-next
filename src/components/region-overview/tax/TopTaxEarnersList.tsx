@@ -21,7 +21,7 @@ export function TopTaxEarnersList({
 }: TopTaxEarnersListProps) {
   const earners: {
     totalDEC: number;
-    player: string;
+    player: string | null;
     regionUid: string;
     tractNumber?: number;
     plotNumber?: number;
@@ -36,7 +36,7 @@ export function TopTaxEarnersList({
       if (totalDEC > 0) {
         earners.push({
           totalDEC,
-          player: region.castleOwner.player ?? "unknown",
+          player: region.castleOwner.player ?? null,
           regionUid: region.castleOwner.regionUid,
           tractNumber: region.castleOwner.tractNumber,
           plotNumber: region.castleOwner.plotNumber,
@@ -52,7 +52,7 @@ export function TopTaxEarnersList({
           const owner = tract.keepOwner;
           earners.push({
             totalDEC,
-            player: owner.player ?? "unknown",
+            player: owner.player ?? null,
             regionUid: owner.regionUid,
             tractNumber: owner.tractNumber,
             plotNumber: owner.plotNumber,
@@ -94,7 +94,8 @@ export function TopTaxEarnersList({
             key={`ranked-box-${e.regionUid}-${e.tractNumber ?? "NA"}`}
             rank={i + 1}
             value={e.totalDEC.toFixed(2)}
-            subValue={e.player}
+            subValue={e.player ?? "unknown"}
+            player={e.player}
             otherSubValues={[e.regionUid, e.tractNumber, e.plotNumber]}
           />
         ))}
