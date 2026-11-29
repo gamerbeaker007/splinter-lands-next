@@ -2,6 +2,7 @@
 
 import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
 import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
+import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
   affinities,
   buildings,
@@ -187,30 +188,11 @@ export default function BlueprintProductionCalculator() {
           gridTemplateColumns={{ xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }}
           gap={2}
         >
-          <FormControl fullWidth>
-            <InputLabel id="blueprint-building-label">Blueprint for</InputLabel>
-            <Select
-              labelId="blueprint-building-label"
-              label="Blueprint for"
-              value={buildingId}
-              renderValue={() => (
-                <BuildingImageLabel
-                  image={building.image}
-                  label={building.name}
-                  size={32}
-                />
-              )}
-              onChange={(event) =>
-                setBuildingId(event.target.value as BuildingId)
-              }
-            >
-              {buildings.map((item) => (
-                <MenuItem key={item.id} value={item.id}>
-                  <BuildingImageLabel image={item.image} label={item.name} />
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+          <BuildingToggleGroup
+            label="Blueprint for"
+            value={buildingId}
+            onChange={setBuildingId}
+          />
           <FormControl fullWidth>
             <InputLabel id="blueprint-level-label">Blueprint level</InputLabel>
             <Select

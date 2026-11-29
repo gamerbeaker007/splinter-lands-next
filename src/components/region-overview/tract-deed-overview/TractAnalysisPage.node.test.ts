@@ -7,9 +7,9 @@ const mocks = vi.hoisted(() => ({
   stateIndex: 0,
   options: [] as string[],
   value: [] as string[],
-  changePlayers: (_players: string[]) => {},
-  changeRegion: (_region: number) => {},
-  changeTract: (_tract: number) => {},
+  changePlayers: vi.fn<(players: string[]) => void>(),
+  changeRegion: vi.fn<(region: number) => void>(),
+  changeTract: vi.fn<(tract: number) => void>(),
   deeds: [
     { plot_id: 1, deed_uid: "1", player: "bob" },
     { plot_id: 2, deed_uid: "2", player: "alice" },
@@ -59,7 +59,9 @@ vi.mock("@mui/material", () => {
     }) => {
       mocks.options = options;
       mocks.value = value;
-      mocks.changePlayers = (players) => onChange(null, players);
+      mocks.changePlayers.mockImplementation((players) =>
+        onChange(null, players)
+      );
       return null;
     },
   };
@@ -102,8 +104,8 @@ vi.mock("./RegionTractSelector", () => ({
     onRegionChange: (value: number) => void;
     onTractChange: (value: number) => void;
   }) => {
-    mocks.changeRegion = onRegionChange;
-    mocks.changeTract = onTractChange;
+    mocks.changeRegion.mockImplementation(onRegionChange);
+    mocks.changeTract.mockImplementation(onTractChange);
     return null;
   },
 }));

@@ -30,16 +30,16 @@ export default function Home() {
         </Box>
         <Box sx={defaultBoxStyle}>
           <DefaultPageTile
-            title="Buildings"
-            href="/buildings"
-            image={"/images/buildings/arcane_dispensary.webp"}
+            title="Region Overview"
+            href="/region-overview"
+            image={"/images/home/regionOverview.png"}
           />
         </Box>
         <Box sx={defaultBoxStyle}>
           <DefaultPageTile
-            title="Region Overview"
-            href="/region-overview"
-            image={"/images/home/regionOverview.png"}
+            title="Buildings"
+            href="/buildings"
+            image={"/images/buildings/arcane_dispensary.webp"}
           />
         </Box>
         <Box sx={defaultBoxStyle}>

@@ -2,6 +2,7 @@
 
 import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
 import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
+import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
   affinities,
   buildings,
@@ -134,37 +135,19 @@ export default function BuildingProductionCalculator() {
           gridTemplateColumns={{ xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }}
           gap={2}
         >
-          <FormControl fullWidth>
-            <InputLabel id="production-building-label">Building</InputLabel>
-            <Select
-              labelId="production-building-label"
-              label="Building"
-              value={buildingId}
-              renderValue={() => (
-                <BuildingImageLabel
-                  image={building.image}
-                  label={building.name}
-                  size={32}
-                />
-              )}
-              onChange={(event) => {
-                const nextBuilding = event.target.value as BuildingId;
-                setBuildingId(nextBuilding);
-                const firstProduct = productionItems.find(
-                  (item) =>
-                    item.building === nextBuilding &&
-                    item.unlocksAt <= buildingLevel
-                );
-                setProductNames(firstProduct ? [firstProduct.name] : []);
-              }}
-            >
-              {buildings.map((item) => (
-                <MenuItem key={item.id} value={item.id}>
-                  <BuildingImageLabel image={item.image} label={item.name} />
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+          <BuildingToggleGroup
+            label="Building"
+            value={buildingId}
+            onChange={(nextBuilding) => {
+              setBuildingId(nextBuilding);
+              const firstProduct = productionItems.find(
+                (item) =>
+                  item.building === nextBuilding &&
+                  item.unlocksAt <= buildingLevel
+              );
+              setProductNames(firstProduct ? [firstProduct.name] : []);
+            }}
+          />
           <FormControl fullWidth>
             <InputLabel id="production-level-label">Building level</InputLabel>
             <Select

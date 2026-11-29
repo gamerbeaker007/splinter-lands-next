@@ -1,5 +1,8 @@
 "use client";
 
+import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
+import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
+import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
   affinities,
   buildingImageSrc,
@@ -11,15 +14,13 @@ import {
   type AffinityId,
   type BuildingId,
 } from "@/lib/shared/buildings/building-data";
-import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
-import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import {
   Alert,
   Box,
   FormControl,
   InputLabel,
-  Link as MuiLink,
   MenuItem,
+  Link as MuiLink,
   Paper,
   Select,
   Stack,
@@ -146,57 +147,11 @@ export default function BuildingCostCalculator({ mode }: Props) {
           gridTemplateColumns={{ xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }}
           gap={2}
         >
-          <FormControl fullWidth>
-            <InputLabel id="building-type-label">Building</InputLabel>
-            <Select
-              labelId="building-type-label"
-              label="Building"
-              value={buildingId}
-              renderValue={() => (
-                <BuildingImageLabel
-                  image={building.image}
-                  label={building.name}
-                  size={32}
-                />
-              )}
-              onChange={(event) =>
-                setBuildingId(event.target.value as BuildingId)
-              }
-            >
-              {buildings.map((item) => (
-                <MenuItem key={item.id} value={item.id}>
-                  <BuildingImageLabel image={item.image} label={item.name} />
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <FormControl fullWidth>
-            <InputLabel id="building-affinity-label">Plot affinity</InputLabel>
-            <Select
-              labelId="building-affinity-label"
-              label="Plot affinity"
-              value={affinityId}
-              renderValue={() => (
-                <BuildingImageLabel
-                  image={productionImages[affinity.food]}
-                  label={`${affinity.name} (${affinity.food})`}
-                  size={32}
-                />
-              )}
-              onChange={(event) =>
-                setAffinityId(event.target.value as AffinityId)
-              }
-            >
-              {affinities.map((item) => (
-                <MenuItem key={item.id} value={item.id}>
-                  <BuildingImageLabel
-                    image={productionImages[item.food]}
-                    label={`${item.name} (${item.terrains})`}
-                  />
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+          <BuildingToggleGroup
+            label="Building"
+            value={buildingId}
+            onChange={setBuildingId}
+          />
           {mode === "upgrade" && (
             <FormControl fullWidth>
               <InputLabel id="current-level-label">Current level</InputLabel>
@@ -257,6 +212,34 @@ export default function BuildingCostCalculator({ mode }: Props) {
                 ))}
             </Select>
           </FormControl>
+          <FormControl fullWidth>
+            <InputLabel id="building-affinity-label">Plot affinity</InputLabel>
+            <Select
+              labelId="building-affinity-label"
+              label="Plot affinity"
+              value={affinityId}
+              renderValue={() => (
+                <BuildingImageLabel
+                  image={productionImages[affinity.food]}
+                  label={`${affinity.name} (${affinity.food})`}
+                  size={32}
+                />
+              )}
+              onChange={(event) =>
+                setAffinityId(event.target.value as AffinityId)
+              }
+            >
+              {affinities.map((item) => (
+                <MenuItem key={item.id} value={item.id}>
+                  <BuildingImageLabel
+                    image={productionImages[item.food]}
+                    label={`${item.name} (${item.terrains})`}
+                  />
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
           <TextField
             fullWidth
             type="number"

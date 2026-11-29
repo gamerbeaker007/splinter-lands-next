@@ -14,6 +14,16 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v1.52.0] - 2026-11-29
+
+### Changed
+
+- **Building calculators:** Replace building dropdowns with uniform,
+  single-select image buttons.
+- **Home:** Move Buildings after Region Overview.
+
+---
+
 ## [v1.51.3] - 2026-11-28
 
 ### Added
