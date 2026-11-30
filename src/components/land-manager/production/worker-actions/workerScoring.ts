@@ -132,7 +132,7 @@ export interface PlotProjection {
   produce: ResourceAmount[];
   /** Consumed resource(s) per hour (amount in resource units, e.g. GRAIN/IRON). */
   consume: ResourceAmount[];
-  netDEC: number;
+  netDEC: number | null;
   rationingLite: boolean;
   captureRate: number | null;
 }

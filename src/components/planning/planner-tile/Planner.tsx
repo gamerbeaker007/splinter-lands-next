@@ -7,6 +7,7 @@ import {
   calcTotalPP,
   calcTotemChancePerHour,
 } from "@/lib/frontend/utils/plannerCalcs";
+import { CalculationUnavailableError } from "@/lib/shared/costCalc";
 import { determineBcxCap, determineLandBoosts } from "@/lib/utils/cardUtil";
 import { getDeedImg } from "@/lib/utils/deedUtil";
 import { DeedComplete } from "@/types/deed";
@@ -23,6 +24,7 @@ import {
   DeedType,
   deedTypeOptions,
   MagicType,
+  isPlannerWorksite,
   PlotPlannerData,
   PlotRarity,
   PlotStatus,
@@ -35,11 +37,18 @@ import {
 } from "@/types/planner";
 import { LowestMarketData } from "@/types/planner/market/market";
 import { Prices, SplPriceData } from "@/types/price";
-import { ProductionInfo } from "@/types/productionInfo";
+import { PlannerProductionInfo } from "@/types/productionInfo";
 import { RegionTax } from "@/types/regionTax";
 import { SplCardDetails } from "@/types/splCardDetails";
 import { Card, Item } from "@/types/stakedAssets";
-import { Box, capitalize, Paper, Stack, Typography } from "@mui/material";
+import {
+  Alert,
+  Box,
+  capitalize,
+  Paper,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import SlotEditor from "../card-editor/SlotEditor";
 import { PlannerControls } from "../deed-editor/PlanningControls";
@@ -70,7 +79,7 @@ export type Props = {
   spsRatio: number;
   regionTax: RegionTax[] | null;
   marketData: LowestMarketData | null;
-  onPlanChange: (info: ProductionInfo) => void;
+  onPlanChange: (info: PlannerProductionInfo | null) => void;
   /** Plot id to auto-import on mount (deep link: /planning?plot=<id>). */
   importPlotId?: number;
 };
@@ -109,6 +118,7 @@ export default function Planner({
     })),
   });
   const [runiImgUrl, setRuniImgUrl] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
 
   const imgUrl = useMemo(
     () =>
@@ -137,27 +147,33 @@ export default function Planner({
     return calcCaptureRate(plot.worksiteType, totalBoostedPP);
   }, [plot.worksiteType, totalBoostedPP]);
 
-  const productionInfo = useMemo(
-    () =>
-      calcProductionInfo(
-        totalBasePP,
-        totalBoostedPP,
-        plot,
-        prices,
-        spsRatio,
-        regionTax,
-        captureRate
-      ),
-    [
-      totalBasePP,
-      totalBoostedPP,
-      plot,
-      prices,
-      spsRatio,
-      regionTax,
-      captureRate,
-    ]
-  );
+  const { productionInfo, productionError } = useMemo(() => {
+    try {
+      return {
+        productionInfo: calcProductionInfo(
+          totalBasePP,
+          totalBoostedPP,
+          plot,
+          prices,
+          spsRatio,
+          regionTax,
+          captureRate
+        ),
+        productionError: null,
+      };
+    } catch (error) {
+      if (!(error instanceof CalculationUnavailableError)) throw error;
+      return { productionInfo: null, productionError: error.message };
+    }
+  }, [
+    totalBasePP,
+    totalBoostedPP,
+    plot,
+    prices,
+    spsRatio,
+    regionTax,
+    captureRate,
+  ]);
 
   const totemChance = useMemo(() => {
     return calcTotemChancePerHour(plot.worksiteType, totalBasePP);
@@ -347,6 +363,13 @@ export default function Planner({
     const importedDeedType = deed.deed_type?.toLowerCase() ?? "bog";
     const importedMagic = deed.magic_type ?? "fire";
     const importedWorksite = deed.worksite_type?.trim() || "Grain Farm"; // fallback to grain farm when empty
+    if (!isPlannerWorksite(importedWorksite)) {
+      setImportError(
+        `Cannot import ${importedWorksite}: this worksite is no longer supported by the planner.`
+      );
+      return;
+    }
+    setImportError(null);
     const importedTotem = findTotem(deed);
     const importedTitle = findTitle(deed);
     const importedRuni = findRuni(deed);
@@ -490,6 +513,8 @@ export default function Planner({
 
   return (
     <Stack spacing={2}>
+      {importError && <Alert severity="warning">{importError}</Alert>}
+      {productionError && <Alert severity="warning">{productionError}</Alert>}
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Stack
           direction={{ xs: "column", sm: "row" }}
@@ -587,16 +612,20 @@ export default function Planner({
           pos={{ x: "770px", y: "20px", w: "250px" }}
         />
 
-        <ResourceOutput
-          worksiteType={plot.worksiteType}
-          productionInfo={productionInfo}
-          pos={{ x: "770px", y: "195px" }}
-        />
-        <DECOutput
-          worksiteType={plot.worksiteType}
-          productionInfo={productionInfo}
-          pos={{ x: "910px", y: "195px" }}
-        />
+        {productionInfo && (
+          <ResourceOutput
+            worksiteType={plot.worksiteType}
+            productionInfo={productionInfo}
+            pos={{ x: "770px", y: "195px" }}
+          />
+        )}
+        {productionInfo && (
+          <DECOutput
+            worksiteType={plot.worksiteType}
+            productionInfo={productionInfo}
+            pos={{ x: "910px", y: "195px" }}
+          />
+        )}
 
         <Box
           sx={{

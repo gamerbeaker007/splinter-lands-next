@@ -5,6 +5,7 @@ import { resourceChartColor } from "@/components/resource/resourceChartColor";
 import { Box } from "@mui/material";
 import { Layout, ScatterData } from "plotly.js";
 import React from "react";
+import { WORKSITE_MINT_RATES } from "@/lib/shared/statics";
 
 interface Props {
   data: ResourceHubMetrics[];
@@ -13,8 +14,10 @@ interface Props {
 export const ResourceFactorChart: React.FC<Props> = ({ data }) => {
   const filteredData = data
     .filter(
-      (d) =>
-        ["WOOD", "STONE", "IRON"].includes(d.token_symbol) &&
+      (d): d is ResourceHubMetrics & { factor: number } =>
+        d.token_symbol !== "GRAIN" &&
+        d.token_symbol !== "ORE" &&
+        Object.hasOwn(WORKSITE_MINT_RATES, d.token_symbol) &&
         typeof d.factor === "number" &&
         Number.isFinite(d.factor)
     )
@@ -23,21 +26,26 @@ export const ResourceFactorChart: React.FC<Props> = ({ data }) => {
       factor: parseFloat(d.factor.toFixed(2)),
     }));
 
-  const traces: Partial<ScatterData>[] = ["WOOD", "STONE", "IRON"].map(
-    (symbol) => {
-      const symbolData = filteredData.filter((d) => d.token_symbol === symbol);
-      return {
-        x: symbolData.map((d) => d.date),
-        y: symbolData.map((d) => d.factor),
-        mode: "lines+markers",
-        type: "scatter",
-        name: symbol,
-        line: { color: resourceChartColor(symbol) },
-        marker: { size: 6 },
-        hovertemplate: `<b>%{x}</b><br>${symbol} factor: %{y}<extra></extra>`,
-      };
-    }
+  const symbols = Object.keys(WORKSITE_MINT_RATES).filter(
+    (symbol) =>
+      symbol !== "GRAIN" &&
+      symbol !== "ORE" &&
+      filteredData.some((d) => d.token_symbol === symbol)
   );
+
+  const traces: Partial<ScatterData>[] = symbols.map((symbol) => {
+    const symbolData = filteredData.filter((d) => d.token_symbol === symbol);
+    return {
+      x: symbolData.map((d) => d.date),
+      y: symbolData.map((d) => d.factor),
+      mode: "lines+markers",
+      type: "scatter",
+      name: symbol,
+      line: { color: resourceChartColor(symbol) },
+      marker: { size: 6 },
+      hovertemplate: `<b>%{x}</b><br>${symbol} factor: %{y}<extra></extra>`,
+    };
+  });
 
   const layout: Partial<Layout> = {
     title: { text: "Grain factor" },

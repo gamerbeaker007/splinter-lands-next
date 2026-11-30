@@ -17,7 +17,13 @@ export function computeResourceSupplyOverview(
 ): ResourceSupplyOverview {
   const resourceMap: ResourceSupplyOverview["resource"] = {};
   const supplyMap = new Map(
-    supply.map((s) => [s.resource, Number(s.total_supply)])
+    supply.map((s) => [
+      s.resource,
+      {
+        region: Number(s.in_region ?? s.total_supply),
+        lp: s.in_lp === null ? null : Number(s.in_lp),
+      },
+    ])
   );
   const tradeHubSupplyMap = new Map(
     tradeHubSupply.map((s) => [s.token_symbol, Number(s.resource_quantity)])
@@ -37,8 +43,9 @@ export function computeResourceSupplyOverview(
     // Set overview for all producing resources (will exclude TAX)
     if (PRODUCING_RESOURCES.includes(token)) {
       resourceMap[token] = {
-        supply: supplyMap.get(token) || 0,
-        trade_hub_supply: tradeHubSupplyMap.get(token) || 0,
+        supply: supplyMap.get(token)?.region ?? 0,
+        trade_hub_supply:
+          supplyMap.get(token)?.lp ?? tradeHubSupplyMap.get(token) ?? 0,
         daily_production,
         daily_consume: 0, // will be filed later
         consumes,

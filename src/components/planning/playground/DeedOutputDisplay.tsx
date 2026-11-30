@@ -47,6 +47,17 @@ export default function DeedOutputDisplay({
     const resource =
       selectedWorksite && resourceWorksiteMap[selectedWorksite as WorksiteType];
 
+    if (
+      selectedWorksite === "Aura Lab" ||
+      selectedWorksite === "Research Hut"
+    ) {
+      return {
+        produce: "Unavailable",
+        consume: "Unavailable",
+        boostedPP: 0,
+        capped: false,
+      };
+    }
     if (!resource) {
       return { produce: "-", consume: "-", boostedPP: 0, capped: false };
     }
@@ -84,6 +95,7 @@ export default function DeedOutputDisplay({
       essence: 0,
       research: 0,
       totems: 0,
+      AURA: 0,
     };
 
     const captureRate = calcCaptureRate(plotData.worksiteType, totalBoostedPP);

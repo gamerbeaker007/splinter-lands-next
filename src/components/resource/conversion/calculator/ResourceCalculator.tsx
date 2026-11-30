@@ -1,6 +1,5 @@
 "use client";
 
-import AuraPriceBox from "@/components/resource/conversion/calculator/AuraPriceBox";
 import { ResourcePresets } from "@/components/resource/conversion/calculator/ResourcePresets";
 import { useResourceConversion } from "@/components/resource/conversion/calculator/userResourceConversion";
 import { ResourceIconToggleGroup } from "@/components/resource/ResourceIconToggleGroup";
@@ -121,6 +120,13 @@ export function ResourceCalculator() {
             Failed to fetch prices: {error}
           </Alert>
         )}
+        {prices &&
+          !Number.isFinite(prices.AURA) &&
+          selectedResources.includes("AURA") && (
+            <Alert severity="warning">
+              AURA price is unavailable: its trade hub pool has no liquidity.
+            </Alert>
+          )}
 
         <Box>
           <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
@@ -183,15 +189,11 @@ export function ResourceCalculator() {
           }}
         >
           <AlertTitle sx={{ fontWeight: "bold" }}>Info</AlertTitle>
-          For natural resources, the 10% Trade Hub fee is included in the
+          Trade Hub prices, including AURA, include the 10% fee in the
           calculations.
-          {"\n"}
-          For AURA, the value is estimated based on the price of the Midnight
-          Potion.
         </Alert>
       </Box>
       <Box display="flex" flexDirection="row" flexWrap={"wrap"} gap={2}>
-        <AuraPriceBox prices={prices} loading={loading} />
         {/* Price Impact Calculator - Separate data source */}
         <PriceImpactCalculatorWrapper />
       </Box>

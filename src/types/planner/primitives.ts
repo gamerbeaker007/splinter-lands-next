@@ -296,6 +296,14 @@ export const worksiteTypeOptions = [
 
 export type WorksiteType = (typeof worksiteTypeOptions)[number];
 
+export const plannerWorksiteTypeOptions = worksiteTypeOptions.filter(
+  (worksite) => worksite !== "Research Hut" && worksite !== "Aura Lab"
+);
+
+export function isPlannerWorksite(worksite: string): boolean {
+  return plannerWorksiteTypeOptions.includes(worksite);
+}
+
 export const resourceWorksiteMap: Record<
   WorksiteType,
   Exclude<Resource, "VOUCHER" | "DEC">

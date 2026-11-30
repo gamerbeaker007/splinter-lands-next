@@ -5,7 +5,7 @@
 // Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
 
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
   output   = "../src/generated/prisma"
 }
 
@@ -31,7 +31,9 @@ model Active {
 model ResourceSupply {
   date         DateTime @db.Date
   resource     String
-  total_supply BigInt
+  total_supply Decimal  @db.Decimal(65, 30)
+  in_region    Decimal? @db.Decimal(65, 30)
+  in_lp        Decimal? @db.Decimal(65, 30)
 
   @@id([date, resource])
   @@map("resource_supply")
@@ -47,6 +49,7 @@ model ResourceTracking {
   cost_per_h_wood         Float?
   cost_per_h_stone        Float?
   cost_per_h_iron         Float?
+  costs_per_hour          Json?
 
   @@id([date, token_symbol])
   @@map("resource_tracking")
@@ -72,8 +75,9 @@ model ResourceHubMetrics {
   // Added By myself
   dec_price        Float
   dec_usd_value    Float
-  grain_equivalent Float
-  factor           Float
+  grain_equivalent Float?
+  factor           Float?
+  is_external_resource Boolean?
 
   @@id([date, token_symbol])
   @@map("resource_hub_metrics")
@@ -84,14 +88,17 @@ model PlayerProductionSummary {
   total_harvest_pp        Float
   total_base_pp_after_cap Float
   count                   Int
-  total_dec               Float
-  dec_grain               Float  @default(0)
-  dec_wood                Float  @default(0)
-  dec_stone               Float  @default(0)
-  dec_iron                Float  @default(0)
-  dec_research            Float  @default(0)
-  dec_aura                Float  @default(0)
-  dec_sps                 Float  @default(0)
+  total_dec               Float?
+  dec_grain               Float? @default(0)
+  dec_wood                Float? @default(0)
+  dec_stone               Float? @default(0)
+  dec_iron                Float? @default(0)
+  dec_research            Float? @default(0)
+  dec_aura                Float? @default(0)
+  dec_sps                 Float? @default(0)
+  net_resources           Json?
+  dec_resources           Json?
+  unpriced_resources      String[] @default([])
 
   @@map("player_production_summary")
 }
@@ -135,14 +142,36 @@ model Deed {
   created_block_num        Int?
   created_tx               String?
   worksite_type            String?
+  structure_type           String?
+  project_type             String?
+  building_type            String?
   time_crystal_value       Int?
   rarity_sort_value        Int?
   is_construction          Boolean?
 
   worksiteDetail WorksiteDetail?
   stakingDetail  StakingDetail?
+  buildingDetail BuildingDetail?
 
   @@map("deed")
+}
+
+model BuildingDetail {
+  deed_uid                    String   @id
+  id                          Int
+  building_type               String?
+  project_type                String?
+  is_construction             Boolean?
+  building_dec_staked         Float?
+  is_building_active          Boolean?
+  building_level              Int?
+  specializations             Json?
+  construction_specialization Json?
+  has_work_orders             Boolean?
+
+  deed Deed @relation(fields: [deed_uid], references: [deed_uid], onDelete: Cascade)
+
+  @@map("building_detail")
 }
 
 model WorksiteDetail {
@@ -260,6 +289,8 @@ model StakingDetail {
   manager                            String?
   active_land_project_id             Int?
   has_completed_first_project        Boolean?
+  building_dec_staked                Float?
+  foreman_base_pp_cap                Float?
   red_biome_modifier                 Float?
   blue_biome_modifier                Float?
   white_biome_modifier               Float?

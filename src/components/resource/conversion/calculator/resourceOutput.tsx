@@ -4,8 +4,8 @@ import { Box, Skeleton, Stack, Tooltip, Typography } from "@mui/material";
 import Image from "next/image";
 
 type Props = {
-  dec: number;
-  sps: number;
+  dec: number | null;
+  sps: number | null;
   decExtra: number;
   loading?: boolean;
 };
@@ -34,7 +34,7 @@ export function ResourceOutput({ dec, sps, decExtra, loading = false }: Props) {
         ) : (
           <Stack direction="row" spacing={0.5} alignItems={"center"}>
             <Typography fontWeight="bold">
-              {(dec + decExtra).toFixed(3)}
+              {dec === null ? "N/A" : (dec + decExtra).toFixed(3)}
             </Typography>
             {decExtra > 0 && (
               <Tooltip
@@ -70,7 +70,9 @@ export function ResourceOutput({ dec, sps, decExtra, loading = false }: Props) {
             sx={{ borderRadius: 1 }}
           />
         ) : (
-          <Typography fontWeight="bold">{sps.toFixed(2)}</Typography>
+          <Typography fontWeight="bold">
+            {sps === null ? "N/A" : sps.toFixed(2)}
+          </Typography>
         )}
       </Box>
     </Stack>

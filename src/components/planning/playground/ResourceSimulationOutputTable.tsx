@@ -1,8 +1,11 @@
 import { Resource } from "@/constants/resource/resource";
 import { formatCompactNumber } from "@/lib/formatters";
-import { PRODUCING_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import {
+  PLANNER_PRODUCING_RESOURCES,
+  RESOURCE_ICON_MAP,
+} from "@/lib/shared/statics";
 import { PlaygroundSummary } from "@/types/playgroundOutput";
-import { Box, Paper, Typography } from "@mui/material";
+import { Alert, Box, Paper, Typography } from "@mui/material";
 import Image from "next/image";
 
 type OutputTableProps = {
@@ -32,13 +35,19 @@ export default function ResourceSimulationOutputTable({
   comparisonOutputs,
 }: OutputTableProps) {
   const minColumnWidth = 80;
-  const gridTemplate = `140px repeat(${PRODUCING_RESOURCES.length}, minmax(${minColumnWidth}px, 1fr))`;
+  const gridTemplate = `140px repeat(${PLANNER_PRODUCING_RESOURCES.length}, minmax(${minColumnWidth}px, 1fr))`;
 
   return (
     <Paper sx={{ p: 2, mb: 2 }}>
       <Typography variant="h6" gutterBottom>
         {title}
       </Typography>
+      {outputs.unsupportedWorksites > 0 && (
+        <Alert severity="warning">
+          {outputs.unsupportedWorksites} plot(s) have unsupported worksites and
+          are excluded from production totals.
+        </Alert>
+      )}
       <Box
         sx={{
           border: "1px solid",
@@ -62,20 +71,24 @@ export default function ResourceSimulationOutputTable({
           }}
         >
           <Typography fontWeight={600}>Metric</Typography>
-          {PRODUCING_RESOURCES.map((res) => (
+          {PLANNER_PRODUCING_RESOURCES.map((res) => (
             <Box
               key={res}
               display="flex"
               justifyContent="left"
               alignItems="center"
             >
-              <Image
-                src={RESOURCE_ICON_MAP[res]}
-                alt={res}
-                width={25}
-                height={25}
-                style={{ display: "block" }}
-              />
+              {res === "ORE" ? (
+                <Typography fontWeight={600}>ORE</Typography>
+              ) : (
+                <Image
+                  src={RESOURCE_ICON_MAP[res]}
+                  alt={res}
+                  width={25}
+                  height={25}
+                  style={{ display: "block" }}
+                />
+              )}
             </Box>
           ))}
         </Box>
@@ -104,8 +117,8 @@ export default function ResourceSimulationOutputTable({
               {label}
             </Typography>
 
-            {PRODUCING_RESOURCES.map((res) => {
-              const data = outputs.perResource[res as Resource] || {
+            {PLANNER_PRODUCING_RESOURCES.map((res) => {
+              const data = outputs.perResource[res as Resource | "ORE"] || {
                 pp: 0,
                 produced: 0,
                 consumed: 0,
@@ -124,7 +137,7 @@ export default function ResourceSimulationOutputTable({
               let diff: number | null = null;
               if (comparisonOutputs) {
                 const comparisonData = comparisonOutputs.perResource[
-                  res as Resource
+                  res as Resource | "ORE"
                 ] || {
                   pp: 0,
                   produced: 0,

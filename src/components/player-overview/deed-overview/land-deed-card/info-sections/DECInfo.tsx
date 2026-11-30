@@ -15,7 +15,6 @@ type Props = {
 };
 
 function tooltipContent(
-  resource: string,
   totalConsumeSell: number,
   totalConsumeBuy: number,
   totalProduceSell: number,
@@ -124,13 +123,6 @@ function tooltipContent(
         when you don&#39;t already own the inputs.
       </Typography>
       <Divider sx={{ my: 1 }} />
-      {resource === "AURA" && (
-        <Typography variant="caption" color="text.secondary">
-          📌 <strong>Note:</strong> For <strong>AURA</strong>, produced price is
-          based on Midnight Potion estimation and may not reflect actual market
-          price.
-        </Typography>
-      )}
     </Box>
   );
 }
@@ -192,7 +184,6 @@ export const DECInfo: React.FC<Props> = ({
         <Box display="inline-flex" alignItems="center" gap={0.2}>
           <Tooltip
             title={tooltipContent(
-              resource,
               totalConsumeSell,
               totalConsumeBuy,
               totalProduceSell,
@@ -221,7 +212,7 @@ export const DECInfo: React.FC<Props> = ({
           </Typography>
         </Box>
 
-        {resource !== "AURA" && includeFee && (
+        {includeFee && (
           <Typography variant="caption" color="gray" fontSize={fontSize}>
             {isTax ? "" : "(incl. hub fee)"}
           </Typography>

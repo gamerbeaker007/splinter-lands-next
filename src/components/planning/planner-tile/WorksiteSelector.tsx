@@ -6,7 +6,8 @@ import {
   PlotStatus,
   worksiteIconMap,
   WorksiteType,
-  worksiteTypeOptions,
+  plannerWorksiteTypeOptions,
+  isPlannerWorksite,
 } from "@/types/planner";
 import {
   Box,
@@ -37,6 +38,7 @@ export function isAllowed(
   deedType: DeedType,
   plotStatus: PlotStatus
 ): boolean {
+  if (!isPlannerWorksite(worksite)) return false;
   // Forts are only valid on kingdom plots
   if (FORTS.has(worksite)) return plotStatus === "kingdom";
 
@@ -58,7 +60,10 @@ export function WorksiteSelector({
   const { x = "0px", y = "0px", w = "auto" } = pos || {};
 
   const allowedOptions = useMemo(
-    () => worksiteTypeOptions.filter((w) => isAllowed(w, deedType, plotStatus)),
+    () =>
+      plannerWorksiteTypeOptions.filter((w) =>
+        isAllowed(w, deedType, plotStatus)
+      ),
     [deedType, plotStatus]
   );
 
@@ -67,8 +72,9 @@ export function WorksiteSelector({
     if (!isAllowed(value, deedType, plotStatus)) {
       // Pick the first allowed option according to fallbackPriority
       const next =
-        worksiteTypeOptions.find((w) => isAllowed(w, deedType, plotStatus)) ??
-        allowedOptions[0]; // safety fallback
+        plannerWorksiteTypeOptions.find((w) =>
+          isAllowed(w, deedType, plotStatus)
+        ) ?? allowedOptions[0]; // safety fallback
       if (next && next !== value) onChange(next);
     }
   }, [value, deedType, plotStatus, onChange, allowedOptions]);
@@ -145,7 +151,7 @@ export function WorksiteSelector({
             },
           }}
         >
-          {worksiteTypeOptions.map((v) => {
+          {plannerWorksiteTypeOptions.map((v) => {
             const allowed = isAllowed(v, deedType, plotStatus);
 
             return (

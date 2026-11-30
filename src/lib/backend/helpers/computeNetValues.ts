@@ -18,6 +18,13 @@ export function computeNetValues(
       0
     );
 
+    if (amount === 0) {
+      dec_net[resource] = 0;
+      continue;
+    }
+    if (!Number.isFinite(unitPrices[res])) {
+      throw new Error(`Missing DEC price for ${res}`);
+    }
     const decValue = unitPrices[res] * amount;
     dec_net[resource] = decValue;
     total_dec += decValue;

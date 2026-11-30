@@ -31,8 +31,8 @@ export function ResourceFactorSection() {
           Resource Factor Graph
         </Typography>
         <Typography variant="body1">
-          This chart shows the relative value of each resource compared to
-          Grain, based on the official whitepaper.
+          This chart compares market prices with the relative worksite mint
+          rates in the official whitepaper.
         </Typography>
         <Typography variant="body2">
           <strong>Grain:</strong> 0.02
@@ -41,7 +41,14 @@ export function ResourceFactorSection() {
           <br />
           <strong>Stone:</strong> 0.002 — <em>1 Stone = 10 Grain</em>
           <br />
-          <strong>Iron:</strong> 0.0005 — <em>1 Iron = 40 Grain</em>
+          <strong>Magical resources:</strong> 0.001 —{" "}
+          <em>1 resource = 20 Grain</em>
+          <br />
+          <strong>Essence and Trifoil:</strong> 0.0001 —{" "}
+          <em>1 resource = 200 Grain</em>
+          <br />
+          <strong>Ore:</strong> 0.0005 total ore per PP per hour. Ore is a
+          random mixture, so an individual ore production factor is unavailable.
         </Typography>
         <Box marginTop={2}>
           {tradeHubMetrics ? (

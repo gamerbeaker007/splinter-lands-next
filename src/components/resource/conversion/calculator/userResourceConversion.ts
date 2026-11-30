@@ -16,7 +16,14 @@ export function useResourceConversion(
   prices: Prices | null
 ) {
   const dec_total = useMemo(() => {
-    if (!prices) return 0;
+    if (!prices) return null;
+    if (
+      selectedResources.includes("AURA") &&
+      resourcesInput.AURA !== 0 &&
+      !Number.isFinite(prices.AURA)
+    ) {
+      return null;
+    }
     return CALCULATOR_RESOURCES.reduce((sum, res) => {
       if (!selectedResources.includes(res)) return sum;
       const amount = resourcesInput[res] || 0;
@@ -25,7 +32,7 @@ export function useResourceConversion(
   }, [resourcesInput, selectedResources, mode, prices]);
 
   const sps_amount = useMemo(() => {
-    if (!prices) return 0;
+    if (!prices || dec_total === null) return null;
     return (dec_total + decExtra) / prices.SPS;
   }, [dec_total, decExtra, prices]);
 

@@ -1,6 +1,10 @@
 import logger, { logError } from "@/lib/backend/log/logger.server";
 import { prisma } from "@/lib/prisma";
-import { calcCostsV2, determineRecipe } from "@/lib/shared/costCalc";
+import {
+  calcCostsV2,
+  determineRecipe,
+  parseResourceRecipe,
+} from "@/lib/shared/costCalc";
 import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
 
 async function computeAndStoreResource(
@@ -52,7 +56,8 @@ async function computeAndStoreResource(
           isConstruction,
           rationing,
           liteRationing,
-          determineRecipe(resource),
+          parseResourceRecipe(deed.worksiteDetail?.resource_recipe) ??
+            determineRecipe(resource),
           grainReqPerHour
         );
 
@@ -74,6 +79,7 @@ async function computeAndStoreResource(
       cost_per_h_wood: costs.WOOD || 0,
       cost_per_h_stone: costs.STONE || 0,
       cost_per_h_iron: costs.IRON || 0,
+      costs_per_hour: costs,
     };
 
     await prisma.resourceTracking.upsert({
@@ -83,6 +89,7 @@ async function computeAndStoreResource(
     });
   } catch (err) {
     logError(`❌ Failed to compute resource for ${key}`, err);
+    throw err;
   }
 }
 
@@ -90,10 +97,16 @@ export async function computeAndStoreResourceProduction(today: Date) {
   logger.info(`⌛ --- Start computeAndStoreResourceProduction...`);
 
   try {
+    const activeResources = await prisma.worksiteDetail.findMany({
+      distinct: ["token_symbol"],
+      select: { token_symbol: true },
+    });
+    const resources = new Set([
+      ...PRODUCING_RESOURCES,
+      ...activeResources.map(({ token_symbol }) => token_symbol),
+    ]);
     await Promise.all(
-      PRODUCING_RESOURCES.map((resource) =>
-        computeAndStoreResource(today, resource)
-      )
+      [...resources].map((resource) => computeAndStoreResource(today, resource))
     );
 
     await computeAndStoreResource(today, "TAX", "CASTLE");
@@ -104,5 +117,6 @@ export async function computeAndStoreResourceProduction(today: Date) {
     );
   } catch (err) {
     logError("❌ Resource production batch failed", err);
+    throw err;
   }
 }

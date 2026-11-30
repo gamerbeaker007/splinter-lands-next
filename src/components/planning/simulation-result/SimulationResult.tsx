@@ -1,53 +1,54 @@
 "use client";
 
 import TaxSimulationWarning from "@/components/planning/output/TaxSimulationWarning";
-import { Resource, RESOURCES } from "@/constants/resource/resource";
+import { RESOURCES } from "@/constants/resource/resource";
 import { formatCompactNumber } from "@/lib/formatters";
-import { PRODUCING_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
-import { ProductionInfo } from "@/types/productionInfo";
+import {
+  PLANNER_PRODUCING_RESOURCES,
+  RESOURCE_ICON_MAP,
+} from "@/lib/shared/statics";
+import { PlannerProductionInfo } from "@/types/productionInfo";
 import { Box, Paper, Typography } from "@mui/material";
 import Image from "next/image";
 import SPSWarning from "../output/SPSWarning";
 
-type ResultProps = { items: ProductionInfo[] };
+type ResultProps = { items: PlannerProductionInfo[] };
 
-const makeZeroMap = (): Record<Resource, number> =>
-  Object.fromEntries(RESOURCES.map((r) => [r, 0])) as Record<Resource, number>;
+const makeZeroMap = (): Record<string, number> =>
+  Object.fromEntries([...RESOURCES, "ORE"].map((r) => [r, 0]));
 
 export function SimulationResult({ items }: ResultProps) {
-  const consumed: Record<Resource, number> = makeZeroMap();
-  const produced: Record<Resource, number> = makeZeroMap();
+  const consumed = makeZeroMap();
+  const produced = makeZeroMap();
 
   const containsTax = items.find((p) => p.resource === "TAX") != null;
 
   for (const it of items) {
     for (const c of it.consume ?? []) {
       if (it.resource === "TAX") continue;
-      if (c?.resource && PRODUCING_RESOURCES.includes(c.resource)) {
+      if (c?.resource && PLANNER_PRODUCING_RESOURCES.includes(c.resource)) {
         consumed[c.resource] += c.amount ?? 0;
       }
     }
 
     for (const p of it.produce ?? []) {
-      if (p?.resource && PRODUCING_RESOURCES.includes(p.resource)) {
+      if (p?.resource && PLANNER_PRODUCING_RESOURCES.includes(p.resource)) {
         produced[p.resource] += p.amount ?? 0;
       }
     }
   }
 
-  const netPerResource: Record<Resource, number> = makeZeroMap();
-  for (const r of PRODUCING_RESOURCES) {
-    const key = r as Resource;
-    netPerResource[key] = (produced[key] ?? 0) - (consumed[key] ?? 0);
+  const netPerResource = makeZeroMap();
+  for (const r of PLANNER_PRODUCING_RESOURCES) {
+    netPerResource[r] = (produced[r] ?? 0) - (consumed[r] ?? 0);
   }
 
-  const totalNetDEC = items.reduce(
-    (acc, it) => acc + (Number.isFinite(it.netDEC) ? it.netDEC! : 0),
-    0
-  );
+  const totalNetDEC = items.some((it) => it.netDEC === null)
+    ? null
+    : items.reduce((acc, it) => acc + (it.netDEC ?? 0), 0);
 
   const minColumnWidth = 80;
-  const gridTemplate = `140px repeat(${PRODUCING_RESOURCES.length}, minmax(${minColumnWidth}px, 1fr))`;
+  const gridTemplate = `140px repeat(${PLANNER_PRODUCING_RESOURCES.length}, minmax(${minColumnWidth}px, 1fr))`;
   const netColor = (v: number) =>
     v > 0 ? "success.main" : v < 0 ? "error.main" : "text.primary";
 
@@ -80,20 +81,24 @@ export function SimulationResult({ items }: ResultProps) {
           }}
         >
           <Typography fontWeight={600}>Metric</Typography>
-          {PRODUCING_RESOURCES.map((res) => (
+          {PLANNER_PRODUCING_RESOURCES.map((res) => (
             <Box
               key={res}
               display="flex"
               justifyContent="left"
               alignItems="left"
             >
-              <Image
-                src={RESOURCE_ICON_MAP[res]}
-                alt={res}
-                width={25}
-                height={25}
-                style={{ display: "block" }}
-              />
+              {res === "ORE" ? (
+                <Typography fontWeight={600}>ORE</Typography>
+              ) : (
+                <Image
+                  src={RESOURCE_ICON_MAP[res]}
+                  alt={res}
+                  width={25}
+                  height={25}
+                  style={{ display: "block" }}
+                />
+              )}
               {res === "SPS" && <SPSWarning />}
               {res === "GRAIN" && containsTax && <TaxSimulationWarning />}
             </Box>
@@ -123,8 +128,8 @@ export function SimulationResult({ items }: ResultProps) {
               {label}
             </Typography>
 
-            {PRODUCING_RESOURCES.map((res) => {
-              const r = res as Resource;
+            {PLANNER_PRODUCING_RESOURCES.map((res) => {
+              const r = res;
               const c = consumed[r] ?? 0;
               const p = produced[r] ?? 0;
               const n = netPerResource[r] ?? 0;
@@ -153,8 +158,16 @@ export function SimulationResult({ items }: ResultProps) {
       <Box display="flex" alignItems="center" m={2}>
         <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
           Total Net DEC:&nbsp;
-          <Box component="span" sx={{ color: netColor(totalNetDEC) }}>
-            {formatCompactNumber(totalNetDEC, { maximumFractionDigits: 2 })}
+          <Box
+            component="span"
+            sx={{
+              color:
+                totalNetDEC === null ? "text.secondary" : netColor(totalNetDEC),
+            }}
+          >
+            {totalNetDEC === null
+              ? "Unavailable (ore mix varies)"
+              : formatCompactNumber(totalNetDEC, { maximumFractionDigits: 2 })}
           </Box>
         </Typography>
         <Image

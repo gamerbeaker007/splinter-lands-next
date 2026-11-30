@@ -1,0 +1,154 @@
+import { beforeEach, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  findMany: vi.fn(),
+  getPrices: vi.fn(),
+  deleteMany: vi.fn(),
+  createMany: vi.fn(),
+  transaction: vi.fn(),
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    deed: { findMany: mocks.findMany },
+    playerProductionSummary: {
+      deleteMany: mocks.deleteMany,
+      createMany: mocks.createMany,
+    },
+    $transaction: mocks.transaction,
+  },
+}));
+vi.mock("@/lib/backend/helpers/resourcePrices", () => ({
+  getResourceDECPrices: mocks.getPrices,
+}));
+vi.mock("@/lib/backend/log/logger.server", () => ({
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+
+import { computeAndStorePlayerProduction } from "./resourcePlayerProduction";
+
+function deed(
+  player: string,
+  token: string,
+  rewards: number,
+  options?: {
+    structure?: string;
+    recipe?: { symbol: string; qty: number }[];
+    region?: string;
+  }
+) {
+  return {
+    player,
+    region_uid: options?.region ?? "region",
+    structure_type: options?.structure ?? null,
+    worksiteDetail: {
+      token_symbol: token,
+      rewards_per_hour: rewards,
+      resource_recipe: options?.recipe ?? [],
+      grain_req_per_hour: 0,
+      site_efficiency: 1,
+      is_construction: false,
+    },
+    stakingDetail: { total_base_pp_after_cap: 10, total_harvest_pp: 20 },
+  };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.transaction.mockResolvedValue([]);
+});
+
+it("stores new resource production and recipe costs and values them when priced", async () => {
+  mocks.findMany.mockResolvedValue([
+    deed("player", "SEED", 10, { region: "one" }),
+    deed("player", "WOOD", 2, {
+      region: "two",
+      recipe: [{ symbol: "SEED", qty: 0.1 }],
+    }),
+  ]);
+  mocks.getPrices.mockResolvedValue({ SEED: 2, WOOD: 3 });
+
+  await computeAndStorePlayerProduction(new Date("2026-11-30"));
+
+  expect(mocks.getPrices).toHaveBeenCalledWith(
+    expect.arrayContaining(["SEED", "WOOD"]),
+    { requireLiquidity: true }
+  );
+  const [row] = mocks.createMany.mock.calls[0][0].data;
+  expect(row.net_resources.SEED).toBeCloseTo(7.9);
+  expect(row.dec_resources.SEED).toBeCloseTo(15.8);
+  expect(row.dec_wood).toBeCloseTo(5.4);
+  expect(row.total_dec).toBeCloseTo(21.2);
+  expect(row.unpriced_resources).toEqual([]);
+  expect(mocks.transaction).toHaveBeenCalledOnce();
+});
+
+it("saves unpriced new resources and mixed ore without affecting other players", async () => {
+  mocks.findMany.mockResolvedValue([
+    deed("unpriced", "AURA", 1),
+    deed("unpriced", "ESSENCE", 2),
+    deed("miner", "IRON", 5, { structure: "Ore Mine" }),
+    deed("priced", "WOOD", 4),
+  ]);
+  mocks.getPrices.mockResolvedValue({ WOOD: 2 });
+
+  await computeAndStorePlayerProduction(new Date("2026-11-30"));
+
+  const rows = mocks.createMany.mock.calls[0][0].data;
+  const unpriced = rows.find(
+    (row: { player: string }) => row.player === "unpriced"
+  );
+  expect(unpriced.net_resources.ESSENCE).toBeCloseTo(1.8);
+  expect(unpriced.dec_resources.ESSENCE).toBeNull();
+  expect(unpriced.dec_aura).toBeNull();
+  expect(unpriced.total_dec).toBeNull();
+  expect(unpriced.unpriced_resources).toEqual(
+    expect.arrayContaining(["AURA", "ESSENCE"])
+  );
+  const miner = rows.find((row: { player: string }) => row.player === "miner");
+  expect(miner.net_resources.ORE).toBeCloseTo(4.5);
+  expect(miner.dec_resources.ORE).toBeNull();
+  expect(miner.dec_iron).toBe(0);
+  expect(miner.total_dec).toBeNull();
+  const priced = rows.find(
+    (row: { player: string }) => row.player === "priced"
+  );
+  expect(priced.total_dec).toBeCloseTo(7.2);
+  expect(priced.unpriced_resources).toEqual([]);
+});
+
+it("includes every newly observed worksite resource", async () => {
+  const resources = [
+    "SEED",
+    "ESSENCE",
+    "STORM",
+    "SOUL",
+    "SPARKSTONE",
+    "VIRTULIUM",
+    "HELIO",
+  ];
+  mocks.findMany.mockResolvedValue(
+    resources.map((resource) => deed("player", resource, 1))
+  );
+  mocks.getPrices.mockResolvedValue({});
+
+  await computeAndStorePlayerProduction(new Date("2026-11-30"));
+
+  const [row] = mocks.createMany.mock.calls[0][0].data;
+  for (const resource of resources) {
+    expect(row.net_resources[resource]).toBeCloseTo(0.9);
+    expect(row.dec_resources[resource]).toBeNull();
+    expect(row.unpriced_resources).toContain(resource);
+  }
+});
+
+it("does not replace existing summaries if price loading fails", async () => {
+  mocks.findMany.mockResolvedValue([deed("player", "SEED", 1)]);
+  mocks.getPrices.mockRejectedValue(new Error("pool unavailable"));
+
+  await expect(computeAndStorePlayerProduction(new Date())).rejects.toThrow(
+    "pool unavailable"
+  );
+  expect(mocks.deleteMany).not.toHaveBeenCalled();
+  expect(mocks.transaction).not.toHaveBeenCalled();
+});

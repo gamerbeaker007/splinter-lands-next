@@ -6,7 +6,8 @@ import {
   PlotStatus,
   worksiteIconMap,
   WorksiteType,
-  worksiteTypeOptions,
+  plannerWorksiteTypeOptions,
+  isPlannerWorksite,
 } from "@/types/planner";
 import {
   Box,
@@ -35,6 +36,7 @@ export function isAllowed(
   deedType: DeedType,
   plotStatus: PlotStatus
 ): boolean {
+  if (!isPlannerWorksite(worksite)) return false;
   // Forts are only valid on kingdom plots
   if (FORTS.has(worksite)) return plotStatus === "kingdom";
 
@@ -105,7 +107,12 @@ export function WorksiteIconSelector({
           width: "100%",
         }}
       >
-        {worksiteTypeOptions.map((v) => {
+        {!isPlannerWorksite(value) && (
+          <MenuItem value={value} disabled>
+            {value} (no longer supported)
+          </MenuItem>
+        )}
+        {plannerWorksiteTypeOptions.map((v) => {
           const allowed = isAllowed(v, deedType, plotStatus);
 
           return (

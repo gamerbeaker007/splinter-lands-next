@@ -2,8 +2,8 @@ import {
   calcTotalPP,
   calcProductionInfo,
 } from "@/lib/frontend/utils/plannerCalcs";
-import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
-import { PlotPlannerData, SlotInput } from "@/types/planner";
+import { PLANNER_PRODUCING_RESOURCES } from "@/lib/shared/statics";
+import { isPlannerWorksite, PlotPlannerData, SlotInput } from "@/types/planner";
 import { PlaygroundDeed } from "@/types/playground";
 import { PlaygroundSummary } from "@/types/playgroundOutput";
 import { Prices } from "@/types/price";
@@ -19,7 +19,8 @@ export function calculateSummary(
   > = {};
   let totalBasePP = 0;
   let totalBoostedPP = 0;
-  let totalNetDEC = 0;
+  let totalNetDEC: number | null = 0;
+  let unsupportedWorksites = 0;
 
   const prices = {
     dec: pricesData?.dec || 0,
@@ -33,7 +34,7 @@ export function calculateSummary(
   };
 
   // Initialize all producing resources
-  PRODUCING_RESOURCES.forEach((res) => {
+  PLANNER_PRODUCING_RESOURCES.forEach((res) => {
     perResource[res] = {
       pp: 0,
       produced: 0,
@@ -72,6 +73,11 @@ export function calculateSummary(
     totalBasePP += basePP;
     totalBoostedPP += boostedPP;
 
+    if (!isPlannerWorksite(deed.worksiteType)) {
+      unsupportedWorksites++;
+      return;
+    }
+
     const productionInfo = calcProductionInfo(
       basePP,
       boostedPP,
@@ -82,7 +88,10 @@ export function calculateSummary(
       null // extra captureRate
     );
 
-    totalNetDEC += productionInfo.netDEC;
+    totalNetDEC =
+      totalNetDEC === null || productionInfo.netDEC === null
+        ? null
+        : totalNetDEC + productionInfo.netDEC;
 
     const resource = productionInfo.resource;
     // Add PP to the producing resource
@@ -106,7 +115,7 @@ export function calculateSummary(
   });
 
   // Calculate net for each resource
-  PRODUCING_RESOURCES.forEach((res) => {
+  PLANNER_PRODUCING_RESOURCES.forEach((res) => {
     perResource[res].net =
       perResource[res].produced - perResource[res].consumed;
   });
@@ -116,5 +125,6 @@ export function calculateSummary(
     totalBoostedPP,
     perResource,
     totalNetDEC,
+    unsupportedWorksites,
   };
 }

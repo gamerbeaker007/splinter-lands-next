@@ -68,6 +68,7 @@ export const SPL_VAPI = {
 
   // Resources
   LAND_RESOURCE_LEADERBOARDS: "/land/resources/leaderboards",
+  LAND_RESOURCE_SUPPLY: "/land/resources/supply",
 
   // JWT-authenticated production reads
   LAND_PRODUCTION_OVERVIEW: "/land/resources/production/overview",

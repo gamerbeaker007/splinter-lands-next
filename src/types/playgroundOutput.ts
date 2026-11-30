@@ -4,7 +4,7 @@ export type PlaygroundSummary = {
   totalBasePP: number;
   totalBoostedPP: number;
   perResource: Record<
-    Resource,
+    Resource | "ORE",
     {
       pp: number;
       produced: number;
@@ -12,5 +12,6 @@ export type PlaygroundSummary = {
       net: number;
     }
   >;
-  totalNetDEC: number;
+  totalNetDEC: number | null;
+  unsupportedWorksites: number;
 };

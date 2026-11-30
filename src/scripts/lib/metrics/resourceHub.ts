@@ -1,10 +1,9 @@
-import { Prisma } from "@/generated/prisma/client";
 import { fetchLandResourcesPools } from "@/lib/backend/api/spl/spl-land-api";
 import { getPrices } from "@/lib/backend/api/spl/spl-prices-api";
 import logger from "@/lib/backend/log/logger.server";
 import { prisma } from "@/lib/prisma";
 import { SplLandPool } from "@/types/spl/landPools";
-import { GRAIN_CONVERSION_RATIOS } from "../../../lib/shared/statics";
+import { WORKSITE_MINT_RATES } from "@/lib/shared/statics";
 
 export async function computeAndStoreResourceHubMetrics(today: Date) {
   logger.info(`⌛ --- Start computeAndStoreResourceHubMetrics...`);
@@ -21,7 +20,10 @@ export async function computeAndStoreResourceHubMetrics(today: Date) {
   const grainResource = resources.find(
     (r: { token_symbol: string }) => r.token_symbol === "GRAIN"
   );
-  const grainPrice = grainResource?.resource_price || 0;
+  const grainPrice =
+    grainResource && hasLiquidity(grainResource)
+      ? grainResource.resource_price
+      : 0;
 
   const dataToInsert = resources.map((row: SplLandPool) => {
     const resourcePrice = row.resource_price;
@@ -29,7 +31,8 @@ export async function computeAndStoreResourceHubMetrics(today: Date) {
     const { grainEquivalent, factor } = calculateGrainEquivalentAndFactor(
       resource,
       resourcePrice,
-      grainPrice
+      grainPrice,
+      hasLiquidity(row)
     );
     return {
       date: today,
@@ -51,11 +54,12 @@ export async function computeAndStoreResourceHubMetrics(today: Date) {
       dec_usd_value: decUSDPrice,
       grain_equivalent: grainEquivalent,
       factor: factor,
+      is_external_resource: row.is_external_resource ?? null,
     };
   });
 
   await prisma.resourceHubMetrics.createMany({
-    data: dataToInsert as Prisma.ResourceHubMetricsCreateManyInput[],
+    data: dataToInsert,
     skipDuplicates: true,
   });
 
@@ -64,28 +68,42 @@ export async function computeAndStoreResourceHubMetrics(today: Date) {
   );
 }
 
+function hasLiquidity(pool: SplLandPool): boolean {
+  const resource = Number(pool.resource_quantity);
+  const dec = Number(pool.dec_quantity);
+  return (
+    Number.isFinite(resource) && resource > 0 && Number.isFinite(dec) && dec > 0
+  );
+}
+
 function calculateGrainEquivalentAndFactor(
   tokenSymbol: string,
   resourcePrice: number,
-  grainPrice: number
+  grainPrice: number,
+  hasResourceLiquidity: boolean
 ): { grainEquivalent: number | null; factor: number | null } {
+  if (tokenSymbol === "IRON" || tokenSymbol === "ORE") {
+    return { grainEquivalent: null, factor: null };
+  }
+  if (
+    !Number.isFinite(grainPrice) ||
+    grainPrice <= 0 ||
+    !hasResourceLiquidity ||
+    !Number.isFinite(resourcePrice) ||
+    resourcePrice <= 0
+  ) {
+    return { grainEquivalent: null, factor: null };
+  }
+
   if (tokenSymbol === "GRAIN") {
     return { grainEquivalent: 1, factor: 1 };
   }
 
-  if (!grainPrice || grainPrice <= 0) {
-    logger.warn("⚠️ Grain price is zero or invalid.");
-    return { grainEquivalent: null, factor: null };
-  }
-
-  const conversionRatio = GRAIN_CONVERSION_RATIOS[tokenSymbol];
-  if (!conversionRatio) {
-    logger.warn(`⚠️ Unknown token symbol: ${tokenSymbol}`);
-    return { grainEquivalent: null, factor: null };
-  }
-
   const grainEquivalent = resourcePrice / grainPrice;
-  const factor = grainEquivalent / conversionRatio;
+  const mintRate = WORKSITE_MINT_RATES[tokenSymbol];
+  const factor = mintRate
+    ? (grainEquivalent * mintRate) / WORKSITE_MINT_RATES.GRAIN
+    : null;
 
   return { grainEquivalent, factor };
 }

@@ -45,6 +45,7 @@ function metric(symbol: string, decVolume: number): ResourceHubMetrics {
     dec_usd_value: 1,
     grain_equivalent: 1,
     factor: 1,
+    is_external_resource: null,
   };
 }
 
@@ -105,6 +106,8 @@ describe("resource chart selection", () => {
           metric("WOOD", 1),
           metric("STONE", 1),
           metric("IRON", 1),
+          metric("ORE", 1),
+          metric("SEED", 1),
           metric("NEW", 1),
         ],
       })
@@ -112,11 +115,11 @@ describe("resource chart selection", () => {
     expect(plot.traces.map((trace) => trace.name)).toEqual([
       "WOOD",
       "STONE",
-      "IRON",
+      "SEED",
       "DEC/USD",
       "1.00 (Grain baseline)",
     ]);
-    expect(plot.traces[3].x).toHaveLength(5);
+    expect(plot.traces[3].x).toHaveLength(7);
   });
 
   it("filters pool traces without changing the all-pool total", () => {

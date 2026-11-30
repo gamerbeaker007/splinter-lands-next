@@ -80,7 +80,8 @@ export default function RankingList({
           {currentPlayerData && (
             <Box px={1}>
               <Typography variant="body2" color="secondary.main" fontSize={14}>
-                {currentPlayer} rank: {currentPlayerData[rankingField]}
+                {currentPlayer} rank:{" "}
+                {currentPlayerData[rankingField] ?? "Unavailable"}
               </Typography>
               <Box display={"flex"} flexWrap={"wrap"} alignItems={"center"}>
                 <Typography
@@ -89,7 +90,8 @@ export default function RankingList({
                   alignItems="center"
                   justifyItems={"center"}
                 >
-                  Value: {(currentPlayerData[valueField] as number)?.toFixed(2)}
+                  Value:{" "}
+                  {currentPlayerData[valueField]?.toFixed(2) ?? "Unavailable"}
                 </Typography>
                 {subValueField && (
                   <Typography
@@ -99,7 +101,9 @@ export default function RankingList({
                     ml={0.5}
                     justifyItems={"center"}
                   >
-                    ( {(currentPlayerData[subValueField] as number)?.toFixed(2)}
+                    ({" "}
+                    {currentPlayerData[subValueField]?.toFixed(2) ??
+                      "Unavailable"}
                     )
                   </Typography>
                 )}

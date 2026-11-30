@@ -203,7 +203,8 @@ export async function computeAndStorePlayerCardCollections(today: Date) {
           );
         }
       } catch (err) {
-        console.error(`Failed to fetch card collection for ${player}:`, err);
+        logger.error(`Failed to fetch card collection for ${player}`, err);
+        throw err;
       }
     })
   );

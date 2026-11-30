@@ -1,16 +1,21 @@
+import type { Prisma } from "@/generated/prisma/client";
+
 export type PlayerProductionSummaryEnriched = {
   player: string;
   total_harvest_pp: number;
   total_base_pp_after_cap: number;
   count: number;
-  total_dec: number;
-  dec_grain: number;
-  dec_wood: number;
-  dec_stone: number;
-  dec_iron: number;
-  dec_research: number;
-  dec_aura: number;
-  dec_sps: number;
+  total_dec: number | null;
+  dec_grain: number | null;
+  dec_wood: number | null;
+  dec_stone: number | null;
+  dec_iron: number | null;
+  dec_research: number | null;
+  dec_aura: number | null;
+  dec_sps: number | null;
+  net_resources: Prisma.JsonValue;
+  dec_resources: Prisma.JsonValue;
+  unpriced_resources: string[];
   total_dec_stake_needed?: number;
   total_dec_stake_in_use?: number;
   total_dec_staked?: number;

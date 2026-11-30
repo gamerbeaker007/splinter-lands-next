@@ -2,11 +2,10 @@ import { Deed } from "@/generated/prisma/client";
 import { SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
 import { DeedComplete } from "@/types/deed";
 import { Assets } from "@/types/planner/market/market";
-import { AuraPrices } from "@/types/price";
 import { ResourceSupplyResponse } from "@/types/resourceSupplyResponse";
 import { SplMarketAsset } from "@/types/splMarketAsset";
 import { NotFoundError } from "../../error";
-import logger, { logError } from "../../log/logger.server";
+import logger from "../../log/logger.server";
 import { splLandClient, splServerReads } from "./spl-clients";
 
 /**
@@ -27,13 +26,31 @@ export async function fetchRegionData(region: number) {
   });
 
   const data = res.data?.data;
+  const emptyRegion = Array.isArray(data?.deeds) && data.deeds.length === 0;
+  const isDetailList = (value: unknown) =>
+    Array.isArray(value) || (emptyRegion && value === null);
 
-  if (!data) throw new Error("Invalid response from Splinterlands API");
+  if (
+    res.data?.status !== "success" ||
+    !Array.isArray(data?.deeds) ||
+    !isDetailList(data?.worksite_details) ||
+    !isDetailList(data?.staking_details) ||
+    (data.building_details !== undefined &&
+      !isDetailList(data.building_details))
+  ) {
+    throw new Error(`Invalid region ${region} response from Splinterlands API`);
+  }
 
   return {
-    deeds: data.deeds,
-    worksite_details: data.worksite_details,
-    staking_details: data.staking_details,
+    deeds: data.deeds.map(
+      (deed: Deed & { structure_type?: string | null }) => ({
+        ...deed,
+        worksite_type: deed.worksite_type ?? deed.structure_type ?? null,
+      })
+    ),
+    building_details: data.building_details ?? [],
+    worksite_details: data.worksite_details ?? [],
+    staking_details: data.staking_details ?? [],
   };
 }
 
@@ -60,9 +77,55 @@ export async function fetchResourceSupply(resource: string) {
   const res = await splLandClient.get(url, { params: params });
 
   const data = res.data?.data;
-  if (!data) throw new Error("Invalid response from Splinterlands API");
+  if (res.data?.status !== "success" || !Array.isArray(data)) {
+    throw new Error(
+      "Invalid resource leaderboard response from Splinterlands API"
+    );
+  }
 
-  return Array.isArray(data) ? (data as ResourceSupplyResponse[]) : [];
+  return data as ResourceSupplyResponse[];
+}
+
+export interface LandResourceSupply {
+  symbol: string;
+  in_regions: number;
+  in_LPs: number;
+}
+
+export async function fetchLandResourceSupply(): Promise<LandResourceSupply[]> {
+  const res = await splLandClient.get(SPL_VAPI.LAND_RESOURCE_SUPPLY);
+  const data: unknown = res.data?.data;
+  if (
+    res.data?.status !== "success" ||
+    !Array.isArray(data) ||
+    data.length === 0
+  ) {
+    throw new Error(
+      "Invalid land resource supply response from Splinterlands API"
+    );
+  }
+  const symbols = new Set<string>();
+  for (const row of data) {
+    if (
+      !row ||
+      typeof row !== "object" ||
+      typeof row.symbol !== "string" ||
+      !row.symbol.trim() ||
+      symbols.has(row.symbol) ||
+      typeof row.in_regions !== "number" ||
+      !Number.isFinite(row.in_regions) ||
+      row.in_regions < 0 ||
+      typeof row.in_LPs !== "number" ||
+      !Number.isFinite(row.in_LPs) ||
+      row.in_LPs < 0
+    ) {
+      throw new Error(
+        "Invalid land resource supply row from Splinterlands API"
+      );
+    }
+    symbols.add(row.symbol);
+  }
+  return data as LandResourceSupply[];
 }
 
 export async function fetchAssetsPrices(
@@ -81,47 +144,6 @@ export async function fetchAssetsPrices(
     return data.assets as SplMarketAsset[];
   } catch (error) {
     logger.error("❌ Failed to fetch asset prices:", error);
-    return [];
-  }
-}
-
-export async function getAURAPrices(): Promise<AuraPrices[]> {
-  try {
-    const url = SPL_VAPI.MARKET_LANDING;
-    const params = { assets: "CONSUMABLES" };
-
-    const res = await splLandClient.get(url, { params });
-
-    const assets = res.data?.data?.assets;
-    if (!Array.isArray(assets)) {
-      logger.warn("⚠️ No assets array found in response.");
-      return [];
-    }
-
-    const auraItems = [
-      "MIDNIGHTPOT",
-      "FT",
-      "AM",
-      "WAGONKIT",
-      "UNBIND_CA_C",
-      "UNBIND_CA_R",
-      "UNBIND_CA_E",
-      "UNBIND_CA_L",
-      "POLYMORPH",
-      "FLUX",
-      "LUSTROUS",
-    ];
-
-    return assets
-      .filter((asset) => auraItems.includes(asset.detailId))
-      .map((assets) => {
-        return {
-          detailId: assets.detailId,
-          minPrice: assets.prices?.[0]?.minPrice,
-        };
-      });
-  } catch (error) {
-    logError("❌ Failed to fetch Midnight Potion price:", error);
     return [];
   }
 }

@@ -4,6 +4,7 @@ import {
   calcProduction,
   determineRecipe,
 } from "@/lib/shared/costCalc";
+import { WORKSITE_MINT_RATES } from "@/lib/shared/statics";
 import { calcTaxProductionInfo } from "@/lib/shared/taxProduction";
 import { determineCardMaxBCX } from "@/lib/utils/cardUtil";
 import { CardSetNameLandValid } from "@/types/editions";
@@ -31,7 +32,7 @@ import {
   WorksiteType,
 } from "@/types/planner";
 import { Prices } from "@/types/price";
-import { ProductionInfo } from "@/types/productionInfo";
+import { PlannerProductionInfo } from "@/types/productionInfo";
 import { RegionTax } from "@/types/regionTax";
 
 export function determineDeedResourceBoost(
@@ -228,14 +229,14 @@ export function calcProductionInfo(
   spsRatio: number,
   regionTax: RegionTax[] | null,
   captureRate: number | null
-): ProductionInfo {
+): PlannerProductionInfo {
   const worksiteType = plotPlannerData.worksiteType;
 
   const resource = resourceWorksiteMap[worksiteType ?? "GRAIN"];
 
-  if (resource === "TAX" && captureRate && regionTax) {
+  if (resource === "TAX") {
     const regionNumber = plotPlannerData.regionNumber;
-    const region = regionTax.find(
+    const region = regionTax?.find(
       (r) => r.castleOwner?.regionNumber === regionNumber
     );
 
@@ -243,7 +244,7 @@ export function calcProductionInfo(
       worksiteType ?? "",
       region,
       plotPlannerData.tractNumber,
-      captureRate,
+      captureRate ?? 0,
       prices
     );
   }
@@ -266,6 +267,17 @@ export function calcProductionInfo(
     -consumeGrainDiscount,
     -consumeLiteGrainDiscount
   );
+
+  if (worksiteType === "Ore Mine") {
+    return {
+      resource: "ORE",
+      consume,
+      produce: [
+        { resource: "ORE", amount: totalBoostedPP * WORKSITE_MINT_RATES.ORE },
+      ],
+      netDEC: null,
+    };
+  }
 
   const produce = calcProduction(resource, totalBoostedPP, prices, 1, spsRatio);
 

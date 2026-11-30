@@ -81,8 +81,8 @@ export async function throttledFetchAllAssets(
 
         return result;
       } catch (err) {
-        console.error(`Failed to fetch pool info for ${player}:`, err);
-        return null;
+        logger.error(`Failed to fetch pool info for ${player}`, err);
+        throw err;
       }
     })
   );

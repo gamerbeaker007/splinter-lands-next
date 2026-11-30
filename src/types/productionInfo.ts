@@ -13,3 +13,12 @@ export type ProductionInfo = {
   produce: ResourceWithDEC[]; // only one resource produced, or null if nothing
   netDEC: number;
 };
+
+export type PlannerProductionInfo =
+  | ProductionInfo
+  | {
+      resource: "ORE";
+      consume: ResourceWithDEC[];
+      produce: { resource: "ORE"; amount: number }[];
+      netDEC: null;
+    };

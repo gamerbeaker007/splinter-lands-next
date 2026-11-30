@@ -1,11 +1,12 @@
 import { Prisma } from "@/generated/prisma/client";
 import { fetchRegionData } from "@/lib/backend/api/spl/spl-land-api";
-import logger, { logError } from "@/lib/backend/log/logger.server";
+import logger from "@/lib/backend/log/logger.server";
 import { prisma } from "@/lib/prisma";
 
 import DeedUncheckedCreateInput = Prisma.DeedUncheckedCreateInput;
 import WorksiteDetailUncheckedCreateInput = Prisma.WorksiteDetailUncheckedCreateInput;
 import StakingDetailUncheckedCreateInput = Prisma.StakingDetailUncheckedCreateInput;
+import BuildingDetailUncheckedCreateInput = Prisma.BuildingDetailUncheckedCreateInput;
 
 function safeDate(input: Date | string | null | undefined): Date | null {
   if (!input) return null;
@@ -29,10 +30,7 @@ function chunk<T>(arr: T[], size: number): T[][] {
 async function createManyInChunks<T>(
   label: string,
   allItems: T[],
-  createManyFn: (args: {
-    data: T[];
-    skipDuplicates?: boolean;
-  }) => Promise<Prisma.BatchPayload>,
+  createManyFn: (args: { data: T[] }) => Promise<Prisma.BatchPayload>,
   chunkSize = 2000
 ) {
   if (allItems.length === 0) {
@@ -53,7 +51,6 @@ async function createManyInChunks<T>(
 
     const result = await createManyFn({
       data: chunkItems,
-      skipDuplicates: true,
     });
 
     const inserted = result.count ?? 0;
@@ -67,24 +64,19 @@ async function createManyInChunks<T>(
   }
 
   logger.info(
-    `✅ Finished inserting ${label}. Total inserted (non-duplicates): ${totalInserted}`
+    `✅ Finished inserting ${label}. Total inserted: ${totalInserted}`
   );
 }
 
 export async function fetchAndProcessRegionData() {
   const start = Date.now();
 
-  // Step 0: Wipe all tables
-  logger.info(`🧹 Clearing existing data...`);
-  await prisma.stakingDetail.deleteMany();
-  await prisma.worksiteDetail.deleteMany();
-  await prisma.deed.deleteMany();
-
   const regionNumbers = Array.from({ length: 151 }, (_, i) => i + 1);
 
   const allDeeds: DeedUncheckedCreateInput[] = [];
   const allWorksites: WorksiteDetailUncheckedCreateInput[] = [];
   const allStakings: StakingDetailUncheckedCreateInput[] = [];
+  const allBuildings: BuildingDetailUncheckedCreateInput[] = [];
 
   const concurrency = 10;
   for (let i = 0; i < regionNumbers.length; i += concurrency) {
@@ -92,42 +84,60 @@ export async function fetchAndProcessRegionData() {
 
     await Promise.all(
       batch.map(async (region) => {
-        try {
-          const { deeds, worksite_details, staking_details } =
-            await fetchRegionData(region);
+        const { deeds, building_details, worksite_details, staking_details } =
+          await fetchRegionData(region);
 
-          allDeeds.push(...deeds);
+        allDeeds.push(...deeds);
+        allBuildings.push(
+          ...building_details.map(
+            (building: BuildingDetailUncheckedCreateInput) => ({
+              ...building,
+              specializations: building.specializations ?? Prisma.DbNull,
+              construction_specialization:
+                building.construction_specialization ?? Prisma.DbNull,
+            })
+          )
+        );
 
-          allWorksites.push(
-            ...worksite_details.map(
-              (ws: WorksiteDetailUncheckedCreateInput) => ({
-                ...ws,
-                projected_end: safeDate(ws.projected_end),
-              })
-            )
-          );
+        allWorksites.push(
+          ...worksite_details.map((ws: WorksiteDetailUncheckedCreateInput) => ({
+            ...ws,
+            projected_end: safeDate(ws.projected_end),
+          }))
+        );
 
-          allStakings.push(...staking_details);
+        allStakings.push(...staking_details);
 
-          logger.info(`⌛ Region ${region}: ${deeds.length} deeds`);
-        } catch (error) {
-          logError(`❌ Region ${region} failed`, error);
-        }
+        logger.info(`⌛ Region ${region}: ${deeds.length} deeds`);
       })
     );
   }
 
-  // Chunked inserts
-  await createManyInChunks("deeds", allDeeds, (args) =>
-    prisma.deed.createMany(args)
-  );
+  if (allDeeds.length === 0) {
+    throw new Error("Splinterlands returned no deeds for any region");
+  }
 
-  await createManyInChunks("worksites", allWorksites, (args) =>
-    prisma.worksiteDetail.createMany(args)
-  );
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.buildingDetail.deleteMany();
+      await tx.stakingDetail.deleteMany();
+      await tx.worksiteDetail.deleteMany();
+      await tx.deed.deleteMany();
 
-  await createManyInChunks("stakings", allStakings, (args) =>
-    prisma.stakingDetail.createMany(args)
+      await createManyInChunks("deeds", allDeeds, (args) =>
+        tx.deed.createMany(args)
+      );
+      await createManyInChunks("buildings", allBuildings, (args) =>
+        tx.buildingDetail.createMany(args)
+      );
+      await createManyInChunks("worksites", allWorksites, (args) =>
+        tx.worksiteDetail.createMany(args)
+      );
+      await createManyInChunks("stakings", allStakings, (args) =>
+        tx.stakingDetail.createMany(args)
+      );
+    },
+    { timeout: 600_000 }
   );
 
   const end = Date.now();

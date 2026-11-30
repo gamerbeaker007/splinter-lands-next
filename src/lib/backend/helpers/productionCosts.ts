@@ -1,6 +1,6 @@
 import { Resource } from "@/constants/resource/resource";
-import { calcCostsV2 } from "@/lib/shared/costCalc";
-import { PRODUCING_RESOURCES, ResourceRecipeItem } from "@/lib/shared/statics";
+import { calcCostsV2, parseResourceRecipe } from "@/lib/shared/costCalc";
+import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
 import { DeedComplete } from "@/types/deed";
 import { RegionSummary } from "@/types/resource";
 
@@ -25,8 +25,9 @@ function getRegionSummary(deeds: DeedComplete[]) {
     const liteRationing = deed.stakingDetail?.lite_food_discount ?? 0;
     const grainReqPerHour =
       deed.worksiteDetail?.grain_req_per_hour ?? undefined;
-    const resourceRecipe = deed.worksiteDetail?.resource_recipe as unknown as
-      ResourceRecipeItem[] | undefined;
+    const resourceRecipe = parseResourceRecipe(
+      deed.worksiteDetail?.resource_recipe
+    );
 
     if (resource != "TAX") {
       if (!summaryMap[region]) {
@@ -85,14 +86,15 @@ function getRegionSummary(deeds: DeedComplete[]) {
 export function prepareSummary(
   data: DeedComplete[],
   includeTaxes: boolean,
-  includeTransferFee: boolean
+  includeTransferFee: boolean,
+  resources: readonly string[] = PRODUCING_RESOURCES
 ): RegionSummary[] {
   const summaryMap = getRegionSummary(data);
 
   // Add missing resource columns and compute net + adjusted net
   const summaryArray = Object.values(summaryMap);
   for (const row of summaryArray) {
-    for (const res of PRODUCING_RESOURCES) {
+    for (const res of resources) {
       const resource = res as Resource;
       //make sure the produce and cost column are defined before
       row.production[resource] = row.production[resource] || 0;

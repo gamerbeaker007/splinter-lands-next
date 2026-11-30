@@ -77,13 +77,36 @@ function applyStakingDataToPlayers(
   }
 }
 
+type RankValueField =
+  | "LCE_ratio_base"
+  | "LCE_ratio_boosted"
+  | "LPE_ratio"
+  | "LDE_ratio"
+  | "total_dec"
+  | "total_dec_staked"
+  | "count"
+  | "total_harvest_pp"
+  | "total_base_pp_after_cap"
+  | "total_land_score";
+type RankField =
+  | "LCE_base_rank"
+  | "LCE_boosted_rank"
+  | "LPE_rank"
+  | "LDE_rank"
+  | "total_dec_rank"
+  | "total_dec_staked_rank"
+  | "count_rank"
+  | "total_harvest_pp_rank"
+  | "total_base_pp_rank"
+  | "total_land_rank";
+
 function assignRank(
   players: PlayerProductionSummaryEnriched[],
-  field: keyof PlayerProductionSummaryEnriched,
-  rankField: string
+  field: RankValueField,
+  rankField: RankField
 ): void {
   const sorted = [...players]
-    .filter((p) => isFinite(p[field] as number))
+    .filter((p) => typeof p[field] === "number" && Number.isFinite(p[field]))
     .sort((a, b) => (b[field] as number) - (a[field] as number));
 
   const rankMap: Partial<Record<string, number>> = {};
@@ -99,33 +122,39 @@ function assignRank(
   }
 
   for (const player of players) {
-    (player as unknown as Record<string, number | null>)[rankField] =
-      rankMap[player.player] ?? null;
+    player[rankField] = rankMap[player.player];
   }
 }
 
 function normalizeRatio(
   players: PlayerProductionSummaryEnriched[],
-  field: keyof PlayerProductionSummaryEnriched,
-  targetField: string,
+  field: "LDE_ratio" | "LCE_ratio_base" | "LCE_ratio_boosted" | "LPE_ratio",
+  targetField:
+    "LDE_score" | "LCE_base_score" | "LCE_boosted_score" | "LPE_score",
   scale = 1000
 ) {
   const values = players
-    .map((p) => p[field] as number)
-    .filter((v) => isFinite(v));
+    .map((p) => p[field])
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   const min = Math.min(...values);
   const max = Math.max(...values);
 
   for (const player of players) {
-    const raw = player[field] as number;
-    const norm = isFinite(raw) ? ((raw - min) / (max - min)) * scale : 0;
-    (player as unknown as Record<string, number | null>)[targetField] = norm;
+    const raw = player[field];
+    player[targetField] =
+      typeof raw === "number" && Number.isFinite(raw)
+        ? max === min
+          ? 0
+          : ((raw - min) / (max - min)) * scale
+        : undefined;
   }
 }
 
 function calculateRatios(players: PlayerProductionSummaryEnriched[]) {
   // --- Ratios
   for (const player of players) {
+    if (player.total_dec === null || !Number.isFinite(player.total_dec))
+      continue;
     player.LDE_ratio = calculateLDERatio(
       player.total_dec,
       player.total_dec_stake_in_use ?? 0
@@ -165,11 +194,16 @@ function normalizeRatios(players: PlayerProductionSummaryEnriched[]) {
 
 function calculateTotalLandScore(players: PlayerProductionSummaryEnriched[]) {
   for (const player of players) {
-    player.total_land_score =
-      ((player.LDE_score ?? 0) +
-        (player.LPE_score ?? 0) +
-        (player.LCE_boosted_score ?? 0)) /
-      3;
+    if (
+      player.LDE_score === undefined ||
+      player.LPE_score === undefined ||
+      player.LCE_boosted_score === undefined
+    ) {
+      player.total_land_score = undefined;
+    } else {
+      player.total_land_score =
+        (player.LDE_score + player.LPE_score + player.LCE_boosted_score) / 3;
+    }
   }
 }
 

@@ -77,6 +77,9 @@ export const PRODUCING_RESOURCES = [
   "AURA",
   "SPS",
 ];
+export const PLANNER_PRODUCING_RESOURCES = PRODUCING_RESOURCES.filter(
+  (resource) => resource !== "AURA" && resource !== "RESEARCH"
+).concat("ORE");
 
 export const DEFAULT_GRAIN_COST = 0.01;
 
@@ -97,20 +100,20 @@ export const recipeMap: Record<string, ResourceRecipeItem[]> = {
   SPS: DEFAULT_RECIPE,
 };
 
-export const PRODUCE_RATES: Record<string, number> = {
+// https://splinterlands.gitbook.io/phase-2-the-secret-of-praetoria/structures-and-resources/worksites/production-rates
+export const WORKSITE_MINT_RATES: Record<string, number> = {
   GRAIN: 0.02,
   WOOD: 0.005,
   STONE: 0.002,
-  IRON: 0.0005,
-  AURA: 0.0005,
-  RESEARCH: 0.0001,
-};
-
-export const GRAIN_CONVERSION_RATIOS: Record<string, number> = {
-  GRAIN: 1,
-  WOOD: 4,
-  STONE: 10,
-  IRON: 40,
+  ORE: 0.0005,
+  VIRTULIUM: 0.001,
+  SEED: 0.001,
+  SPARKSTONE: 0.001,
+  STORM: 0.001,
+  SOUL: 0.001,
+  HELIO: 0.001,
+  ESSENCE: 0.0001,
+  TRIFOIL: 0.0001,
 };
 
 export const RESOURCE_COLOR_MAP: Record<string, string> = {
@@ -121,6 +124,13 @@ export const RESOURCE_COLOR_MAP: Record<string, string> = {
   STONE: "gray",
   WOOD: "saddlebrown",
   AURA: "mediumorchid",
+  SEED: "forestgreen",
+  ESSENCE: "teal",
+  STORM: "dodgerblue",
+  SOUL: "slateblue",
+  SPARKSTONE: "orangered",
+  VIRTULIUM: "goldenrod",
+  HELIO: "hotpink",
   TAX: "purple",
   "TAX CASTLE": "purple",
   "TAX KEEP": "lightsalmon",

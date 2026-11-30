@@ -12,23 +12,41 @@ type Props = {
 
 export default function DECEarningCharts({ data, currentPlayer }: Props) {
   const sorted = [...data]
-    .filter((d) => d.total_dec !== undefined)
+    .filter(
+      (d) => typeof d.total_dec === "number" && Number.isFinite(d.total_dec)
+    )
     .sort((a, b) => (b.total_dec ?? 0) - (a.total_dec ?? 0));
 
   const players = sorted.map((d) => d.player);
 
   const traces: Partial<Plotly.Data>[] = [];
 
-  for (const res of PRODUCING_RESOURCES) {
+  const resources = new Set(PRODUCING_RESOURCES);
+  for (const row of sorted) {
+    if (
+      row.dec_resources &&
+      typeof row.dec_resources === "object" &&
+      !Array.isArray(row.dec_resources)
+    ) {
+      Object.entries(row.dec_resources).forEach(([resource, value]) => {
+        if (typeof value === "number" && value !== 0) resources.add(resource);
+      });
+    }
+  }
+
+  for (const res of resources) {
     const col = `dec_${res.toLowerCase()}`;
     const positive: number[] = [];
     const negative: number[] = [];
 
     for (const d of sorted) {
-      const val = d[col as keyof PlayerProductionSummaryEnriched] as
-        number | undefined;
-      positive.push(val && val > 0 ? val : 0);
-      negative.push(val && val < 0 ? val : 0);
+      const breakdown = d.dec_resources;
+      const val =
+        breakdown && typeof breakdown === "object" && !Array.isArray(breakdown)
+          ? breakdown[res]
+          : d[col as keyof PlayerProductionSummaryEnriched];
+      positive.push(typeof val === "number" && val > 0 ? val : 0);
+      negative.push(typeof val === "number" && val < 0 ? val : 0);
     }
 
     traces.push({

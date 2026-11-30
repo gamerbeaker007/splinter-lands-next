@@ -17,6 +17,7 @@ import {
   determineDeedResourceBoost,
   determineProductionBoost,
 } from "@/lib/frontend/utils/plannerCalcs";
+import { CalculationUnavailableError } from "@/lib/shared/costCalc";
 import { DeedComplete } from "@/types/deed";
 import {
   cardFoilOptions,
@@ -269,28 +270,38 @@ export default function ConfigurePanel({
 
   // Projected production impact of the staged config vs the current on-chain
   // state (current and staged scored the same way so the delta is meaningful).
-  const projection = useMemo(() => {
-    if (!data || !staged || !prices) return null;
+  const { projection, projectionError } = useMemo(() => {
+    if (!data || !staged || !prices)
+      return { projection: null, projectionError: null };
     const stagedWorkers = staged.workers.filter(Boolean) as SpotCardVM[];
-    const current = projectPlot(
-      deed,
-      data.workers,
-      prices,
-      spsRatio,
-      boostOverrides({ title: data.title, totem: data.totem, runi: data.runi })
-    );
-    const next = projectPlot(
-      deed,
-      stagedWorkers,
-      prices,
-      spsRatio,
-      boostOverrides({
-        title: staged.title,
-        totem: staged.totem,
-        runi: staged.runi,
-      })
-    );
-    return { current, next };
+    try {
+      const current = projectPlot(
+        deed,
+        data.workers,
+        prices,
+        spsRatio,
+        boostOverrides({
+          title: data.title,
+          totem: data.totem,
+          runi: data.runi,
+        })
+      );
+      const next = projectPlot(
+        deed,
+        stagedWorkers,
+        prices,
+        spsRatio,
+        boostOverrides({
+          title: staged.title,
+          totem: staged.totem,
+          runi: staged.runi,
+        })
+      );
+      return { projection: { current, next }, projectionError: null };
+    } catch (error) {
+      if (!(error instanceof CalculationUnavailableError)) throw error;
+      return { projection: null, projectionError: error.message };
+    }
   }, [deed, data, staged, prices, spsRatio]);
 
   const handlePick = useCallback(
@@ -443,9 +454,10 @@ export default function ConfigurePanel({
     ? (projection.next.produce[0]?.amount ?? 0) -
       (projection.current.produce[0]?.amount ?? 0)
     : 0;
-  const netDelta = projection
-    ? projection.next.netDEC - projection.current.netDEC
-    : 0;
+  const netDelta =
+    projection?.next.netDEC != null && projection.current.netDEC != null
+      ? projection.next.netDEC - projection.current.netDEC
+      : null;
   const captureRateDelta = projection
     ? (projection.next.captureRate ?? 0) - (projection.current.captureRate ?? 0)
     : 0;
@@ -840,6 +852,12 @@ export default function ConfigurePanel({
         </Alert>
       )}
 
+      {projectionError && (
+        <Alert severity="warning" sx={{ mt: 0.75 }}>
+          Production estimate unavailable: {projectionError}
+        </Alert>
+      )}
+
       {projection && (
         <Paper
           // variant="outlined"
@@ -901,7 +919,9 @@ export default function ConfigurePanel({
                 }}
               >
                 Rewards/hr:
-                {renderResourceIcon(produceResource as Resource)}
+                {produceResource === "ORE"
+                  ? " ORE "
+                  : renderResourceIcon(produceResource as Resource)}
                 {formatFixed(projection.current.produce[0]?.amount ?? 0, 3)}
               </Typography>
             )}
@@ -910,7 +930,10 @@ export default function ConfigurePanel({
               ""
             ) : (
               <Typography variant="caption" color="text.secondary">
-                Net: {formatFixed(projection.current.netDEC, 3)} DEC
+                Net:{" "}
+                {projection.current.netDEC === null
+                  ? "Unavailable (ore mix varies)"
+                  : `${formatFixed(projection.current.netDEC, 3)} DEC`}
               </Typography>
             )}
 
@@ -1045,7 +1068,9 @@ export default function ConfigurePanel({
                       }}
                     >
                       Rewards/hr:{" "}
-                      {renderResourceIcon(produceResource as Resource)}
+                      {produceResource === "ORE"
+                        ? "ORE "
+                        : renderResourceIcon(produceResource as Resource)}
                       {formatFixed(projection.next.produce[0]?.amount ?? 0, 3)}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
@@ -1066,18 +1091,23 @@ export default function ConfigurePanel({
                 ) : (
                   <Stack direction="column">
                     <Typography variant="caption" color="text.secondary">
-                      Net: {formatFixed(projection.next.netDEC, 3)} DEC
+                      Net:{" "}
+                      {projection.next.netDEC === null
+                        ? "Unavailable (ore mix varies)"
+                        : `${formatFixed(projection.next.netDEC, 3)} DEC`}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      (
-                      <Box
-                        component="span"
-                        sx={{ color: deltaColor(netDelta) }}
-                      >
-                        {fmtDelta(netDelta)}
-                      </Box>
-                      )
-                    </Typography>
+                    {netDelta !== null && (
+                      <Typography variant="caption" color="text.secondary">
+                        (
+                        <Box
+                          component="span"
+                          sx={{ color: deltaColor(netDelta) }}
+                        >
+                          {fmtDelta(netDelta)}
+                        </Box>
+                        )
+                      </Typography>
+                    )}
                   </Stack>
                 )}
 

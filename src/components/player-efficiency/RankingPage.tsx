@@ -1,7 +1,7 @@
 import RankingList from "@/components/player-efficiency/RankingList";
 import RankingListShares from "@/components/player-efficiency/RankingListShares";
 import { PlayerProductionSummaryEnriched } from "@/types/PlayerProductionSummaryEnriched";
-import { Box, useMediaQuery, useTheme } from "@mui/material";
+import { Alert, Box, useMediaQuery, useTheme } from "@mui/material";
 import RankingBarChart from "./RankingBarChart";
 
 type Props = {
@@ -20,6 +20,12 @@ export default function RankingPage({
     <Box display={"flex"} flexWrap={"wrap"} gap={2} mb={2}>
       {playerSummaryData ? (
         <>
+          {playerSummaryData.some((row) => row.total_dec === null) && (
+            <Alert severity="warning" sx={{ width: "100%" }}>
+              Players with unpriced resources are excluded from DEC-based and
+              land score rankings.
+            </Alert>
+          )}
           <Box
             display="flex"
             flexDirection={isSmallScreen ? "column" : "row"}

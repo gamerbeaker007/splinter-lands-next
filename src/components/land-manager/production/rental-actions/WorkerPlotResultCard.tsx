@@ -6,6 +6,7 @@ import WorkerCardPicksCell, {
 import { projectWorkerPlanPlot } from "@/components/land-manager/production/worker-actions/workerScoring";
 import { parseLandStatsResources } from "@/lib/filters";
 import { formatFixed, formatInt } from "@/lib/formatters";
+import { CalculationUnavailableError } from "@/lib/shared/costCalc";
 import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import {
   dec_icon_url,
@@ -230,19 +231,26 @@ export default function WorkerPlotResultCard({
   spsRatio,
   regionTax,
 }: Readonly<Props>) {
-  const projection =
-    prices && currentWorkers
-      ? projectWorkerPlanPlot(
-          deed,
-          currentWorkers,
-          item.picks,
-          emptySlots,
-          prices,
-          spsRatio,
-          regionTax
-        )
-      : null;
+  let projection: ReturnType<typeof projectWorkerPlanPlot> | null = null;
+  let projectionError: string | null = null;
+  if (prices && currentWorkers) {
+    try {
+      projection = projectWorkerPlanPlot(
+        deed,
+        currentWorkers,
+        item.picks,
+        emptySlots,
+        prices,
+        spsRatio,
+        regionTax
+      );
+    } catch (error) {
+      if (!(error instanceof CalculationUnavailableError)) throw error;
+      projectionError = error.message;
+    }
+  }
   const resourceValue =
+    (deed.worksite_type === "Ore Mine" ? "ORE" : null) ??
     deed.worksiteDetail?.token_symbol ??
     deed.productionInfo?.resource ??
     parseLandStatsResources(deed.land_stats)[0] ??
@@ -388,15 +396,21 @@ export default function WorkerPlotResultCard({
                     Estimated net:
                   </Typography>
                   <Typography variant="body2" fontWeight={700}>
-                    {formatFixed(projection.next.netDEC * 24, 3)}
+                    {projection.next.netDEC === null
+                      ? "Unavailable (ore mix varies)"
+                      : formatFixed(projection.next.netDEC * 24, 3)}
                   </Typography>
-                  <Box
-                    component="img"
-                    src={dec_icon_url}
-                    alt="DEC"
-                    sx={{ width: 17, height: 17, objectFit: "contain" }}
-                  />
-                  <Typography variant="caption">/day</Typography>
+                  {projection.next.netDEC !== null && (
+                    <Box
+                      component="img"
+                      src={dec_icon_url}
+                      alt="DEC"
+                      sx={{ width: 17, height: 17, objectFit: "contain" }}
+                    />
+                  )}
+                  {projection.next.netDEC !== null && (
+                    <Typography variant="caption">/day</Typography>
+                  )}
                 </Stack>
                 <Typography variant="body2" fontWeight={700} sx={{ pt: 0.25 }}>
                   Plot total: {formatInt(projection.next.basePP)} PP ·{" "}
@@ -405,8 +419,9 @@ export default function WorkerPlotResultCard({
               </Stack>
             ) : (
               <Alert severity="info" sx={{ py: 0, px: 1 }}>
-                Current worker data or prices are unavailable; planner
-                production estimate not shown.
+                {projectionError
+                  ? `Production estimate unavailable: ${projectionError}`
+                  : "Current worker data or prices are unavailable; planner production estimate not shown."}
               </Alert>
             )}
           </Stack>
