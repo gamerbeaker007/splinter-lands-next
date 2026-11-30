@@ -1,3 +1,5 @@
+import { resource_voucher_icon_url } from "@/lib/shared/statics_icon_urls";
+
 export type BuildingLevelCost = {
   pp: number;
   dec: number;
@@ -11,7 +13,7 @@ export type BuildingLevelCost = {
 };
 
 export const buildingImageSrc = (filename: string) =>
-  `/images/buildings/${filename}`;
+  filename.startsWith("https://") ? filename : `/images/buildings/${filename}`;
 
 type CostOverrides = Partial<
   Record<Exclude<keyof BuildingLevelCost, "pp" | "dec">, number[]>
@@ -484,8 +486,17 @@ export const resourceImages: Record<string, string> = {
   Essence: "essence.webp",
   Cinder: "cinder.webp",
   DEC: "dec.png",
-  Vouchers: "sps.png",
+  Vouchers: resource_voucher_icon_url,
   "Trifoil Shards": "trifoil_shards.webp",
 };
 
 export const productionDiscount = [0, 0.1, 0.2, 0.3, 0.5] as const;
+
+export const blueprintPpByLevel = [
+  200_000, 400_000, 800_000, 1_600_000, 3_200_000,
+];
+export const blueprintFoodByLevel = [500, 1_000, 2_000, 4_000, 8_000];
+export const blueprintResearchByLevel = [1_000, 2_000, 4_000, 6_500, 10_000];
+export const auraBlueprintResearchByLevel = [
+  2_000, 5_000, 10_000, 15_000, 20_000,
+];

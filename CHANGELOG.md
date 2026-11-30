@@ -14,6 +14,16 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v1.53.0] - 2026-11-30
+
+### Added
+
+- **Production flow:** Explore resource dependencies and blueprint recipes with
+  adjustable building levels and affinities, worksite details, and combined
+  base-resource requirements.
+
+---
+
 ## [v1.52.0] - 2026-11-29
 
 ### Changed

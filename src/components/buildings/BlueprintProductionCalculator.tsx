@@ -5,6 +5,10 @@ import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
   affinities,
+  auraBlueprintResearchByLevel,
+  blueprintFoodByLevel,
+  blueprintPpByLevel,
+  blueprintResearchByLevel,
   buildings,
   productionDiscount,
   productionImages,
@@ -26,11 +30,6 @@ import {
   Typography,
 } from "@mui/material";
 import { useState } from "react";
-
-const ppByLevel = [200_000, 400_000, 800_000, 1_600_000, 3_200_000];
-const foodByLevel = [500, 1_000, 2_000, 4_000, 8_000];
-const researchByLevel = [1_000, 2_000, 4_000, 6_500, 10_000];
-const auraResearchByLevel = [2_000, 5_000, 10_000, 15_000, 20_000];
 
 const formatNumber = (value: number) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
@@ -68,12 +67,12 @@ export default function BlueprintProductionCalculator() {
     blueprintLevel <= towerLevel ||
     (buildingId === "runology-tower" && blueprintLevel === towerLevel + 1);
   const discount = productionDiscount[towerLevel - 1];
-  const pp = ppByLevel[blueprintLevel - 1] * (1 - discount) * count;
-  const food = foodByLevel[blueprintLevel - 1] * count;
+  const pp = blueprintPpByLevel[blueprintLevel - 1] * (1 - discount) * count;
+  const food = blueprintFoodByLevel[blueprintLevel - 1] * count;
   const research =
     (buildingId === "aura-lab"
-      ? auraResearchByLevel[blueprintLevel - 1]
-      : researchByLevel[blueprintLevel - 1]) * count;
+      ? auraBlueprintResearchByLevel[blueprintLevel - 1]
+      : blueprintResearchByLevel[blueprintLevel - 1]) * count;
   const requirementRows = [
     {
       label: "Production Points (PP)",

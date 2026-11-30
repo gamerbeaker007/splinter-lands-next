@@ -35,6 +35,12 @@ const pages = [
     image: "/images/buildings/artifice_assembly.webp",
   },
   {
+    key: "flow",
+    label: "Production flow",
+    path: "/buildings/flow",
+    image: "/images/buildings/sawmill.webp",
+  },
+  {
     key: "blueprints",
     label: "Blueprints",
     path: "/buildings/blueprints",

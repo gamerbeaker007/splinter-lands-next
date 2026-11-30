@@ -24,6 +24,13 @@ const cards = [
     href: "/buildings/production",
   },
   {
+    title: "Production flow",
+    subtitle:
+      "Explore resource dependencies from worksites to finished products.",
+    image: "sawmill.webp",
+    href: "/buildings/flow",
+  },
+  {
     title: "Worksites",
     subtitle: "See each worksite, what it produces, and where it can be built.",
     image: "farm.webp",
