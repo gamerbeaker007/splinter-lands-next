@@ -14,6 +14,15 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v1.53.1] - 2026-11-30
+
+### Changed
+
+- **Building production and construction:** Update Runology Tower metal bar
+  construction costs and the Elemental Food, Elemental Stone, and Aura recipes.
+
+---
+
 ## [v1.53.0] - 2026-11-30
 
 ### Added

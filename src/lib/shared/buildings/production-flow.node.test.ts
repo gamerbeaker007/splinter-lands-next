@@ -5,6 +5,7 @@ import {
   getWorksitePlotDescription,
   sumBaseResources,
 } from "@/lib/shared/buildings/production-flow";
+import { buildings } from "@/lib/shared/buildings/building-data";
 
 describe("production flow", () => {
   it("expands affinity-dependent inputs with independent building settings", () => {
@@ -21,7 +22,7 @@ describe("production flow", () => {
     );
     expect(
       food.inputs.find((item) => item.name === "Sparkstone")?.quantity
-    ).toBe(10);
+    ).toBe(40);
     expect(flow.inputs.find((item) => item.name === "Wood")?.source).toBe(
       "Logging Camp"
     );
@@ -36,6 +37,16 @@ describe("production flow", () => {
     expect(
       flow.inputs.find((item) => item.name === "Limestone")?.quantity
     ).toBe(1000);
+    expect(
+      flow.inputs
+        .find((item) => item.name === "Limestone")
+        ?.inputs.find((item) => item.name === "Ulana Seeds")?.quantity
+    ).toBe(2000);
+    expect(
+      flow.inputs
+        .find((item) => item.name === "Limestone")
+        ?.inputs.find((item) => item.name === "Essence")?.quantity
+    ).toBe(30);
     expect(
       flow.inputs
         .find((item) => item.name === "Iron Bars")
@@ -55,7 +66,56 @@ describe("production flow", () => {
       flow.inputs
         .find((item) => item.name === "Karn Mix")
         ?.inputs.find((item) => item.name === "Essence")?.quantity
-    ).toBe(2);
+    ).toBe(5);
+  });
+
+  it("uses the current refined-resource and Aura recipes", () => {
+    const food = buildProductionFlow("Lathemeal", 1, {});
+    expect(
+      food.inputs.find((item) => item.name === "Virtulium")?.quantity
+    ).toBe(4);
+    const neutralFood = buildProductionFlow("Karn Mix", 1, {});
+    expect(
+      neutralFood.inputs.find((item) => item.name === "Essence")?.quantity
+    ).toBe(0.5);
+
+    const aura = buildProductionFlow("Aura", 1, {});
+    for (const resource of [
+      "Virtulium",
+      "Ulana Seeds",
+      "Sparkstone",
+      "Bottled Storms",
+      "Reclaimed Souls",
+      "Heliostones",
+    ]) {
+      expect(aura.inputs.find((item) => item.name === resource)?.quantity).toBe(
+        1
+      );
+    }
+    expect(aura.inputs.find((item) => item.name === "Essence")?.quantity).toBe(
+      0.4
+    );
+    expect(
+      aura.inputs.find((item) => item.name === "Trifoil Shards")?.quantity
+    ).toBe(1);
+  });
+
+  it("matches Runology Tower metal bar construction costs to the Foundry", () => {
+    const foundry = buildings.find((building) => building.id === "foundry")!;
+    const runologyTower = buildings.find(
+      (building) => building.id === "runology-tower"
+    )!;
+    for (const cost of [
+      "ironBars",
+      "tinBars",
+      "copperBars",
+      "rhodiumBars",
+      "vanadiumBars",
+    ] as const) {
+      expect(runologyTower.levels.map((level) => level[cost])).toEqual(
+        foundry.levels.map((level) => level[cost])
+      );
+    }
   });
 
   it("expands blueprint research using the same tower level and affinity", () => {
@@ -108,7 +168,7 @@ describe("production flow", () => {
     expect(Object.fromEntries(sumBaseResources(flow))).toEqual({
       Grain: 150,
       Wood: 12,
-      Sparkstone: 10,
+      Sparkstone: 40,
       Essence: 1,
     });
   });
