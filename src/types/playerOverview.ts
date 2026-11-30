@@ -11,11 +11,11 @@ export type PlayerOverview = {
   liquidityPoolInfo: PlayerTradeHubPosition[];
   balances: SplBalance[];
   alerts: DeedAlertsInfo[];
-  LCERatioBase: number;
-  LCERatioBoosted: number;
-  LPERatio: number;
-  LDERatio: number;
-  totalDec: number;
+  LCERatioBase: number | null;
+  LCERatioBoosted: number | null;
+  LPERatio: number | null;
+  LDERatio: number | null;
+  totalDec: number | null;
   totalTaxDec: number | null;
   landShare?: {
     totalBasePP: number;

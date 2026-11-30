@@ -1,5 +1,5 @@
 import { Resource } from "@/constants/resource/resource";
-import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
+import { ACCOUNTING_RESOURCES } from "@/lib/shared/statics";
 import { RegionTotals } from "@/types/resource";
 import Box from "@mui/material/Box";
 import React from "react";
@@ -13,13 +13,13 @@ const TotalsCardList: React.FC<Props> = ({ regionTotals }) => {
   const totals = {
     title: "Totals Overview",
     totals: true,
-    resources: PRODUCING_RESOURCES.map((res) => ({
+    resources: ACCOUNTING_RESOURCES.map((res) => ({
       name: String(res),
       count: Number(regionTotals.resourceCounts[res as Resource]) || 0,
       countIsConstruction:
         Number(regionTotals.resourceCountsIsConstruction[res as Resource]) || 0,
       produce: Number(regionTotals.netAdjustedResource[res as Resource]) || 0,
-      net: Number(regionTotals.dec[res as Resource]) || 0,
+      net: regionTotals.dec[res as Resource] ?? null,
     })),
   };
 

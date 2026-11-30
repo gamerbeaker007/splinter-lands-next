@@ -9,6 +9,13 @@ export const land_quarry_icon_url = `${WEB_URL}website/land/worksite/img_worksit
 export const land_aura_lab_icon_url = `${WEB_URL}website/land/worksite/img_worksite_aura.webp`;
 export const land_research_hut_icon_url = `${WEB_URL}website/land/worksite/img_worksite_research.png`;
 export const land_shard_mine_icon_url = `${WEB_URL}website/land/worksite/img_worksite_sps.png`;
+export const land_sky_nimbus_icon_url = `${WEB_URL}website/land/worksite/img_worksite_virtulium.webp`;
+export const land_botanical_garden_icon_url = `${WEB_URL}website/land/worksite/img_worksite_seed.webp`;
+export const land_ember_forge_icon_url = `${WEB_URL}website/land/worksite/img_worksite_sparkstone.webp`;
+export const land_storm_voltaic_icon_url = `${WEB_URL}website/land/worksite/img_worksite_storm.webp`;
+export const land_shadow_siphon_icon_url = `${WEB_URL}website/land/worksite/img_worksite_soul.webp`;
+export const land_weyr_pylon_icon_url = `${WEB_URL}website/land/worksite/img_worksite_helio.webp`;
+export const land_outpost_icon_url = `${WEB_URL}website/land/worksite/img_worksite_essence.webp`;
 export const land_store_icon_url = `${WEB_URL}website/land/deedOverview/treasure.svg`;
 export const land_keep_icon_url = `https://files.peakd.com/file/peakd-hive/beaker007/23tbKK6vhanQqScaFhakcFqXC68fpRjvinR6c9m34XLSYQpoHJAdUU7TM8mvrhH3TuuPP.png`;
 export const land_castle_icon_url = `https://files.peakd.com/file/peakd-hive/beaker007/23uFKKCjmeLHRVFz2EKnf8EazaPX7Ep1RhTiqWS6Hbv2HTLnsW1LFLg2jmTafgQQDdkEy.png`;
@@ -26,6 +33,27 @@ export const resource_grain_icon_url = `${WEB_URL}website/land/resources/grain.p
 export const resource_stone_icon_url = `${WEB_URL}website/land/resources/stone_500.webp`;
 export const resource_wood_icon_url = `${WEB_URL}website/land/resources/wood_500.webp`;
 export const resource_iron_icon_url = `${WEB_URL}website/land/resources/iron_500.webp`;
+export const resource_tin_icon_url = `${WEB_URL}website/land/resources/tin_200.webp`;
+export const resource_copper_icon_url = `${WEB_URL}website/land/resources/copper_200.webp`;
+export const resource_rhodium_icon_url = `${WEB_URL}website/land/resources/rhodium_200.webp`;
+export const resource_vanadium_icon_url = `${WEB_URL}website/land/resources/vanadium_200.webp`;
+export const resource_virtulium_icon_url = `${WEB_URL}website/land/resources/virtulium_200.webp`;
+export const resource_seed_icon_url = `${WEB_URL}website/land/resources/seed_200.webp`;
+export const resource_sparkstone_icon_url = `${WEB_URL}website/land/resources/sparkstone_200.webp`;
+export const resource_storm_icon_url = `${WEB_URL}website/land/resources/storm_200.webp`;
+export const resource_soul_icon_url = `${WEB_URL}website/land/resources/soul_200.webp`;
+export const resource_helio_icon_url = `${WEB_URL}website/land/resources/helio_200.webp`;
+export const resource_essence_icon_url = `${WEB_URL}website/land/resources/essence_200.webp`;
+export const resource_trifoil_icon_url = `${WEB_URL}website/land/resources/trifoil_200.webp`;
+export const resource_lathemeal_icon_url = `${WEB_URL}website/land/resources/lathemeal_200.webp`;
+export const resource_froxmash_icon_url = `${WEB_URL}website/land/resources/froxmash_200.webp`;
+export const resource_quartz_icon_url = `${WEB_URL}website/land/resources/quartz_200.webp`;
+export const resource_limestone_icon_url = `${WEB_URL}website/land/resources/limestone_200.webp`;
+export const resource_granite_icon_url = `${WEB_URL}website/land/resources/granite_200.webp`;
+export const resource_sandstone_icon_url = `${WEB_URL}website/land/resources/sandstone_200.webp`;
+export const resource_hematite_icon_url = `${WEB_URL}website/land/resources/hematite_200.webp`;
+export const resource_obsidian_icon_url = `${WEB_URL}website/land/resources/obsidian_200.webp`;
+export const resource_basalt_icon_url = `${WEB_URL}website/land/resources/basalt_200.webp`;
 export const resource_aura_icon_url = `${WEB_URL}website/land/resources/aura_500.webp`;
 export const resource_research_icon_url = `${WEB_URL}website/land/resources/research.png`;
 export const resource_tax_icon_url = `${WEB_URL}website/nav/icon_nav_items_active@2x.png`;
@@ -113,6 +141,61 @@ export const hbd_icon_url =
 export const glint_icon_url = `${WEB_URL}website/icons/icon_resource_glint.png`;
 export const cinder_icon_url = `${WEB_URL}website/icons/img_resource_cinder.webp`;
 export const merits_icon_url = `${WEB_URL}website/icons/img_merit_256.png`;
+
+export const BUILDING_ASSET_URLS: Record<string, string> = {
+  "farm.webp": land_grain_farm_icon_url,
+  "logging_camp.webp": land_logging_camp_icon_url,
+  "quarry.webp": land_quarry_icon_url,
+  "ore_mine.webp": land_ore_mine_icon_url,
+  "sky_nimbus.webp": land_sky_nimbus_icon_url,
+  "botanical_garden.webp": land_botanical_garden_icon_url,
+  "ember_forge.webp": land_ember_forge_icon_url,
+  "storm_voltaic.webp": land_storm_voltaic_icon_url,
+  "shadow_siphon.webp": land_shadow_siphon_icon_url,
+  "weyr_pylon.webp": land_weyr_pylon_icon_url,
+  "outpost.webp": land_outpost_icon_url,
+  "pp.svg": land_hammer_icon_url,
+  "grain.png": resource_grain_icon_url,
+  "wood.webp": resource_wood_icon_url,
+  "stone.webp": resource_stone_icon_url,
+  "iron.webp": resource_iron_icon_url,
+  "tin.webp": resource_tin_icon_url,
+  "copper.webp": resource_copper_icon_url,
+  "rhodium.webp": resource_rhodium_icon_url,
+  "vanadium.webp": resource_vanadium_icon_url,
+  "virtulium.webp": resource_virtulium_icon_url,
+  "ulana_seeds.webp": resource_seed_icon_url,
+  "sparkstone.webp": resource_sparkstone_icon_url,
+  "bottled_storms.webp": resource_storm_icon_url,
+  "reclaimed_souls.webp": resource_soul_icon_url,
+  "heliostones.webp": resource_helio_icon_url,
+  "essence.webp": resource_essence_icon_url,
+  "trifoil_shards.webp": resource_trifoil_icon_url,
+  "lathemeal.webp": resource_lathemeal_icon_url,
+  "froxmash.webp": resource_froxmash_icon_url,
+  "quartz.webp": resource_quartz_icon_url,
+  "limestone.webp": resource_limestone_icon_url,
+  "granite.webp": resource_granite_icon_url,
+  "sandstone.webp": resource_sandstone_icon_url,
+  "hematite.webp": resource_hematite_icon_url,
+  "obsidian.webp": resource_obsidian_icon_url,
+  "basalt.webp": resource_basalt_icon_url,
+  "aura.webp": resource_aura_icon_url,
+  "cinder.webp": cinder_icon_url,
+  "dec.png": dec_icon_url,
+  "sps.png": sps_icon_url,
+  "auction_marks.webp": resource_auction_mark_icon_url,
+  "fortune_ticket.webp": resource_fortune_ticket_icon_url,
+  "capacity.webp": resource_capacity_flux_icon_url,
+  "midnight_potion.png": resource_midnight_potion_icon_url,
+  "wagon_kit.webp": resource_wagon_kit_icon_url,
+  "polymorph.webp": resource_polymorph_potion_icon_url,
+  "lustrous_potion.webp": resource_lustrous_potion_icon_url,
+  "unbind_common.webp": resource_unbinding_common_icon_url,
+  "unbind_rare.webp": resource_unbinding_rare_icon_url,
+  "unbind_epic.webp": resource_unbinding_epic_icon_url,
+  "unbind_legendary.webp": resource_unbinding_legendary_icon_url,
+};
 
 export const alert_gif_url =
   "https://files.peakd.com/file/peakd-hive/beaker007/23vsb3F8eJic8GixxxZEDupcjbm63GJEg6JRSn9QroYcV3hdEsjPqCp4VuoxvfDC6SfpW.gif";

@@ -1,4 +1,3 @@
-import { Resource } from "@/constants/resource/resource";
 import {
   computeNetValues,
   computeResourceNetValue,
@@ -33,16 +32,14 @@ export function processPlayerRegionInformation(
   );
   const resource_net = computeResourceNetValue(regionSummary);
 
-  const totalResourceCounts: Record<Resource, number> = {} as Record<
-    Resource,
-    number
-  >;
+  const totalResourceCounts: Record<string, number> = {};
 
-  const totalResourceCountsIsConstruction: Record<Resource, number> =
-    {} as Record<Resource, number>;
+  const totalResourceCountsIsConstruction: Record<string, number> = {};
 
   playerData.forEach((deed: DeedComplete) => {
-    const resource = deed.worksiteDetail?.token_symbol as Resource;
+    const token = deed.worksiteDetail?.token_symbol;
+    const resource =
+      deed.structure_type === "Ore Mine" && token === "IRON" ? "ORE" : token;
     if (resource) {
       totalResourceCounts[resource] = (totalResourceCounts[resource] || 0) + 1;
       if (deed.worksiteDetail?.is_construction) {

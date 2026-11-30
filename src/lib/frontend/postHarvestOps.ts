@@ -13,10 +13,10 @@ import {
 } from "@/types/landManager";
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import { SplLandPool } from "@/types/spl/landPools";
-import { NATURAL_RESOURCES } from "../shared/statics";
+import { REGIONAL_RESOURCES } from "../shared/statics";
 
 const MIN_RESOURCE = 10; // skip tiny amounts
-const NATURAL_RESOURCE_SET = new Set<string>(NATURAL_RESOURCES);
+const REGIONAL_RESOURCE_SET = new Set<string>(REGIONAL_RESOURCES);
 
 export interface PostHarvestOpsResult {
   /** All ops in execution order (sell phase, liquidity phase, transfers). Used for dry-run display. */
@@ -79,7 +79,7 @@ export function buildPostHarvestOps(
     const balance = balances[region.region_uid] ?? {};
     for (const [symbol, amount] of Object.entries(balance)) {
       // Only process natural resources; skip TAX and any user-excluded resources
-      if (!NATURAL_RESOURCE_SET.has(symbol)) continue;
+      if (!REGIONAL_RESOURCE_SET.has(symbol)) continue;
       if (excludedSet.has(symbol)) continue;
       if (amount < MIN_RESOURCE) continue;
 

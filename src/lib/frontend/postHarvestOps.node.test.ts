@@ -75,6 +75,33 @@ describe("buildPostHarvestOps — transfer_to_region", () => {
     );
   });
 
+  it("transfers individual ores and base resources, never the unsplit ore estimate", () => {
+    const result = buildPostHarvestOps(
+      REGIONS,
+      "player",
+      {
+        "R-1": {
+          ORE: 100,
+          IRON: 40,
+          TIN: 30,
+          COPPER: 20,
+          RHODIUM: 10,
+          VANADIUM: 15,
+          SEED: 19,
+        },
+      },
+      POOLS,
+      "transfer_to_region",
+      [],
+      0,
+      100,
+      "R-3"
+    );
+    expect(result.transferOps.map(payload).map((op) => op.from_symbol)).toEqual(
+      ["IRON", "TIN", "COPPER", "RHODIUM", "VANADIUM", "SEED"]
+    );
+  });
+
   it("builds nothing and explains itself when no destination is configured", () => {
     const result = buildPostHarvestOps(
       REGIONS,

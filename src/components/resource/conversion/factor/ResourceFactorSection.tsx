@@ -6,7 +6,7 @@ import {
   useResourceChartSelection,
 } from "@/components/resource/ResourceChartFilter";
 import { getAllTradeHubData } from "@/lib/backend/api/internal/trade-hub-data";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { Box, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { ResourceFactorChart } from "./ResourceFactorChart";
 import { ResourcePriceChart } from "./ResourcePriceChart";
@@ -21,7 +21,7 @@ export function ResourceFactorSection() {
     { errorMessage: "Failed to load trade hub data" }
   );
   const { symbols, selected, setSelection, filteredData } =
-    useResourceChartSelection(tradeHubMetrics, NATURAL_RESOURCES);
+    useResourceChartSelection(tradeHubMetrics, REGIONAL_RESOURCES);
 
   return (
     <Box minHeight={500} mt={4}>

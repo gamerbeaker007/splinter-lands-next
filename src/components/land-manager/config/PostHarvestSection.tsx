@@ -1,6 +1,6 @@
 "use client";
 
-import { NATURAL_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import {
   DEFAULT_POST_HARVEST_POOL_PCT,
   DEFAULT_POST_HARVEST_SELL_PCT,
@@ -75,7 +75,7 @@ export default function PostHarvestSection({
         display="block"
         mb={1}
       >
-        What to do with natural resources ({NATURAL_RESOURCES.join(", ")})
+        What to do with regional resources ({REGIONAL_RESOURCES.join(", ")})
         stored in region storage after harvesting. TAX is never included.
       </Typography>
       <FormControl component="fieldset">
@@ -250,7 +250,7 @@ export default function PostHarvestSection({
             the strategy above is active.
           </Typography>
           <Stack direction="row" flexWrap="wrap" gap={0}>
-            {NATURAL_RESOURCES.map((r) => (
+            {REGIONAL_RESOURCES.map((r) => (
               <Tooltip key={r} title={r}>
                 <FormControlLabel
                   control={

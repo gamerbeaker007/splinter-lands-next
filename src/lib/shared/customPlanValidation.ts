@@ -9,7 +9,7 @@ import {
   MIN_SHARES_OUT,
   sharesFractionForResource,
 } from "@/lib/shared/poolPositionUtils";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import {
   CustomPlanRowDraft,
   CustomPlanRowValidation,
@@ -74,7 +74,7 @@ export function buildLedger(
   const ledger: RegionBalanceLedger = new Map();
   for (const [regionUid, symbolMap] of Object.entries(balances)) {
     const inner = new Map<string, number>();
-    for (const sym of NATURAL_RESOURCES) {
+    for (const sym of REGIONAL_RESOURCES) {
       inner.set(sym, symbolMap[sym] ?? 0);
     }
     ledger.set(regionUid, inner);
@@ -100,7 +100,7 @@ function ledgerCredit(
   let inner = ledger.get(regionUid);
   if (!inner) {
     inner = new Map<string, number>();
-    for (const sym of NATURAL_RESOURCES) inner.set(sym, 0);
+    for (const sym of REGIONAL_RESOURCES) inner.set(sym, 0);
     ledger.set(regionUid, inner);
   }
   const current = inner.get(symbol) ?? 0;
@@ -227,7 +227,7 @@ function initPoolLedger(
   poolPositions: Record<string, SplPlayerPoolPosition>
 ): Map<string, PoolLedgerEntry> {
   const map = new Map<string, PoolLedgerEntry>();
-  for (const symbol of NATURAL_RESOURCES) {
+  for (const symbol of REGIONAL_RESOURCES) {
     const holding = computePoolHolding(poolPositions[symbol], pools);
     map.set(symbol, {
       unlockedResource: holding.unlockedResource,

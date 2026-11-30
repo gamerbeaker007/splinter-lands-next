@@ -21,6 +21,7 @@ import {
 } from "@/lib/frontend/executeHarvestFlow";
 import {
   buildRegionHarvestOnlyOp,
+  resolveOreHarvest,
   summarizeHarvestedResources,
 } from "@/lib/frontend/harvestOps";
 import { harvestPreviewRows } from "@/lib/frontend/preview/actionPreviewRows";
@@ -121,6 +122,28 @@ export function useHarvestAllAction({
 
         if (planOnly) {
           const log: string[] = [];
+          const donationEstimates = Object.fromEntries(
+            eligibleRegions.map((region) => [
+              region.region_uid,
+              resolveOreHarvest(
+                harvestable[region.region_uid] ?? [],
+                !!region.resources
+              ).resources,
+            ])
+          );
+          if (
+            eligibleRegions.some(
+              (region) =>
+                resolveOreHarvest(
+                  harvestable[region.region_uid] ?? [],
+                  !!region.resources
+                ).missingOreSplit
+            )
+          ) {
+            log.push(
+              "Ore donations cannot be estimated until the harvest is confirmed."
+            );
+          }
           for (const region of eligibleRegions) {
             const built = buildRegionHarvestOnlyOp(username, region);
             log.push(...built.log);
@@ -129,7 +152,7 @@ export function useHarvestAllAction({
           // estimate we have without actually broadcasting.
           const desired = planDesiredDonations(
             eligibleRegions,
-            harvestable,
+            donationEstimates,
             () => donationEnabled,
             donation.pct
           );
@@ -150,14 +173,16 @@ export function useHarvestAllAction({
           log.push(...donationLog);
           // Only the eligible regions are harvested, so only their resources
           // may be promised here.
-          const eligibleUids = new Set(
-            eligibleRegions.map((r) => r.region_uid)
-          );
           const harvested = summarizeHarvestedResources(
             Object.fromEntries(
-              Object.entries(harvestable).filter(([uid]) =>
-                eligibleUids.has(uid)
-              )
+              eligibleRegions.map((region) => [
+                region.region_uid,
+                (harvestable[region.region_uid] ?? []).map((item) =>
+                  region.resources && item.token_symbol === "IRON"
+                    ? { ...item, token_symbol: "ORE" }
+                    : item
+                ),
+              ])
             )
           );
           const donated: Record<string, number> = {};
@@ -184,7 +209,20 @@ export function useHarvestAllAction({
           setError(harvestRes.error ?? "Harvest failed");
           return null;
         }
-        const harvestedSummary = summarizeHarvestedResources(harvestable);
+        const resolvedOre = eligibleRegions.map((region, index) =>
+          resolveOreHarvest(
+            harvestable[region.region_uid] ?? [],
+            !!region.resources,
+            harvestRes.results?.[index]
+          )
+        );
+        const confirmedHarvest = Object.fromEntries(
+          eligibleRegions.map((region, index) => [
+            region.region_uid,
+            resolvedOre[index].resources,
+          ])
+        );
+        const harvestedSummary = summarizeHarvestedResources(confirmedHarvest);
         await recordHarvestLog({
           player: username,
           resources: harvestedSummary,
@@ -194,7 +232,7 @@ export function useHarvestAllAction({
         // ── Phase 2: donations ──
         const desired = planDesiredDonations(
           eligibleRegions,
-          harvestable,
+          confirmedHarvest,
           () => donationEnabled,
           donation.pct
         );
@@ -234,7 +272,15 @@ export function useHarvestAllAction({
           opTxIds: [...harvestRes.opTxIds, ...donationOutcome.opTxIds],
           harvestTxIds: harvestRes.txIds,
           donations: donationOutcome,
-          log: [...harvestRes.log, ...donationOutcome.log],
+          log: [
+            ...harvestRes.log,
+            ...(resolvedOre.some((result) => result.missingOreSplit)
+              ? [
+                  "Ore donations skipped: the confirmed harvest did not provide an ore breakdown.",
+                ]
+              : []),
+            ...donationOutcome.log,
+          ],
         });
         // Clear the cached pre-action snapshot so the refresh below reads
         // post-action balances rather than winning a cache hit on stale data.

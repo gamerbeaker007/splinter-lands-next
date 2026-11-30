@@ -1,0 +1,84 @@
+import { createSplReads, regionBalanceFrom } from "@/lib/shared/spl/splReads";
+import { effectiveBalance } from "@/lib/shared/landManagerUtils";
+import type { SplRegionOverviewData } from "@/types/spl/landManager";
+import { describe, expect, it, vi } from "vitest";
+
+describe("production overview responses", () => {
+  it("continues accepting the legacy region envelope", async () => {
+    const region = { region_uid: "R1", name: "Old region", iron_ready: 5 };
+    const get = vi.fn().mockResolvedValue({
+      data: {
+        dark_energy: { total_dec_staked: 1 },
+        regions: { items: [region] },
+      },
+    });
+    const response = await createSplReads(get).fetchProductionOverview(
+      "player",
+      "token"
+    );
+    expect(response.regions).toEqual([region]);
+  });
+
+  it("normalizes the new resource array without inventing ore balances", async () => {
+    const get = vi.fn().mockResolvedValue({
+      data: {
+        dark_energy: { total_dec_staked: 500 },
+        regions: [
+          {
+            region_uid: "R1",
+            region_name: "Region 1",
+            region_number: 1,
+            resources: [
+              {
+                symbol: "GRAIN",
+                amount_per_hr: 12,
+                amount_ready: 20,
+                pp: 100,
+                worksites: 1,
+              },
+              {
+                symbol: "IRON",
+                amount_per_hr: 3,
+                amount_ready: 50,
+                pp: 100,
+                worksites: 1,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const { regions, totalDecStaked } = await createSplReads(
+      get
+    ).fetchProductionOverview("player", "token");
+    expect(totalDecStaked).toBe(500);
+    expect(regions[0]).toMatchObject({
+      name: "Region 1",
+      grain_per_hr: 12,
+      grain_ready: 20,
+      iron_ready: 50,
+    });
+    expect(
+      effectiveBalance({ GRAIN: 10, IRON: 4, TIN: 8 }, regions[0])
+    ).toMatchObject({ GRAIN: 30, IRON: 4, TIN: 8 });
+  });
+
+  it("reads actual individual balances from the new region overview", () => {
+    const data = {
+      grain: { regional_grain: 10 },
+      research: { current: 2 },
+      resource_balances: [
+        { symbol: "IRON", amount: 4 },
+        { symbol: "TIN", amount: 5 },
+        { symbol: "VANADIUM", amount: 1 },
+      ],
+    } as SplRegionOverviewData;
+    expect(regionBalanceFrom(data)).toMatchObject({
+      GRAIN: 10,
+      RESEARCH: 2,
+      IRON: 4,
+      TIN: 5,
+      VANADIUM: 1,
+    });
+  });
+});

@@ -1,5 +1,6 @@
 import { cache } from "@/lib/backend/cache/cache";
 import { getResourceDECPrices } from "@/lib/backend/helpers/resourcePrices";
+import { ACCOUNTING_RESOURCES } from "@/lib/shared/statics";
 import { Prices } from "@/types/price";
 
 export async function getCachedResourcePrices(force = false): Promise<Prices> {
@@ -9,7 +10,19 @@ export async function getCachedResourcePrices(force = false): Promise<Prices> {
     if (cached) return cached;
   }
 
-  const data = await getResourceDECPrices();
+  const additionalResources = ACCOUNTING_RESOURCES.filter(
+    (symbol) =>
+      !["GRAIN", "WOOD", "STONE", "IRON", "ORE", "SPS"].includes(symbol)
+  );
+  const data = await getResourceDECPrices(
+    [
+      ...ACCOUNTING_RESOURCES.filter((symbol) => symbol !== "ORE"),
+      "RESEARCH",
+      "AURA",
+      "VOUCHER",
+    ],
+    { requireLiquidityFor: additionalResources }
+  );
   cache.set(key, data);
   return data;
 }

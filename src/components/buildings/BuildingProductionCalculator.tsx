@@ -5,6 +5,7 @@ import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
   affinities,
+  buildingImageSrc,
   buildings,
   productionDiscount,
   productionImages,
@@ -292,7 +293,7 @@ export default function BuildingProductionCalculator() {
                     <Box
                       key={item.name}
                       component="img"
-                      src={`/images/buildings/${productImage(item.name)}`}
+                      src={buildingImageSrc(productImage(item.name))}
                       alt=""
                       aria-hidden="true"
                       sx={{ width: 32, height: 32, objectFit: "contain" }}

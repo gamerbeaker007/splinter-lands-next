@@ -1,4 +1,4 @@
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { determineCardMaxBCX, findCardRarity } from "@/lib/utils/cardUtil";
 import {
   PlayerAlerts,
@@ -335,7 +335,7 @@ function analyzeAllDeeds(
         deedInfo,
       };
 
-      if (tokenSymbol && NATURAL_RESOURCES.includes(tokenSymbol)) {
+      if (tokenSymbol && REGIONAL_RESOURCES.includes(tokenSymbol)) {
         negativeNaturalResource.push(alert);
         // Ignore Castle and Keeps
       } else if (tokenSymbol && tokenSymbol !== "TAX") {

@@ -3,10 +3,20 @@ import {
   calcCostsV2,
   calcCostsWithDEC,
   calcProduction,
+  determineRecipe,
   parseResourceRecipe,
 } from "./costCalc";
 
 describe("worksite recipes", () => {
+  it("keeps the default recipe only for SPS", () => {
+    expect(determineRecipe("SPS")).toEqual([
+      { symbol: "WOOD", qty: 0.005 },
+      { symbol: "STONE", qty: 0.002 },
+      { symbol: "IRON", qty: 0.0005 },
+    ]);
+    expect(determineRecipe("RESEARCH")).toEqual([]);
+    expect(determineRecipe("AURA")).toEqual([]);
+  });
   it("uses the API recipe rather than adding absent legacy ingredients", () => {
     const recipe = parseResourceRecipe([
       { symbol: "WOOD", qty: 0.005 },

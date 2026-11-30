@@ -1,6 +1,7 @@
 "use client";
 
 import { Box, Card, CardContent, Container, Typography } from "@mui/material";
+import { buildingImageSrc } from "@/lib/shared/buildings/building-data";
 import Link from "next/link";
 
 const cards = [
@@ -45,9 +46,6 @@ const cards = [
   },
 ];
 
-const imageUrl = (image: string) =>
-  `/images/buildings/${encodeURIComponent(image)}`;
-
 export default function BuildingsPage() {
   return (
     <Container maxWidth="xl" sx={{ py: 3 }}>
@@ -82,7 +80,7 @@ export default function BuildingsPage() {
           >
             <Box
               component="img"
-              src={imageUrl(card.image)}
+              src={buildingImageSrc(card.image)}
               alt=""
               sx={{
                 display: "block",

@@ -22,7 +22,10 @@ function getPrice(
 
 export async function getResourceDECPrices(
   keys?: readonly string[],
-  options?: { requireLiquidity?: boolean }
+  options?: {
+    requireLiquidity?: boolean;
+    requireLiquidityFor?: readonly string[];
+  }
 ) {
   const [prices, pools] = await Promise.all([
     getPrices(),
@@ -55,7 +58,8 @@ export async function getResourceDECPrices(
     "VOUCHER",
   ]) {
     if (
-      options?.requireLiquidity &&
+      (options?.requireLiquidity ||
+        options?.requireLiquidityFor?.includes(key)) &&
       key !== "RESEARCH" &&
       key !== "SPS" &&
       key !== "VOUCHER"

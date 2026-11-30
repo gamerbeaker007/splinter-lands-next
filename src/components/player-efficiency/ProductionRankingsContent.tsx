@@ -61,8 +61,8 @@ export function ProductionRankingsContent() {
                     <Typography variant="body2" sx={{ mb: 1 }}>
                       Net production ranking deducts each player&apos;s resource
                       consumption from their total production. This includes
-                      grain consumed by all plots, as well as resources consumed
-                      for research/aura and SPS production.
+                      grain consumed by all plots and inputs consumed for SPS
+                      production.
                     </Typography>
                     <Typography variant="body2" sx={{ fontStyle: "italic" }}>
                       Note: cross region resource transfers are not considered

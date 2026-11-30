@@ -92,4 +92,28 @@ describe("production price inputs", () => {
       })
     ).resolves.toEqual({ SEED: 0.25, RESEARCH: 0, SPS: 10 });
   });
+
+  it("requires liquidity only for the selected additional resources", async () => {
+    vi.mocked(fetchLandResourcesPools).mockResolvedValue([
+      { token_symbol: "GRAIN", dec_price: 2 } as SplLandPool,
+      {
+        token_symbol: "SEED",
+        dec_price: 4,
+        resource_quantity: "100",
+        dec_quantity: "25",
+      } as SplLandPool,
+      {
+        token_symbol: "ESSENCE",
+        dec_price: 1,
+        resource_quantity: "0",
+        dec_quantity: "0",
+      } as SplLandPool,
+    ]);
+
+    await expect(
+      getResourceDECPrices(["GRAIN", "SEED", "ESSENCE"], {
+        requireLiquidityFor: ["SEED", "ESSENCE"],
+      })
+    ).resolves.toEqual({ GRAIN: 0.5, SEED: 0.25 });
+  });
 });

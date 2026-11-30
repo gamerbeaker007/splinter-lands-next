@@ -10,7 +10,7 @@ import { useTodayPanelData } from "@/hooks/useTodayPanelData";
 import { getPlayerMythicDeeds } from "@/lib/frontend/land-data";
 import { formatNumber } from "@/lib/formatters";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
-import { NATURAL_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { harvestRewardsByTransaction } from "@/lib/shared/harvestRewards";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import SettingsIcon from "@mui/icons-material/Settings";
@@ -90,7 +90,7 @@ export default function HarvestPage() {
                       Daily caps
                     </Typography>
                     <Stack spacing={0.5}>
-                      {NATURAL_RESOURCES.map((symbol) => {
+                      {Object.keys(donation.daily_caps ?? {}).map((symbol) => {
                         const cap = Number(donation.daily_caps?.[symbol] ?? 0);
                         return (
                           <Stack

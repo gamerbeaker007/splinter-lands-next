@@ -5,7 +5,7 @@ import { getResourceDECPrices } from "@/lib/backend/helpers/resourcePrices";
 import logger from "@/lib/backend/log/logger.server";
 import { prisma } from "@/lib/prisma";
 import { parseResourceRecipe } from "@/lib/shared/costCalc";
-import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
+import { ACCOUNTING_RESOURCES } from "@/lib/shared/statics";
 
 type PlayerProductionSummaryInput = Prisma.PlayerProductionSummaryCreateInput;
 
@@ -19,7 +19,7 @@ export async function computeAndStorePlayerProduction(today: Date) {
     },
   });
 
-  const resources = new Set<string>(PRODUCING_RESOURCES);
+  const resources = new Set<string>(ACCOUNTING_RESOURCES);
   const summaryDeeds = deeds.map((deed) => {
     const worksite = deed.worksiteDetail;
     const token =
@@ -96,8 +96,9 @@ export async function computeAndStorePlayerProduction(today: Date) {
       dec_wood: decResources.WOOD,
       dec_stone: decResources.STONE,
       dec_iron: decResources.IRON,
-      dec_research: decResources.RESEARCH,
-      dec_aura: decResources.AURA,
+      dec_research:
+        decResources.RESEARCH === undefined ? 0 : decResources.RESEARCH,
+      dec_aura: decResources.AURA === undefined ? 0 : decResources.AURA,
       dec_sps: decResources.SPS,
       net_resources: netResources,
       dec_resources: decResources,

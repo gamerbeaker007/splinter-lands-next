@@ -1,11 +1,8 @@
 "use client";
 
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import React from "react";
-import {
-  DEFAULT_DONATION_DAILY_CAPS,
-  DonationConfig,
-} from "@/types/landManager";
+import { DonationConfig } from "@/types/landManager";
 import { InfoOutlined } from "@mui/icons-material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
@@ -41,6 +38,12 @@ export default function DonationSettingsSection({
   ) => onChange({ ...donation, [key]: value });
 
   const setCap = (symbol: string, value: string) => {
+    if (value === "") {
+      const dailyCaps = { ...donation.daily_caps };
+      delete dailyCaps[symbol];
+      onChange({ ...donation, daily_caps: dailyCaps });
+      return;
+    }
     const parsed = Number(value);
     onChange({
       ...donation,
@@ -62,6 +65,7 @@ export default function DonationSettingsSection({
       >
         Configure optional donation transfers after harvest. Set a daily cap per
         resource to limit total donations on a single day across all regions.
+        Leave a cap empty for no limit.
       </Typography>
 
       <Stack gap={1.5}>
@@ -117,7 +121,12 @@ export default function DonationSettingsSection({
               Daily caps
             </Typography>
             <Stack spacing={1}>
-              {Object.keys(DEFAULT_DONATION_DAILY_CAPS).map((symbol) => (
+              {[
+                ...new Set([
+                  ...REGIONAL_RESOURCES,
+                  ...Object.keys(donation.daily_caps),
+                ]),
+              ].map((symbol) => (
                 <Stack
                   key={symbol}
                   direction="row"
@@ -135,7 +144,8 @@ export default function DonationSettingsSection({
                   <TextField
                     size="small"
                     type="number"
-                    value={donation.daily_caps[symbol] ?? 0}
+                    value={donation.daily_caps[symbol] ?? ""}
+                    placeholder="No cap"
                     onChange={(e) => setCap(symbol, e.target.value)}
                     slotProps={{ htmlInput: { min: 0 } }}
                     sx={{ flex: 1 }}

@@ -25,20 +25,32 @@ import {
   resource_auction_mark_icon_url,
   resource_aura_icon_url,
   resource_capacity_flux_icon_url,
+  resource_copper_icon_url,
+  resource_essence_icon_url,
   resource_fortune_ticket_icon_url,
   resource_grain_icon_url,
+  resource_helio_icon_url,
   resource_iron_icon_url,
   resource_lustrous_potion_icon_url,
   resource_midnight_potion_icon_url,
   resource_polymorph_potion_icon_url,
   resource_research_icon_url,
+  resource_rhodium_icon_url,
+  resource_seed_icon_url,
+  resource_soul_icon_url,
+  resource_sparkstone_icon_url,
   resource_stone_icon_url,
+  resource_storm_icon_url,
   resource_tax_icon_url,
+  resource_tin_icon_url,
+  resource_trifoil_icon_url,
   resource_unbinding_common_icon_url,
   resource_unbinding_epic_icon_url,
   resource_unbinding_legendary_icon_url,
   resource_unbinding_rare_icon_url,
   resource_voucher_icon_url,
+  resource_vanadium_icon_url,
+  resource_virtulium_icon_url,
   resource_wagon_kit_icon_url,
   resource_wood_icon_url,
   sps_icon_url,
@@ -67,20 +79,6 @@ import {
 } from "@/lib/shared/statics_icon_urls";
 import { RuniTier, TitleTier, TotemTier } from "@/types/planner";
 
-export const NATURAL_RESOURCES = ["GRAIN", "WOOD", "STONE", "IRON"];
-export const PRODUCING_RESOURCES = [
-  "GRAIN",
-  "WOOD",
-  "STONE",
-  "IRON",
-  "RESEARCH",
-  "AURA",
-  "SPS",
-];
-export const PLANNER_PRODUCING_RESOURCES = PRODUCING_RESOURCES.filter(
-  (resource) => resource !== "AURA" && resource !== "RESEARCH"
-).concat("ORE");
-
 export const DEFAULT_GRAIN_COST = 0.01;
 
 export interface ResourceRecipeItem {
@@ -95,8 +93,6 @@ export const DEFAULT_RECIPE: ResourceRecipeItem[] = [
 ];
 
 export const recipeMap: Record<string, ResourceRecipeItem[]> = {
-  RESEARCH: DEFAULT_RECIPE,
-  AURA: DEFAULT_RECIPE,
   SPS: DEFAULT_RECIPE,
 };
 
@@ -116,9 +112,21 @@ export const WORKSITE_MINT_RATES: Record<string, number> = {
   TRIFOIL: 0.0001,
 };
 
+export const BASE_RESOURCES = Object.keys(WORKSITE_MINT_RATES);
+export const ORE_RESOURCES = ["IRON", "TIN", "COPPER", "RHODIUM", "VANADIUM"];
+// ORE is an estimate; only the individual ores exist in regional inventories.
+export const REGIONAL_RESOURCES = BASE_RESOURCES.flatMap((resource) =>
+  resource === "ORE" ? ORE_RESOURCES : [resource]
+);
+export const PRODUCING_RESOURCES = [...BASE_RESOURCES, "SPS"];
+// Iron is consumed by the SPS recipe even though mines produce mixed ore.
+export const PLANNER_PRODUCING_RESOURCES = [...PRODUCING_RESOURCES, "IRON"];
+export const ACCOUNTING_RESOURCES = PLANNER_PRODUCING_RESOURCES;
+
 export const RESOURCE_COLOR_MAP: Record<string, string> = {
   GRAIN: "orange",
   IRON: "olive",
+  ORE: "olive",
   RESEARCH: "lightblue",
   SPS: "yellow",
   STONE: "gray",
@@ -137,13 +145,7 @@ export const RESOURCE_COLOR_MAP: Record<string, string> = {
 };
 
 export const DEFAULT_ORDER_RESOURCES = [
-  "GRAIN",
-  "WOOD",
-  "STONE",
-  "IRON",
-  "RESEARCH",
-  "AURA",
-  "SPS",
+  ...PRODUCING_RESOURCES,
   "TAX",
   "TAX CASTLE",
   "TAX KEEP",
@@ -154,7 +156,20 @@ export const RESOURCE_ICON_MAP: Record<string, string> = {
   GRAIN: resource_grain_icon_url,
   STONE: resource_stone_icon_url,
   WOOD: resource_wood_icon_url,
+  ORE: land_ore_mine_icon_url,
   IRON: resource_iron_icon_url,
+  TIN: resource_tin_icon_url,
+  COPPER: resource_copper_icon_url,
+  RHODIUM: resource_rhodium_icon_url,
+  VANADIUM: resource_vanadium_icon_url,
+  VIRTULIUM: resource_virtulium_icon_url,
+  SEED: resource_seed_icon_url,
+  SPARKSTONE: resource_sparkstone_icon_url,
+  STORM: resource_storm_icon_url,
+  SOUL: resource_soul_icon_url,
+  HELIO: resource_helio_icon_url,
+  ESSENCE: resource_essence_icon_url,
+  TRIFOIL: resource_trifoil_icon_url,
   SPS: sps_icon_url,
   RESEARCH: resource_research_icon_url,
   VOUCHER: resource_voucher_icon_url,

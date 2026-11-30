@@ -54,6 +54,12 @@ export interface HarvestAllDeedResult {
   received_amount: number;
   tax_amount: number;
   resource_symbol: string;
+  split_results?: {
+    resource_symbol: string;
+    resource_amount: number;
+    received_amount: number;
+    tax_amount: number;
+  }[];
   result_message: string;
   grain_eaten: number;
   grain_rewards_eaten: number;

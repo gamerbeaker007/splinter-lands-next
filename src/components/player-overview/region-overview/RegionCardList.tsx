@@ -1,5 +1,5 @@
 import { Resource } from "@/constants/resource/resource";
-import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
+import { ACCOUNTING_RESOURCES } from "@/lib/shared/statics";
 import { RegionSummary } from "@/types/resource";
 import { Box } from "@mui/material";
 import React from "react";
@@ -12,7 +12,7 @@ type Props = {
 const RegionCardList: React.FC<Props> = ({ data }) => {
   const regionList: RegionData[] = data.map((region) => ({
     title: `Region: ${String(region.region_uid)}`,
-    resources: PRODUCING_RESOURCES.map((res) => ({
+    resources: ACCOUNTING_RESOURCES.map((res) => ({
       name: String(res),
       count: Number(region.countPlots[res as Resource]) || 0,
       countIsConstruction:

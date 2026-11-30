@@ -21,7 +21,7 @@ vi.mock("@/components/ui/graph/FullscreenPlotWrapper", () => ({
 import { useResourceChartSelection } from "@/components/resource/ResourceChartFilter";
 import { ResourceFactorChart } from "@/components/resource/conversion/factor/ResourceFactorChart";
 import TradeHubVolumeChart from "@/components/resource/trade-hub/TradeHubVolumeChart";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 
 function metric(symbol: string, decVolume: number): ResourceHubMetrics {
   const date = new Date("2026-01-01T00:00:00Z");
@@ -85,7 +85,7 @@ describe("resource chart selection", () => {
     function Probe() {
       const { selected, filteredData } = useResourceChartSelection(
         data,
-        NATURAL_RESOURCES
+        REGIONAL_RESOURCES
       );
       return createElement(
         "span",

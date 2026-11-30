@@ -2,6 +2,7 @@
 
 import PageNavTabs from "@/components/nav-tabs/PageNavTabs";
 import { usePageTitle } from "@/lib/frontend/context/PageTitleContext";
+import { buildingImageSrc } from "@/lib/shared/buildings/building-data";
 import { Box } from "@mui/material";
 import { ReactNode, Suspense } from "react";
 
@@ -50,7 +51,7 @@ const pages = [
     key: "worksites",
     label: "Worksites",
     path: "/buildings/worksites",
-    image: "/images/buildings/farm.webp",
+    image: buildingImageSrc("farm.webp"),
   },
 ];
 

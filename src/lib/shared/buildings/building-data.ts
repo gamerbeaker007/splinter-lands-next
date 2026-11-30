@@ -1,4 +1,7 @@
-import { resource_voucher_icon_url } from "@/lib/shared/statics_icon_urls";
+import {
+  BUILDING_ASSET_URLS,
+  resource_voucher_icon_url,
+} from "@/lib/shared/statics_icon_urls";
 
 export type BuildingLevelCost = {
   pp: number;
@@ -13,7 +16,9 @@ export type BuildingLevelCost = {
 };
 
 export const buildingImageSrc = (filename: string) =>
-  filename.startsWith("https://") ? filename : `/images/buildings/${filename}`;
+  filename.startsWith("https://")
+    ? filename
+    : (BUILDING_ASSET_URLS[filename] ?? `/images/buildings/${filename}`);
 
 type CostOverrides = Partial<
   Record<Exclude<keyof BuildingLevelCost, "pp" | "dec">, number[]>

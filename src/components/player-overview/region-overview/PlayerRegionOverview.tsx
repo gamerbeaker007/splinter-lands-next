@@ -52,7 +52,7 @@ export default function PlayerRegionOverview() {
           </Button>
 
           <Box display="flex" flexWrap="wrap" alignItems="center" mt={2}>
-            <ProductionTotalsDEC totalDec={data?.totals.totalDEC || 0} />
+            <ProductionTotalsDEC totalDec={data?.totals.totalDEC ?? null} />
             {taxData ? <TaxTotalsDEC taxData={taxData} /> : null}
           </Box>
 

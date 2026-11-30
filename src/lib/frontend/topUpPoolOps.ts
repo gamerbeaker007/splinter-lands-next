@@ -14,7 +14,7 @@ import {
   buildSwapTokensOp,
 } from "@/lib/shared/operations/opBuilders";
 import { HOURS_PER_WEEK } from "@/lib/shared/poolPositionUtils";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import {
   PostHarvestActionSummary,
   SWAP_OUTPUT_HEADROOM,
@@ -608,7 +608,7 @@ function donorCandidates(
   const candidates: DonorCandidate[] = [];
 
   for (const region of params.regions) {
-    for (const symbol of NATURAL_RESOURCES) {
+    for (const symbol of REGIONAL_RESOURCES) {
       if (symbol === wanted) continue;
       const surplus =
         storedIn(projection, region.region_uid, symbol) -
@@ -620,7 +620,8 @@ function donorCandidates(
   return candidates.sort(
     (a, b) =>
       b.surplus - a.surplus ||
-      NATURAL_RESOURCES.indexOf(a.symbol) - NATURAL_RESOURCES.indexOf(b.symbol)
+      REGIONAL_RESOURCES.indexOf(a.symbol) -
+        REGIONAL_RESOURCES.indexOf(b.symbol)
   );
 }
 
@@ -1061,7 +1062,7 @@ export function buildTopUpPoolPlan(params: TopUpPoolParams): TopUpPoolPlan {
 
   const resources: TopUpPoolResourcePlan[] = [];
 
-  for (const symbol of NATURAL_RESOURCES) {
+  for (const symbol of REGIONAL_RESOURCES) {
     const demand = resourceDemand(params, symbol);
     // The safety margin applies to the NET external need — buying a margin on
     // top of resource the regions grow themselves would over-deposit.

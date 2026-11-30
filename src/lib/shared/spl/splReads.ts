@@ -12,6 +12,8 @@ import type {
   SplHarvestableResource,
   SplHarvestableResponse,
   SplProductionOverview,
+  SplProductionOverviewRegion,
+  SplProductionOverviewRegionV2,
   SplProductionOverviewResponse,
   SplRegionOverviewData,
   SplRegionOverviewResponse,
@@ -117,6 +119,16 @@ export function regionBalanceFrom(
   data: SplRegionOverviewData | null
 ): Record<string, number> {
   if (!data) return { ...EMPTY_REGION_BALANCE };
+  if (data.resource_balances) {
+    return {
+      ...EMPTY_REGION_BALANCE,
+      ...Object.fromEntries(
+        data.resource_balances.map(({ symbol, amount }) => [symbol, amount])
+      ),
+      GRAIN: data.grain?.regional_grain ?? 0,
+      RESEARCH: data.research?.current ?? 0,
+    };
+  }
   return {
     GRAIN: data.grain?.regional_grain ?? 0,
     WOOD: data.wood ?? 0,
@@ -124,6 +136,63 @@ export function regionBalanceFrom(
     IRON: data.iron ?? 0,
     AURA: data.aura ?? 0,
     RESEARCH: data.research?.current ?? 0,
+  };
+}
+
+function normalizeProductionRegion(
+  region: SplProductionOverviewRegionV2,
+  player: string
+): SplProductionOverviewRegion {
+  const resource = (symbol: string) =>
+    region.resources.find((entry) => entry.symbol === symbol);
+  const fields = (symbol: string) => {
+    const entry = resource(symbol);
+    return {
+      perHr: entry?.amount_per_hr ?? 0,
+      pp: entry?.pp ?? 0,
+      worksites: entry?.worksites ?? 0,
+      ready: entry?.amount_ready ?? 0,
+    };
+  };
+  const grain = fields("GRAIN");
+  const wood = fields("WOOD");
+  const stone = fields("STONE");
+  const iron = fields("IRON");
+  const sps = fields("SPS");
+  const research = fields("RESEARCH");
+  const aura = fields("AURA");
+  return {
+    ...region,
+    player,
+    name: region.region_name,
+    grain_per_hr: grain.perHr,
+    grain_pp: grain.pp,
+    grain_worksites: grain.worksites,
+    grain_ready: grain.ready,
+    wood_per_hr: wood.perHr,
+    wood_pp: wood.pp,
+    wood_worksites: wood.worksites,
+    wood_ready: wood.ready,
+    stone_per_hr: stone.perHr,
+    stone_pp: stone.pp,
+    stone_worksites: stone.worksites,
+    stone_ready: stone.ready,
+    iron_per_hr: iron.perHr,
+    iron_pp: iron.pp,
+    iron_worksites: iron.worksites,
+    iron_ready: iron.ready,
+    sps_per_hr: sps.perHr,
+    sps_pp: sps.pp,
+    sps_worksites: sps.worksites,
+    sps_ready: sps.ready,
+    research_per_hr: research.perHr,
+    research_pp: research.pp,
+    research_worksites: research.worksites,
+    research_ready: research.ready,
+    aura_per_hr: aura.perHr,
+    aura_pp: aura.pp,
+    aura_worksites: aura.worksites,
+    aura_ready: aura.ready,
   };
 }
 
@@ -650,8 +719,12 @@ export function createSplReads(get: SplGet) {
       token,
     })) as SplProductionOverviewResponse | null;
     if (!response?.data) throw new Error(INVALID);
+    const regions = response.data.regions;
+    if (!regions) throw new Error(INVALID);
     return {
-      regions: response.data.regions.items ?? [],
+      regions: Array.isArray(regions)
+        ? regions.map((region) => normalizeProductionRegion(region, player))
+        : (regions.items ?? []),
       totalDecStaked: response.data.dark_energy?.total_dec_staked ?? 0,
     };
   }

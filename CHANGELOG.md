@@ -12,6 +12,13 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+### Changed
+
+- Replace verified building and resource images with Splinterlands CDN URLs.
+- Update worksite resources and harvest planning for mixed ore and individual
+  regional ore balances. Ore donations use confirmed splits; they are skipped
+  when the transaction result does not provide a split.
+
 ---
 
 ## [v1.53.1] - 2026-11-30

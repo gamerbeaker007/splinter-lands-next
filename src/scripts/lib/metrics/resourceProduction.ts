@@ -17,8 +17,9 @@ async function computeAndStoreResource(
   try {
     const deeds = await prisma.deed.findMany({
       where: {
+        ...(resource === "ORE" ? { structure_type: "Ore Mine" } : {}),
         worksiteDetail: {
-          token_symbol: resource,
+          token_symbol: resource === "ORE" ? { in: ["IRON", "ORE"] } : resource,
           ...(worksite_type ? { worksite_type } : {}),
         },
       },

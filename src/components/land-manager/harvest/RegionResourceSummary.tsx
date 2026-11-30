@@ -7,7 +7,7 @@ import { getBulkRegionData, getDecBalance } from "@/lib/frontend/land-data";
 import { saveLandManagerConfig } from "@/lib/backend/actions/land-manager/config-actions";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
 import { formatCompactNumber } from "@/lib/formatters";
-import { PRODUCING_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import {
   Alert,
@@ -36,7 +36,7 @@ interface Props {
 // SPS is produced but never held as a regional balance, so it has nothing to
 // sum here. DEC is the opposite: a single wallet-level number with no regional
 // breakdown at all.
-const SUMMARY_RESOURCES = PRODUCING_RESOURCES.filter((sym) => sym !== "SPS");
+const SUMMARY_RESOURCES = REGIONAL_RESOURCES;
 const DEC_SYMBOL = "DEC";
 
 /** Slow enough that the Save / Reset buttons visibly ease in. */

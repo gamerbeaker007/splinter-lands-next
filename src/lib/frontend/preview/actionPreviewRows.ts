@@ -1,5 +1,5 @@
 import { ActionPreviewAmount, ActionPreviewRow } from "@/types/actionPreview";
-import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import {
   ActionSummary,
   MakeHarvestableStrategy,
@@ -35,10 +35,12 @@ function add(list: ActionPreviewAmount[], symbol: string, amount: number) {
  * resource, and it is the number that flips sign between actions (income from a
  * pool withdrawal, cost of a purchase), so it reads best as the closing term.
  */
+const PREVIEW_RESOURCES = [...REGIONAL_RESOURCES, "ORE", "SPS"];
+
 function symbolRank(symbol: string): number {
-  if (symbol === "DEC") return PRODUCING_RESOURCES.length + 1;
-  const index = PRODUCING_RESOURCES.indexOf(symbol);
-  return index === -1 ? PRODUCING_RESOURCES.length : index;
+  if (symbol === "DEC") return PREVIEW_RESOURCES.length + 1;
+  const index = PREVIEW_RESOURCES.indexOf(symbol);
+  return index === -1 ? PREVIEW_RESOURCES.length : index;
 }
 
 function sortAmounts(amounts: ActionPreviewAmount[]): ActionPreviewAmount[] {

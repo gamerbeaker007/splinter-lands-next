@@ -82,22 +82,22 @@ export function buildPlayerOverview({
   );
   const total_dec = playerRegionInfo.totals.totalDEC;
 
-  const LDE_ratio = calculateLDERatio(
-    total_dec,
-    summarizedRegionInfo.totalDecInUse
-  );
-  const LCE_ratio_base = calculateLCERatio(
-    total_dec,
-    summarizedRegionInfo.totalBasePP
-  );
-  const LCE_ratio_boosted = calculateLCERatio(
-    total_dec,
-    summarizedRegionInfo.totalBoostedPP
-  );
-  const LPE_ratio = calculateLPERatio(
-    total_dec,
-    summarizedRegionInfo.deedsCount
-  );
+  const LDE_ratio =
+    total_dec === null
+      ? null
+      : calculateLDERatio(total_dec, summarizedRegionInfo.totalDecInUse);
+  const LCE_ratio_base =
+    total_dec === null
+      ? null
+      : calculateLCERatio(total_dec, summarizedRegionInfo.totalBasePP);
+  const LCE_ratio_boosted =
+    total_dec === null
+      ? null
+      : calculateLCERatio(total_dec, summarizedRegionInfo.totalBoostedPP);
+  const LPE_ratio =
+    total_dec === null
+      ? null
+      : calculateLPERatio(total_dec, summarizedRegionInfo.deedsCount);
 
   const { totalBasePP, totalBasePPIncludingEfficiency } = globals;
 

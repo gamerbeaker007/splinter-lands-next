@@ -2,7 +2,7 @@
 
 import { renderResourceIcon } from "@/components/ui/resource/Resource";
 import { Resource } from "@/constants/resource/resource";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import {
   CUSTOM_PLAN_ACTION_LABELS,
   CustomPlanActionType,
@@ -202,7 +202,7 @@ function ResourceSelect({
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
-  const options = NATURAL_RESOURCES.filter((r) => r !== exclude);
+  const options = REGIONAL_RESOURCES.filter((r) => r !== exclude);
   return (
     <FormControl size="small" sx={{ minWidth: 130 }} disabled={disabled}>
       <InputLabel>{label}</InputLabel>

@@ -59,7 +59,13 @@ interface Props {
 
 // ── Harvestable chips ──────────────────────────────────────────────────────
 
-function ResourceChips({ resources }: { resources: SplHarvestableResource[] }) {
+function ResourceChips({
+  resources,
+  mixedOre,
+}: {
+  resources: SplHarvestableResource[];
+  mixedOre: boolean;
+}) {
   if (resources.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary">
@@ -72,7 +78,9 @@ function ResourceChips({ resources }: { resources: SplHarvestableResource[] }) {
       {resources.map((r) => (
         <Fragment key={r.token_symbol}>
           {renderResourceChip(
-            r.token_symbol as Resource,
+            (mixedOre && r.token_symbol === "IRON"
+              ? "ORE"
+              : r.token_symbol) as Resource,
             r.amount_claimable,
             true
           )}
@@ -201,7 +209,10 @@ function RegionRow({
             {error}
           </Typography>
         ) : (
-          <ResourceChips resources={harvestable} />
+          <ResourceChips
+            resources={harvestable}
+            mixedOre={!!region.resources}
+          />
         )}
       </TableCell>
 
@@ -210,7 +221,11 @@ function RegionRow({
       </TableCell>
 
       <TableCell>
-        <RegionAnalysisCell resources={harvestable} pools={pools} />
+        <RegionAnalysisCell
+          resources={harvestable}
+          pools={pools}
+          mixedOre={!!region.resources}
+        />
       </TableCell>
 
       <TableCell>
@@ -227,6 +242,7 @@ function RegionRow({
             harvestable={harvestable}
             canAfford={canAfford}
             donation={donation}
+            mixedOre={!!region.resources}
             onSuccess={onHarvested}
           />
           <Tooltip title="Open harvest page on Splinterlands">

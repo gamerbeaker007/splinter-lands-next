@@ -1,9 +1,9 @@
-// Resources that are soulbound on Splinterlands and cannot be transferred
-// between regions/players. Donations in these resources are skipped entirely.
+// Soulbound resources and the unsplit ore estimate cannot be donated.
 
 export const NON_TRANSFERABLE_DONATION_RESOURCES = new Set([
   "RESEARCH",
   "AURA",
+  "ORE",
 ]);
 
 export function isDonationResourceTransferable(symbol: string): boolean {

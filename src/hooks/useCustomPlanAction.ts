@@ -29,7 +29,7 @@ import {
   buildSwapTokensOp,
 } from "@/lib/shared/operations/opBuilders";
 import { MIN_SHARES_OUT } from "@/lib/shared/poolPositionUtils";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import type {
   ActionPlan,
   CustomPlanRowDraft,
@@ -85,7 +85,7 @@ export function useCustomPlanAction({
             getBulkRegionData(enabledRegionUids, true),
             getLandPools(),
             getDecBalance(username),
-            getPlayerPoolPositions(username, NATURAL_RESOURCES, true),
+            getPlayerPoolPositions(username, REGIONAL_RESOURCES, true),
           ]);
 
         const configuredRows = rows.filter((r) => r.action_type);

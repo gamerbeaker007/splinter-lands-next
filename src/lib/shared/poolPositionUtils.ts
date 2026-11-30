@@ -1,5 +1,5 @@
 import { poolFor } from "@/lib/shared/landManagerUtils";
-import { NATURAL_RESOURCES, PRODUCING_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES, PRODUCING_RESOURCES } from "@/lib/shared/statics";
 import {
   SplProductionOverviewRegion,
   SplRegionOverviewData,
@@ -179,7 +179,7 @@ export function formatTopUpWindow(hours: number): string {
 }
 
 const zeroedNaturals = (): Record<string, number> =>
-  Object.fromEntries(NATURAL_RESOURCES.map((s) => [s, 0]));
+  Object.fromEntries(REGIONAL_RESOURCES.map((s) => [s, 0]));
 
 /**
  * GROSS consumption: what one region burns per hour, split by resource.
@@ -193,8 +193,7 @@ const zeroedNaturals = (): Record<string, number> =>
  *    `grain_req_per_hour` (already net of the plot's food discounts), so the
  *    region's grain burn is just their sum. Unpowered plots produce nothing and
  *    are excluded.
- *  - WOOD/STONE/IRON are recipe inputs consumed by producing the advanced
- *    resources (SPS, RESEARCH, AURA). `resource_recipes` gives the input cost per
+ *  - Recipe inputs are consumed by producing SPS. `resource_recipes` gives the input cost per
  *    unit produced, so the burn is the region's production rate for each of those
  *    resources multiplied by its recipe.
  */
@@ -243,8 +242,7 @@ export function regionConsumptionPerHour(
  * Read straight off the production-overview row: `<resource>_per_hr` is the
  * region's live production RATE for that resource, already reflecting which
  * worksites are actually powered and running. Only the natural resources are
- * returned — SPS/RESEARCH/AURA cannot be deposited into a natural-resource pool
- * and never offset a natural-resource burn.
+ * returned. Mixed ore is not credited as any particular ore before harvest.
  */
 export function regionProductionPerHour(
   region: SplProductionOverviewRegion | null
@@ -252,6 +250,17 @@ export function regionProductionPerHour(
   const perHour = zeroedNaturals();
   if (!region) return perHour;
 
+  if (region.resources) {
+    for (const resource of region.resources) {
+      if (
+        REGIONAL_RESOURCES.includes(resource.symbol) &&
+        resource.symbol !== "IRON"
+      ) {
+        perHour[resource.symbol] = resource.amount_per_hr;
+      }
+    }
+    return perHour;
+  }
   perHour.GRAIN = region.grain_per_hr ?? 0;
   perHour.WOOD = region.wood_per_hr ?? 0;
   perHour.STONE = region.stone_per_hr ?? 0;
@@ -285,7 +294,7 @@ export function computeRegionResourceBalance(
   const producedPerHour = regionProductionPerHour(region);
 
   const symbols = new Set([
-    ...NATURAL_RESOURCES,
+    ...REGIONAL_RESOURCES,
     ...Object.keys(consumedPerHour),
   ]);
   const externalNeedPerHour: Record<string, number> = {};
@@ -324,7 +333,7 @@ export function computeWeeklyConsumption(
   consumptionPerHour: Record<string, Record<string, number>>
 ): WeeklyConsumption {
   const perResource: Record<string, number> = Object.fromEntries(
-    NATURAL_RESOURCES.map((s) => [s, 0])
+    REGIONAL_RESOURCES.map((s) => [s, 0])
   );
   const warnings: string[] = [];
 
@@ -337,7 +346,7 @@ export function computeWeeklyConsumption(
       continue;
     }
 
-    for (const symbol of NATURAL_RESOURCES) {
+    for (const symbol of REGIONAL_RESOURCES) {
       perResource[symbol] += (rates[symbol] ?? 0) * HOURS_PER_WEEK;
     }
   }
@@ -396,7 +405,7 @@ export function computeWeeklyPoolNeed(
       continue;
     }
 
-    for (const symbol of NATURAL_RESOURCES) {
+    for (const symbol of REGIONAL_RESOURCES) {
       consumedPerHour[symbol] += balance.consumedPerHour[symbol] ?? 0;
       producedPerHour[symbol] += balance.producedPerHour[symbol] ?? 0;
       const need = balance.externalNeedPerHour[symbol] ?? 0;

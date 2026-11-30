@@ -46,13 +46,15 @@ export function effectiveBalance(
     wood_ready: number;
     stone_ready: number;
     iron_ready: number;
+    resources?: unknown[];
   }
 ): Record<string, number> {
   return {
+    ...balance,
     GRAIN: (balance["GRAIN"] ?? 0) + region.grain_ready,
     WOOD: (balance["WOOD"] ?? 0) + region.wood_ready,
     STONE: (balance["STONE"] ?? 0) + region.stone_ready,
-    IRON: (balance["IRON"] ?? 0) + region.iron_ready,
+    IRON: (balance["IRON"] ?? 0) + (region.resources ? 0 : region.iron_ready),
   };
 }
 

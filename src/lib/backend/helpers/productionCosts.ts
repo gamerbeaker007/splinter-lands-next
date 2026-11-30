@@ -1,6 +1,6 @@
 import { Resource } from "@/constants/resource/resource";
 import { calcCostsV2, parseResourceRecipe } from "@/lib/shared/costCalc";
-import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
+import { ACCOUNTING_RESOURCES } from "@/lib/shared/statics";
 import { DeedComplete } from "@/types/deed";
 import { RegionSummary } from "@/types/resource";
 
@@ -17,7 +17,9 @@ function getRegionSummary(deeds: DeedComplete[]) {
   for (const deed of deeds) {
     const region = deed.region_uid!;
     const rewardsPerHour = deed.worksiteDetail?.rewards_per_hour ?? 0;
-    const resource = (deed.worksiteDetail?.token_symbol ?? "") as Resource;
+    const token = deed.worksiteDetail?.token_symbol ?? "";
+    const resource =
+      deed.structure_type === "Ore Mine" && token === "IRON" ? "ORE" : token;
     const basePP = deed.stakingDetail?.total_base_pp_after_cap ?? 0;
     const siteEfficiency = deed.worksiteDetail?.site_efficiency ?? 0;
     const isConstruction = deed.worksiteDetail?.is_construction ?? false;
@@ -37,12 +39,12 @@ function getRegionSummary(deeds: DeedComplete[]) {
           resource: resource,
           totalBasePP: 0,
           totalBoostedPP: 0,
-          countPlots: {} as Record<Resource, number>,
-          countIsConstruction: {} as Record<Resource, number>,
-          production: {} as Record<Resource, number>,
-          consumption: {} as Record<Resource, number>,
-          netResource: {} as Record<Resource, number>,
-          netAdjustedResource: {} as Record<Resource, number>,
+          countPlots: {},
+          countIsConstruction: {},
+          production: {},
+          consumption: {},
+          netResource: {},
+          netAdjustedResource: {},
         };
       }
 
@@ -73,10 +75,10 @@ function getRegionSummary(deeds: DeedComplete[]) {
       );
 
       Object.entries(costs).forEach(([resource, value]) => {
-        if (!summaryMap[region].consumption[resource as Resource]) {
-          summaryMap[region].consumption[resource as Resource] = 0;
+        if (!summaryMap[region].consumption[resource]) {
+          summaryMap[region].consumption[resource] = 0;
         }
-        summaryMap[region].consumption[resource as Resource] += value;
+        summaryMap[region].consumption[resource] += value;
       });
     }
   }
@@ -87,7 +89,7 @@ export function prepareSummary(
   data: DeedComplete[],
   includeTaxes: boolean,
   includeTransferFee: boolean,
-  resources: readonly string[] = PRODUCING_RESOURCES
+  resources: readonly string[] = ACCOUNTING_RESOURCES
 ): RegionSummary[] {
   const summaryMap = getRegionSummary(data);
 
@@ -95,7 +97,7 @@ export function prepareSummary(
   const summaryArray = Object.values(summaryMap);
   for (const row of summaryArray) {
     for (const res of resources) {
-      const resource = res as Resource;
+      const resource = res;
       //make sure the produce and cost column are defined before
       row.production[resource] = row.production[resource] || 0;
       row.consumption[resource] = row.consumption[resource] || 0;

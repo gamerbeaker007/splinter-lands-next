@@ -8,7 +8,10 @@ import {
 import { getLandPools } from "@/lib/frontend/land-data";
 import { planDesiredDonations } from "@/lib/frontend/donationPayment";
 import { broadcastHarvest } from "@/lib/frontend/executeHarvestFlow";
-import { summarizeHarvestedResources } from "@/lib/frontend/harvestOps";
+import {
+  resolveOreHarvest,
+  summarizeHarvestedResources,
+} from "@/lib/frontend/harvestOps";
 import {
   DEFAULT_DONATION_RECIPIENT,
   DonationConfig,
@@ -34,6 +37,7 @@ interface Props {
   harvestable: SplHarvestableResource[];
   canAfford: boolean;
   donation: DonationConfig;
+  mixedOre: boolean;
   onSuccess: () => void;
 }
 
@@ -41,6 +45,7 @@ type Status = "idle" | "broadcasting" | "done" | "error";
 
 interface RunResult {
   txIds: string[];
+  missingOreSplit: boolean;
 }
 
 export default function HarvestButton({
@@ -51,6 +56,7 @@ export default function HarvestButton({
   harvestable,
   canAfford,
   donation,
+  mixedOre,
   onSuccess,
 }: Props) {
   const applyDonation =
@@ -74,8 +80,6 @@ export default function HarvestButton({
       region_number: regionNumber,
       name: regionName,
     };
-    const harvestableMap = { [regionUid]: harvestable };
-
     try {
       const { pools } = await getLandPools();
 
@@ -86,16 +90,22 @@ export default function HarvestButton({
         setErrorMessage(harvestRes.error ?? "Harvest failed");
         return;
       }
+      const resolved = resolveOreHarvest(
+        harvestable,
+        mixedOre,
+        harvestRes.results?.[0]
+      );
+      const confirmedHarvestable = { [regionUid]: resolved.resources };
       await recordHarvestLog({
         player: username,
-        resources: summarizeHarvestedResources(harvestableMap),
+        resources: summarizeHarvestedResources(confirmedHarvestable),
         txIds: harvestRes.opTxIds,
       }).catch(() => {});
 
       // ── Phase 2: donations ──
       const desired = planDesiredDonations(
         [region],
-        harvestableMap,
+        confirmedHarvestable,
         () => applyDonation,
         donation.pct
       );
@@ -118,7 +128,10 @@ export default function HarvestButton({
         }).catch(() => {});
       }
 
-      setRunResult({ txIds: [...harvestRes.txIds, ...donationTxIds] });
+      setRunResult({
+        txIds: [...harvestRes.txIds, ...donationTxIds],
+        missingOreSplit: resolved.missingOreSplit,
+      });
       if (donationError) {
         setStatus("error");
         setErrorMessage(donationError);
@@ -183,6 +196,8 @@ export default function HarvestButton({
             <Typography variant="caption">
               Harvested{donationLabel} · TX:{" "}
               {runResult?.txIds?.at(-1) ?? "confirmed"}
+              {runResult?.missingOreSplit &&
+                " — Ore donations skipped: no confirmed ore breakdown."}
             </Typography>
           ) : (
             <Typography variant="caption">

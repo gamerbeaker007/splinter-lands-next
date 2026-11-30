@@ -19,7 +19,7 @@ export type RegionData = {
     countIsConstruction?: number | null;
     produce: number;
     consume?: number | null;
-    net: number;
+    net: number | null;
   }[];
 };
 
@@ -44,8 +44,9 @@ export const RegionCard: React.FC<Props> = ({ data }) => {
 
           <Box
             display="grid"
-            gridTemplateColumns={`repeat(${data.resources.length})`} // 150px for labels
+            gridTemplateColumns={`140px repeat(${data.resources.length}, minmax(70px, 1fr))`}
             minWidth={0} // allow children to shrink if needed
+            overflow="auto"
             gap={1}
             alignItems="center"
           >
@@ -113,9 +114,12 @@ export const RegionCard: React.FC<Props> = ({ data }) => {
               <Typography
                 key={idx}
                 align="center"
-                sx={{ color: getColor(res.net) }}
+                sx={{
+                  color:
+                    res.net === null ? "text.secondary" : getColor(res.net),
+                }}
               >
-                {formatValue(res.net)}
+                {res.net === null ? "Unavailable" : formatValue(res.net)}
               </Typography>
             ))}
           </Box>

@@ -16,9 +16,10 @@ import {
   computeSwapAmounts,
   CostEntry,
   EMPTY_BALANCE,
+  poolFor,
 } from "@/lib/shared/landManagerUtils";
 import { calculatePriceImpact } from "@/lib/shared/priceUtils";
-import { TRADE_HUB_FEE } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES, TRADE_HUB_FEE } from "@/lib/shared/statics";
 import { ActionSummary, MakeHarvestableStrategy } from "@/types/landManager";
 import {
   SplHarvestableResource,
@@ -398,8 +399,10 @@ function trySwap(
   let bestSurplus = 0;
 
   for (const source of ctx.regions) {
-    for (const sym of ["GRAIN", "WOOD", "STONE", "IRON"]) {
+    for (const sym of REGIONAL_RESOURCES) {
       if (sym === cost.symbol) continue;
+      if (!poolFor(ctx.pools, sym) || !poolFor(ctx.pools, cost.symbol))
+        continue;
       const srcCost =
         ctx.costsMap[source.region_uid].find((c) => c.symbol === sym)?.amount ??
         0;

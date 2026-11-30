@@ -88,12 +88,18 @@ export default function PlayerDashboardPage() {
                     Est. DEC Income
                   </Typography>
                   <Typography variant="h6">Production (/hr):</Typography>
-                  <InfoCreatableItem
-                    icon={RESOURCE_ICON_MAP["DEC"]}
-                    title={"DEC"}
-                    number={playerOverview.totalDec}
-                    precision={3}
-                  />
+                  {playerOverview.totalDec === null ? (
+                    <Typography>
+                      Unavailable (ore mix or missing price)
+                    </Typography>
+                  ) : (
+                    <InfoCreatableItem
+                      icon={RESOURCE_ICON_MAP["DEC"]}
+                      title={"DEC"}
+                      number={playerOverview.totalDec}
+                      precision={3}
+                    />
+                  )}
                   {playerOverview.totalTaxDec && (
                     <>
                       <Typography variant="h6">Tax (/hr):</Typography>

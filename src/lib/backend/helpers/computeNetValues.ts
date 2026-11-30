@@ -1,17 +1,17 @@
-import { Resource } from "@/constants/resource/resource";
-import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
+import { ACCOUNTING_RESOURCES } from "@/lib/shared/statics";
 import { Prices } from "@/types/price";
 import { RegionSummary } from "@/types/resource";
 
 export function computeNetValues(
   summary: RegionSummary[],
   unitPrices: Prices
-): { dec_net: Record<Resource, number>; total_dec: number } {
-  const dec_net: Record<string, number> = {};
+): { dec_net: Record<string, number | null>; total_dec: number | null } {
+  const dec_net: Record<string, number | null> = {};
   let total_dec = 0;
+  let hasUnpricedResource = false;
 
-  for (const res of PRODUCING_RESOURCES) {
-    const resource = res as Resource;
+  for (const res of ACCOUNTING_RESOURCES) {
+    const resource = res;
 
     const amount = summary.reduce(
       (acc, row) => acc + ((row.netAdjustedResource[resource] as number) || 0),
@@ -22,24 +22,26 @@ export function computeNetValues(
       dec_net[resource] = 0;
       continue;
     }
-    if (!Number.isFinite(unitPrices[res])) {
-      throw new Error(`Missing DEC price for ${res}`);
+    if (res === "ORE" || !Number.isFinite(unitPrices[res])) {
+      dec_net[resource] = null;
+      hasUnpricedResource = true;
+      continue;
     }
     const decValue = unitPrices[res] * amount;
     dec_net[resource] = decValue;
     total_dec += decValue;
   }
 
-  return { dec_net, total_dec };
+  return { dec_net, total_dec: hasUnpricedResource ? null : total_dec };
 }
 
 export function computeResourceNetValue(
   summary: RegionSummary[]
-): Record<Resource, number> {
+): Record<string, number> {
   const resource_net: Record<string, number> = {};
 
-  for (const res of PRODUCING_RESOURCES) {
-    const resource = res as Resource;
+  for (const res of ACCOUNTING_RESOURCES) {
+    const resource = res;
 
     resource_net[`${resource}`] = summary.reduce(
       (acc, row) => acc + ((row.netAdjustedResource[resource] as number) || 0),

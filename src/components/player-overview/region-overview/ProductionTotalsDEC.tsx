@@ -2,7 +2,7 @@ import React from "react";
 import TotalsDEC from "./TotalDEC";
 
 type Props = {
-  totalDec: number;
+  totalDec: number | null;
 };
 
 const explanation = `
@@ -19,7 +19,7 @@ const ProductionTotalsDEC: React.FC<Props> = ({ totalDec }) => {
   return (
     <TotalsDEC
       title={"Production Net DEC"}
-      dec={Number(totalDec)}
+      dec={totalDec}
       explanation={explanation}
     />
   );

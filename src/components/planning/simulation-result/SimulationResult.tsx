@@ -1,7 +1,6 @@
 "use client";
 
 import TaxSimulationWarning from "@/components/planning/output/TaxSimulationWarning";
-import { RESOURCES } from "@/constants/resource/resource";
 import { formatCompactNumber } from "@/lib/formatters";
 import {
   PLANNER_PRODUCING_RESOURCES,
@@ -15,7 +14,7 @@ import SPSWarning from "../output/SPSWarning";
 type ResultProps = { items: PlannerProductionInfo[] };
 
 const makeZeroMap = (): Record<string, number> =>
-  Object.fromEntries([...RESOURCES, "ORE"].map((r) => [r, 0]));
+  Object.fromEntries(PLANNER_PRODUCING_RESOURCES.map((r) => [r, 0]));
 
 export function SimulationResult({ items }: ResultProps) {
   const consumed = makeZeroMap();
