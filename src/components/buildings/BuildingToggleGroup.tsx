@@ -1,6 +1,6 @@
 import {
   buildingImageSrc,
-  buildings,
+  buildingDefinitions,
   type BuildingId,
 } from "@/lib/shared/buildings/building-data";
 import {
@@ -45,7 +45,7 @@ export default function BuildingToggleGroup({ label, value, onChange }: Props) {
           },
         }}
       >
-        {buildings.map((item) => (
+        {buildingDefinitions.map((item) => (
           <ToggleButton
             key={item.id}
             value={item.id}

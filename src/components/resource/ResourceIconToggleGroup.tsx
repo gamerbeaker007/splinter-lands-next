@@ -1,7 +1,7 @@
 "use client";
 
 import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
-import { ToggleButton, ToggleButtonGroup, Tooltip } from "@mui/material";
+import { Box, ToggleButton, ToggleButtonGroup, Tooltip } from "@mui/material";
 import Image from "next/image";
 
 export function ResourceIconToggleGroup<T extends string>({
@@ -10,7 +10,13 @@ export function ResourceIconToggleGroup<T extends string>({
   onChange,
   label,
 }: {
-  options: readonly { value: T; resource: string; label: string }[];
+  /** `image` overrides the icon looked up from `resource`. */
+  options: readonly {
+    value: T;
+    resource: string;
+    label: string;
+    image?: string;
+  }[];
   value: T[];
   onChange: (value: T[]) => void;
   label: string;
@@ -30,7 +36,14 @@ export function ResourceIconToggleGroup<T extends string>({
             aria-label={option.label}
             sx={{ p: 0.75 }}
           >
-            {RESOURCE_ICON_MAP[option.resource] ? (
+            {option.image ? (
+              <Box
+                component="img"
+                src={option.image}
+                alt=""
+                sx={{ width: 30, height: 30, objectFit: "contain" }}
+              />
+            ) : RESOURCE_ICON_MAP[option.resource] ? (
               <Image
                 src={RESOURCE_ICON_MAP[option.resource]}
                 alt=""

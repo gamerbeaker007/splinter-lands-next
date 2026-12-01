@@ -312,11 +312,41 @@ export async function getPlayerMythicDeeds(
   if (!session) return [];
   const player = session.username;
   return memo(mythicDeedsCache, `${player}:mythic-deeds|`, force, () =>
-    loadPlayerMythicDeeds(player)
+    loadPlayerMythicDeeds(player, session.token, force)
   );
 }
 
-async function loadPlayerMythicDeeds(player: string): Promise<MythicDeed[]> {
+/**
+ * TRIFOIL is not in the keep/castle tax vault (`/land/resources/taxes`); SPL
+ * reports it per plot as `projected_trifoil_accumulation` in the region
+ * overview. Plot id → projected TRIFOIL for the given regions; a failed region
+ * read contributes nothing.
+ */
+async function projectedTrifoilByPlot(
+  player: string,
+  token: string,
+  regionUids: string[],
+  force: boolean
+): Promise<Map<number, number>> {
+  const overviews = await Promise.allSettled(
+    regionUids.map((uid) => regionOverview(player, token, uid, force))
+  );
+  const byPlot = new Map<number, number>();
+  for (const overview of overviews) {
+    if (overview.status !== "fulfilled") continue;
+    for (const plot of overview.value?.plots ?? []) {
+      const trifoil = plot.projected_trifoil_accumulation ?? 0;
+      if (trifoil > 0) byPlot.set(plot.plot_id, trifoil);
+    }
+  }
+  return byPlot;
+}
+
+async function loadPlayerMythicDeeds(
+  player: string,
+  token: string,
+  force: boolean
+): Promise<MythicDeed[]> {
   const { deeds, worksite_details } =
     await splBrowser.fetchRegionDataPlayer(player);
   const mythicDeeds = deeds.filter(
@@ -324,9 +354,17 @@ async function loadPlayerMythicDeeds(player: string): Promise<MythicDeed[]> {
   );
   if (mythicDeeds.length === 0) return [];
 
-  const taxResults = await Promise.allSettled(
-    mythicDeeds.map((d) => splBrowser.fetchTaxes(d.deed_uid))
-  );
+  const [taxResults, trifoilByPlot] = await Promise.all([
+    Promise.allSettled(
+      mythicDeeds.map((d) => splBrowser.fetchTaxes(d.deed_uid))
+    ),
+    projectedTrifoilByPlot(
+      player,
+      token,
+      [...new Set(mythicDeeds.map((d) => d.region_uid))],
+      force
+    ),
+  ]);
 
   const result: MythicDeed[] = mythicDeeds.map((deed, i) => {
     const wsDetail = worksite_details.find((w) => w.deed_uid === deed.deed_uid);
@@ -335,6 +373,13 @@ async function loadPlayerMythicDeeds(player: string): Promise<MythicDeed[]> {
       taxResult.status === "fulfilled"
         ? taxResult.value.taxes.filter((t) => t.balance > 0)
         : [];
+    const trifoil = trifoilByPlot.get(deed.plot_id) ?? 0;
+    if (trifoil > 0) {
+      taxes.push({
+        token: "TRIFOIL",
+        balance: Number.parseFloat(trifoil.toFixed(3)),
+      });
+    }
     const capacity =
       taxResult.status === "fulfilled" ? taxResult.value.capacity : 0;
     const kingdom_type: "keep" | "castle" =

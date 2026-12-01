@@ -4,12 +4,14 @@ import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
 import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
+  findCatalogBuilding,
+  workOrderDiscount,
+  type BuildingCatalog,
+} from "@/lib/shared/buildings/building-catalog";
+import {
   affinities,
   buildingImageSrc,
-  buildings,
-  productionDiscount,
   productionImages,
-  productionItems,
   resourceImages,
   type AffinityId,
   type BuildingId,
@@ -47,7 +49,12 @@ const formatDuration = (hours: number) => {
   return parts.length > 0 ? parts.join(" ") : "Less than 1m";
 };
 
-export default function BuildingProductionCalculator() {
+export default function BuildingProductionCalculator({
+  catalog,
+}: {
+  catalog: BuildingCatalog;
+}) {
+  const { productionItems } = catalog;
   const [buildingId, setBuildingId] = useState<BuildingId>("mill");
   const [affinityId, setAffinityId] = useState<AffinityId>("life");
   const [buildingLevel, setBuildingLevel] = useState(1);
@@ -56,7 +63,7 @@ export default function BuildingProductionCalculator() {
   const [plotPp, setPlotPp] = useState("20000");
 
   const affinity = affinities.find((item) => item.id === affinityId)!;
-  const building = buildings.find((item) => item.id === buildingId)!;
+  const building = findCatalogBuilding(catalog, buildingId);
   const count = Number(quantity);
   const validCount = Number.isSafeInteger(count) && count > 0;
   const plotRate = Number(plotPp);
@@ -69,36 +76,19 @@ export default function BuildingProductionCalculator() {
   const selectedProducts = productNames
     .map((name) => products.find((item) => item.name === name))
     .filter((item): item is (typeof products)[number] => item !== undefined);
-  const discount = productionDiscount[buildingLevel - 1];
+  const discount = workOrderDiscount(building, buildingLevel);
   const requirements = new Map<string, number>();
+  const addRequirement = (label: string, amount: number) =>
+    requirements.set(label, (requirements.get(label) ?? 0) + amount * count);
 
   selectedProducts.forEach((product) => {
-    for (const [key, amount] of Object.entries(product.costs)) {
-      let label = key;
-      if (key === "elementalFood") label = affinity.food;
-      if (key === "elementalStone") label = affinity.stone;
-      if (key === "Grain (refining)") {
-        label = `Grain to produce ${product.name}`;
-      }
-      if (key === "magicalResource") {
-        if (!affinity.magicalResource) continue;
-        label = affinity.magicalResource;
-      }
-
-      const neutralResearchEssence =
-        key === "Essence" &&
-        buildingId === "runology-tower" &&
-        affinityId === "neutral";
-      const inputAmount = neutralResearchEssence ? amount * 2 : amount;
-      const totalAmount =
-        key === "pp"
-          ? inputAmount * (1 - discount) * count
-          : inputAmount * count;
-      const requirementLabel =
-        label === "pp" ? "Production Points (PP)" : label;
-      requirements.set(
-        requirementLabel,
-        (requirements.get(requirementLabel) ?? 0) + totalAmount
+    const recipe = product.recipes[affinityId];
+    addRequirement("Production Points (PP)", recipe.pp * (1 - discount));
+    addRequirement(recipe.food.name, recipe.food.amount);
+    for (const [name, amount] of Object.entries(recipe.inputs)) {
+      addRequirement(
+        name === recipe.food.name ? `${name} to produce ${product.name}` : name,
+        amount
       );
     }
   });
@@ -234,7 +224,7 @@ export default function BuildingProductionCalculator() {
             helperText="Enter boosted PP per hour available to this building from its workers and applicable bonuses. Work-order level discounts are applied to the PP cost."
           />
         </Box>
-        <BuildingLevelInfo level={buildingLevel} />
+        <BuildingLevelInfo level={building.levels[buildingLevel - 1]} />
         {buildingId === "mill" ? (
           <Alert severity="info" sx={{ mt: 2 }}>
             Select one food output per simulation. Higher-level Mills can have

@@ -3,6 +3,10 @@ import { SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
 import { DeedComplete } from "@/types/deed";
 import { Assets } from "@/types/planner/market/market";
 import { ResourceSupplyResponse } from "@/types/resourceSupplyResponse";
+import type {
+  SplBuildingStatic,
+  SplBuildingsStaticResponse,
+} from "@/types/spl/buildingsStatic";
 import { SplMarketAsset } from "@/types/splMarketAsset";
 import { NotFoundError } from "../../error";
 import logger from "../../log/logger.server";
@@ -146,6 +150,17 @@ export async function fetchAssetsPrices(
     logger.error("❌ Failed to fetch asset prices:", error);
     return [];
   }
+}
+
+/** Static building definitions; throws on a bad response so it is never cached. */
+export async function fetchBuildingsStatic(): Promise<SplBuildingStatic[]> {
+  const res = await splLandClient.get<SplBuildingsStaticResponse>(
+    SPL_VAPI.LAND_BUILDINGS_STATIC
+  );
+  if (res.data?.status !== "success" || !Array.isArray(res.data.data)) {
+    throw new Error("Invalid buildings/static response from Splinterlands API");
+  }
+  return res.data.data;
 }
 
 export async function fetchMarketLandData() {

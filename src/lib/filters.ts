@@ -81,6 +81,7 @@ export function filterDeeds<T extends DeedComplete>(
     if (!isInFilter(filters.filter_resources, effectiveResource)) return false;
 
     if (!isInFilter(filters.filter_worksites, deed.worksite_type)) return false;
+    if (!isInFilter(filters.filter_buildings, deed.building_type)) return false;
     if (!isInFilter(filters.filter_deed_type, deed.deed_type)) return false;
     if (!isInFilter(filters.filter_plot_status, deed.plot_status)) return false;
     if (!isInFilter(filters.filter_players, deed.player)) return false;

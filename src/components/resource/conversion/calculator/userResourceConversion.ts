@@ -1,34 +1,37 @@
-// hooks/useResourceConversion.ts
-import {
-  CALCULATOR_RESOURCES,
-  CalculatorResource,
-} from "@/constants/resource/resource";
 import { calcDECPrice } from "@/lib/shared/costCalc";
 import { Mode } from "@/types/mode";
 import { Prices } from "@/types/price";
 import { useMemo } from "react";
 
+/** Selected resources with an amount but no trade hub price. */
+export function unpricedResources(
+  resourcesInput: Record<string, number>,
+  selectedResources: readonly string[],
+  prices: Prices | null
+): string[] {
+  if (!prices) return [];
+  return selectedResources.filter(
+    (res) => (resourcesInput[res] ?? 0) !== 0 && !Number.isFinite(prices[res])
+  );
+}
+
 export function useResourceConversion(
   mode: Mode,
-  resourcesInput: Record<CalculatorResource, number>,
-  selectedResources: CalculatorResource[],
+  resourcesInput: Record<string, number>,
+  selectedResources: readonly string[],
   decExtra: number,
   prices: Prices | null
 ) {
   const dec_total = useMemo(() => {
     if (!prices) return null;
-    if (
-      selectedResources.includes("AURA") &&
-      resourcesInput.AURA !== 0 &&
-      !Number.isFinite(prices.AURA)
-    ) {
+    // A missing price must not read as a free resource.
+    if (unpricedResources(resourcesInput, selectedResources, prices).length)
       return null;
-    }
-    return CALCULATOR_RESOURCES.reduce((sum, res) => {
-      if (!selectedResources.includes(res)) return sum;
-      const amount = resourcesInput[res] || 0;
-      return sum + calcDECPrice(mode, res, amount, prices);
-    }, 0);
+    return selectedResources.reduce(
+      (sum, res) =>
+        sum + calcDECPrice(mode, res, resourcesInput[res] || 0, prices),
+      0
+    );
   }, [resourcesInput, selectedResources, mode, prices]);
 
   const sps_amount = useMemo(() => {

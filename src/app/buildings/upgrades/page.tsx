@@ -1,10 +1,15 @@
 import BuildingCostCalculator from "@/components/buildings/BuildingCostCalculator";
+import WithBuildingCatalog from "@/components/buildings/WithBuildingCatalog";
 import { Container } from "@mui/material";
 
 export default function BuildingUpgradesPage() {
   return (
     <Container maxWidth="md" sx={{ py: 3 }}>
-      <BuildingCostCalculator mode="upgrade" />
+      <WithBuildingCatalog>
+        {(catalog) => (
+          <BuildingCostCalculator catalog={catalog} mode="upgrade" />
+        )}
+      </WithBuildingCatalog>
     </Container>
   );
 }

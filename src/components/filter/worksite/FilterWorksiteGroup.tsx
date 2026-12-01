@@ -1,7 +1,15 @@
 import { worksiteTypeOptions } from "@/types/planner/primitives";
 import { useFilters } from "@/lib/frontend/context/FilterContext";
+import {
+  buildingImageSrc,
+  worksites,
+} from "@/lib/shared/buildings/building-data";
 import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
-import { resourceWorksiteMap } from "@/types/planner/primitives";
+import {
+  resourceWorksiteMap,
+  worksiteIconMap,
+  WorksiteType,
+} from "@/types/planner/primitives";
 import IconFilterGroup from "../shared/IconFilterGroup";
 
 type Props = {
@@ -32,8 +40,12 @@ export default function FilterWorksiteGroup({ options }: Props) {
   };
 
   const getImage = (name: string) => {
-    const resource =
-      resourceWorksiteMap[name as keyof typeof resourceWorksiteMap];
+    const icon = worksiteIconMap[name as WorksiteType];
+    if (icon) return icon;
+    // Magical worksites (Sky Nimbus, Ember Forge, ...) and the Outpost.
+    const worksite = worksites.find((w) => w.name === name);
+    if (worksite) return buildingImageSrc(worksite.image);
+    const resource = resourceWorksiteMap[name as WorksiteType];
     return resource ? (RESOURCE_ICON_MAP[resource] ?? "") : "";
   };
 

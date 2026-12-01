@@ -114,6 +114,18 @@ export const WORKSITE_MINT_RATES: Record<string, number> = {
 
 export const BASE_RESOURCES = Object.keys(WORKSITE_MINT_RATES);
 export const ORE_RESOURCES = ["IRON", "TIN", "COPPER", "RHODIUM", "VANADIUM"];
+/**
+ * Typical share of each ore in a mixed-ore harvest (sums to 1). Midpoints of
+ * the gitbook mining table, matched to confirmed harvests (2026-11-30/12-01).
+ * https://splinterlands.gitbook.io/phase-2-the-secret-of-praetoria/plot-and-resource-management/production-from-worksites/mining-ores
+ */
+export const ORE_TYPICAL_SHARE: Record<string, number> = {
+  IRON: 0.58,
+  TIN: 0.25,
+  COPPER: 0.1,
+  RHODIUM: 0.05,
+  VANADIUM: 0.02,
+};
 // ORE is an estimate; only the individual ores exist in regional inventories.
 export const REGIONAL_RESOURCES = BASE_RESOURCES.flatMap((resource) =>
   resource === "ORE" ? ORE_RESOURCES : [resource]

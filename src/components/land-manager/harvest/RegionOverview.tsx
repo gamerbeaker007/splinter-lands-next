@@ -242,7 +242,6 @@ function RegionRow({
             harvestable={harvestable}
             canAfford={canAfford}
             donation={donation}
-            mixedOre={!!region.resources}
             onSuccess={onHarvested}
           />
           <Tooltip title="Open harvest page on Splinterlands">

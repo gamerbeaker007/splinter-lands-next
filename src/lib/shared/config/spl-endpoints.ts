@@ -77,6 +77,9 @@ export const SPL_VAPI = {
 
   // Market
   MARKET_LANDING: "/market/landing",
+
+  // Static game data
+  LAND_BUILDINGS_STATIC: "/land/buildings/static",
 } as const;
 
 /** prices.splinterlands.com. */

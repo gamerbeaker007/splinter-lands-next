@@ -2,8 +2,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  buildingDefinitions,
   buildingImageSrc,
-  buildings,
   productionImages,
   resourceImages,
   worksites,
@@ -12,7 +12,7 @@ import {
 describe("building images", () => {
   it("resolves every referenced image to a CDN URL or an existing local file", () => {
     const images = [
-      ...buildings.map((building) => building.image),
+      ...buildingDefinitions.map((building) => building.image),
       ...worksites.map((worksite) => worksite.image),
       ...Object.values(productionImages),
       ...Object.values(resourceImages),

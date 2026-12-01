@@ -1,12 +1,15 @@
 "use client";
 
 import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
+import type {
+  BuildingCatalog,
+  ProductionItem,
+} from "@/lib/shared/buildings/building-catalog";
 import {
   affinities,
+  buildingDefinitions,
   buildingImageSrc,
-  buildings,
   productionImages,
-  productionItems,
   resourceImages,
   worksites,
   type AffinityId,
@@ -46,28 +49,58 @@ const formatNumber = (value: number) =>
 const magicalResources: string[] = affinities.flatMap((affinity) =>
   affinity.magicalResource ? [affinity.magicalResource] : []
 );
-const productsFor = (...buildingIds: BuildingId[]) =>
-  productionItems
-    .filter((item) => buildingIds.includes(item.building))
-    .map((item) => item.name);
-const outputGroups = [
-  {
-    label: "Base resources",
-    names: rawResources.filter((name) => !magicalResources.includes(name)),
-  },
-  { label: "Magical resources", names: magicalResources },
-  { label: "Elemental food", names: productsFor("mill") },
-  { label: "Elemental stones", names: productsFor("blast-furnace") },
-  {
-    label: "Refined resources",
-    names: productsFor("foundry", "sawmill", "aura-lab", "runology-tower"),
-  },
-  {
-    label: "Crafted items",
-    names: productsFor("artifice-assembly", "arcane-dispensary"),
-  },
-  { label: "Blueprints", names: ["Blueprint"] },
-];
+const outputGroupsFor = (productionItems: ProductionItem[]) => {
+  const productsFor = (...buildingIds: BuildingId[]) =>
+    productionItems
+      .filter((item) => buildingIds.includes(item.building))
+      .map((item) => item.name);
+  return [
+    {
+      label: "Base resources",
+      names: rawResources.filter((name) => !magicalResources.includes(name)),
+    },
+    { label: "Magical resources", names: magicalResources },
+    { label: "Elemental food", names: productsFor("mill") },
+    { label: "Elemental stones", names: productsFor("blast-furnace") },
+    {
+      label: "Refined resources",
+      names: productsFor("foundry", "sawmill", "aura-lab", "runology-tower"),
+    },
+    {
+      label: "Crafted items",
+      names: productsFor("artifice-assembly", "arcane-dispensary"),
+    },
+    { label: "Blueprints", names: ["Blueprint"] },
+  ];
+};
+
+/**
+ * A building's inputs across its recipes. An input that changes with the plot
+ * affinity is shown by its role ("Affinity food") instead of every variant.
+ */
+function buildingInputLabels(products: ProductionItem[]): string[] {
+  const labels: string[] = [];
+  for (const item of products) {
+    const recipes = Object.values(item.recipes);
+    const namesPerRecipe = recipes.map(
+      (recipe) => new Set([recipe.food.name, ...Object.keys(recipe.inputs)])
+    );
+    for (const names of namesPerRecipe) {
+      for (const name of names) {
+        const constant = namesPerRecipe.every((other) => other.has(name));
+        const label = constant
+          ? name
+          : affinities.some((affinity) => affinity.food === name)
+            ? "Affinity food"
+            : affinities.some((affinity) => affinity.stone === name)
+              ? "Affinity stone"
+              : "Plot magical resource";
+        if (!labels.includes(label)) labels.push(label);
+      }
+    }
+  }
+  return labels;
+}
 
 function outputImageSrc(name: string) {
   const image =
@@ -86,7 +119,9 @@ function FlowBranch({
   settings: FlowSettings;
   onSettingsChange: (settings: FlowSettings) => void;
 }) {
-  const building = buildings.find((entry) => entry.id === node.building);
+  const building = buildingDefinitions.find(
+    (entry) => entry.id === node.building
+  );
   const image = outputImageSrc(node.name);
   const worksite = node.source ? getFlowWorksite(node.name) : undefined;
   const affinity = node.building
@@ -220,7 +255,13 @@ function FlowBranch({
   );
 }
 
-function AllFlows({ onSelect }: { onSelect: (name: string) => void }) {
+function AllFlows({
+  catalog,
+  onSelect,
+}: {
+  catalog: BuildingCatalog;
+  onSelect: (name: string) => void;
+}) {
   return (
     <Box
       sx={{
@@ -290,29 +331,11 @@ function AllFlows({ onSelect }: { onSelect: (name: string) => void }) {
           </Stack>
         </Stack>
       </Paper>
-      {buildings.map((building) => {
-        const products = productionItems.filter(
+      {catalog.buildings.map((building) => {
+        const products = catalog.productionItems.filter(
           (item) => item.building === building.id
         );
-        const inputs = [
-          ...new Set(
-            products.flatMap((item) =>
-              Object.keys(item.costs)
-                .filter((key) => key !== "pp")
-                .map((key) =>
-                  key.startsWith("Grain (")
-                    ? "Grain"
-                    : key === "elementalFood"
-                      ? "Affinity food"
-                      : key === "elementalStone"
-                        ? "Affinity stone"
-                        : key === "magicalResource"
-                          ? "Plot magical resource"
-                          : key
-                )
-            )
-          ),
-        ];
+        const inputs = buildingInputLabels(products);
         return (
           <Paper key={building.id} variant="outlined" sx={{ p: 2 }}>
             <BuildingImageLabel
@@ -369,7 +392,12 @@ function AllFlows({ onSelect }: { onSelect: (name: string) => void }) {
   );
 }
 
-export default function ProductionFlow() {
+export default function ProductionFlow({
+  catalog,
+}: {
+  catalog: BuildingCatalog;
+}) {
+  const outputGroups = outputGroupsFor(catalog.productionItems);
   const [selected, setSelected] = useState("Planks");
   const [quantity, setQuantity] = useState("1");
   const [showAll, setShowAll] = useState(false);
@@ -383,15 +411,9 @@ export default function ProductionFlow() {
     selected === "Blueprint"
       ? { building: blueprintBuilding, level: blueprintLevel }
       : undefined;
-  const blueprintName = `${buildings.find((item) => item.id === blueprintBuilding)!.name} Blueprint · Level ${blueprintLevel}`;
   const flow =
     validCount && !showAll
-      ? buildProductionFlow(
-          blueprint ? blueprintName : selected,
-          count,
-          settings,
-          blueprint
-        )
+      ? buildProductionFlow(catalog, selected, count, settings, blueprint)
       : null;
   const selectOutput = (name: string) => {
     setSelected(name);
@@ -519,7 +541,7 @@ export default function ProductionFlow() {
                       setBlueprintBuilding(event.target.value as BuildingId)
                     }
                   >
-                    {buildings.map((building) => (
+                    {buildingDefinitions.map((building) => (
                       <MenuItem key={building.id} value={building.id}>
                         {building.name}
                       </MenuItem>
@@ -553,7 +575,7 @@ export default function ProductionFlow() {
             are the union of each building&apos;s recipes; not every output
             needs every input.
           </Typography>
-          <AllFlows onSelect={selectOutput} />
+          <AllFlows catalog={catalog} onSelect={selectOutput} />
         </>
       ) : flow ? (
         <>

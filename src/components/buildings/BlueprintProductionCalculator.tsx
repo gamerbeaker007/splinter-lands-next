@@ -4,13 +4,13 @@ import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
 import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
+  findBlueprint,
+  findCatalogBuilding,
+  workOrderDiscount,
+  type BuildingCatalog,
+} from "@/lib/shared/buildings/building-catalog";
+import {
   affinities,
-  auraBlueprintResearchByLevel,
-  blueprintFoodByLevel,
-  blueprintPpByLevel,
-  blueprintResearchByLevel,
-  buildings,
-  productionDiscount,
   productionImages,
   resourceImages,
   type AffinityId,
@@ -48,7 +48,11 @@ const formatDuration = (hours: number) => {
   return parts.length > 0 ? parts.join(" ") : "Less than 1m";
 };
 
-export default function BlueprintProductionCalculator() {
+export default function BlueprintProductionCalculator({
+  catalog,
+}: {
+  catalog: BuildingCatalog;
+}) {
   const [towerLevel, setTowerLevel] = useState(1);
   const [buildingId, setBuildingId] = useState<BuildingId>("mill");
   const [blueprintLevel, setBlueprintLevel] = useState(1);
@@ -56,40 +60,37 @@ export default function BlueprintProductionCalculator() {
   const [quantity, setQuantity] = useState("1");
   const [plotPp, setPlotPp] = useState("20000");
 
-  const tower = buildings.find((item) => item.id === "runology-tower")!;
-  const building = buildings.find((item) => item.id === buildingId)!;
+  const tower = findCatalogBuilding(catalog, "runology-tower");
+  const building = findCatalogBuilding(catalog, buildingId);
   const affinity = affinities.find((item) => item.id === affinityId)!;
+  const blueprint = findBlueprint(catalog, buildingId, blueprintLevel);
   const count = Number(quantity);
   const validCount = Number.isSafeInteger(count) && count > 0;
   const plotRate = Number(plotPp);
   const validPlotRate = Number.isFinite(plotRate) && plotRate > 0;
   const available =
-    blueprintLevel <= towerLevel ||
-    (buildingId === "runology-tower" && blueprintLevel === towerLevel + 1);
-  const discount = productionDiscount[towerLevel - 1];
-  const pp = blueprintPpByLevel[blueprintLevel - 1] * (1 - discount) * count;
-  const food = blueprintFoodByLevel[blueprintLevel - 1] * count;
-  const research =
-    (buildingId === "aura-lab"
-      ? auraBlueprintResearchByLevel[blueprintLevel - 1]
-      : blueprintResearchByLevel[blueprintLevel - 1]) * count;
-  const requirementRows = [
-    {
-      label: "Production Points (PP)",
-      amount: pp,
-      image: resourceImages["Production Points (PP)"],
-    },
-    {
-      label: affinity.food,
-      amount: food,
-      image: productionImages[affinity.food],
-    },
-    {
-      label: "Research",
-      amount: research,
-      image: productionImages.Research,
-    },
-  ];
+    blueprint !== undefined && towerLevel >= blueprint.unlocksAt;
+  const discount = workOrderDiscount(tower, towerLevel);
+  const recipe = blueprint?.recipes[affinityId];
+  const pp = (recipe?.pp ?? 0) * (1 - discount) * count;
+  const requirementRows = recipe
+    ? [
+        {
+          label: "Production Points (PP)",
+          amount: pp,
+          image: resourceImages["Production Points (PP)"],
+        },
+        ...[
+          [recipe.food.name, recipe.food.amount] as const,
+          ...Object.entries(recipe.inputs),
+        ].map(([label, amount]) => ({
+          label,
+          amount: amount * count,
+          image:
+            productionImages[label] ?? resourceImages[label] ?? tower.image,
+        })),
+      ]
+    : [];
 
   return (
     <Stack spacing={2}>
@@ -175,7 +176,10 @@ export default function BlueprintProductionCalculator() {
             helperText="Enter boosted PP per hour available to the Runology Tower from its workers and applicable bonuses."
           />
         </Box>
-        <BuildingLevelInfo level={towerLevel} label="Runology Tower" />
+        <BuildingLevelInfo
+          level={tower.levels[towerLevel - 1]}
+          label="Runology Tower"
+        />
       </Paper>
 
       <Paper variant="outlined" sx={{ p: 2 }}>
@@ -247,7 +251,10 @@ export default function BlueprintProductionCalculator() {
         <Box display="flex" alignItems="center" justifyContent="space-between">
           <BuildingImageLabel
             image="blueprint.png"
-            label={`${building.name} Blueprint · Level ${blueprintLevel}`}
+            label={
+              blueprint?.name ??
+              `${building.name} Blueprint (Level ${blueprintLevel})`
+            }
             size={40}
           />
           <Typography fontWeight="bold">

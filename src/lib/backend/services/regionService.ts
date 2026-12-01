@@ -135,6 +135,7 @@ export async function getAvailableFilterValues(
     filter_rarity: new Set<string>(),
     filter_resources: new Set<string>(),
     filter_worksites: new Set<string>(),
+    filter_buildings: new Set<string>(),
     filter_deed_type: new Set<string>(),
     filter_plot_status: new Set<string>(),
     filter_players: new Set<string>(),
@@ -150,7 +151,11 @@ export async function getAvailableFilterValues(
     const resource =
       deed.resource_symbol ?? parseLandStatsResources(deed.land_stats)[0];
     if (resource) values.filter_resources.add(resource);
-    if (deed.worksite_type) values.filter_worksites.add(deed.worksite_type);
+    // A building plot carries its name in worksite_type (SPL structure_type);
+    // it belongs to the buildings filter, keyed by building_type.
+    if (deed.building_type) values.filter_buildings.add(deed.building_type);
+    else if (deed.worksite_type)
+      values.filter_worksites.add(deed.worksite_type);
     if (deed.deed_type) values.filter_deed_type.add(deed.deed_type);
     if (deed.plot_status) values.filter_plot_status.add(deed.plot_status);
     if (deed.player) values.filter_players.add(deed.player);
@@ -171,6 +176,7 @@ export async function getAvailableFilterValues(
     filter_rarity: [...values.filter_rarity].sort(),
     filter_resources: [...values.filter_resources].sort(),
     filter_worksites: [...values.filter_worksites].sort(),
+    filter_buildings: [...values.filter_buildings].sort(),
     filter_deed_type: [...values.filter_deed_type].sort(),
     filter_plot_status: [...values.filter_plot_status].sort(),
     filter_players: [...values.filter_players].sort(),

@@ -22,6 +22,7 @@ import {
   RentalConfig,
   RentalStrategy,
   TopUpPoolStrategy,
+  withDefaultDailyCaps,
 } from "@/types/landManager";
 import { formatError } from "@/lib/frontend/errorFormat";
 import { getAuthStatus } from "../auth-actions";
@@ -43,9 +44,9 @@ export async function getLandManagerConfig(): Promise<LandManagerConfig | null> 
     donation: {
       enabled: row?.donation_enabled ?? DEFAULT_DONATION_CONFIG.enabled,
       pct: row?.donation_pct ?? DEFAULT_DONATION_CONFIG.pct,
-      daily_caps:
-        (row?.donation_daily_caps_json as Record<string, number>) ??
-        DEFAULT_DONATION_CONFIG.daily_caps,
+      daily_caps: withDefaultDailyCaps(
+        row?.donation_daily_caps_json as Record<string, number> | null
+      ),
     },
     post_harvest_strategy:
       (row?.post_harvest_strategy as PostHarvestStrategy) ??

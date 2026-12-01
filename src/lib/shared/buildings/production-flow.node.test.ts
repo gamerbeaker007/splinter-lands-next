@@ -5,11 +5,17 @@ import {
   getWorksitePlotDescription,
   sumBaseResources,
 } from "@/lib/shared/buildings/production-flow";
-import { buildings } from "@/lib/shared/buildings/building-data";
+import { mapBuildingsStatic } from "@/lib/shared/buildings/building-catalog";
+import buildingsStatic from "@/lib/shared/fixtures/buildingsStatic.json";
+import type { SplBuildingsStaticResponse } from "@/types/spl/buildingsStatic";
+
+const catalog = mapBuildingsStatic(
+  (buildingsStatic as SplBuildingsStaticResponse).data
+);
 
 describe("production flow", () => {
   it("expands affinity-dependent inputs with independent building settings", () => {
-    const flow = buildProductionFlow("Planks", 2, {
+    const flow = buildProductionFlow(catalog, "Planks", 2, {
       sawmill: { level: 2, affinity: "fire" },
       mill: { level: 1, affinity: "water" },
     });
@@ -29,7 +35,7 @@ describe("production flow", () => {
   });
 
   it("uses the chosen building affinity for stone and the minimum unlocked levels", () => {
-    const flow = buildProductionFlow("Wagon Kit", 1, {
+    const flow = buildProductionFlow(catalog, "Wagon Kit", 1, {
       "artifice-assembly": { level: 1, affinity: "earth" },
       foundry: { level: 1, affinity: "neutral" },
     });
@@ -55,7 +61,7 @@ describe("production flow", () => {
   });
 
   it("applies neutral research essence and omits the magical resource", () => {
-    const flow = buildProductionFlow("Research", 10, {
+    const flow = buildProductionFlow(catalog, "Research", 10, {
       "runology-tower": { level: 1, affinity: "neutral" },
     });
     expect(flow.inputs.find((item) => item.name === "Essence")?.quantity).toBe(
@@ -70,16 +76,16 @@ describe("production flow", () => {
   });
 
   it("uses the current refined-resource and Aura recipes", () => {
-    const food = buildProductionFlow("Lathemeal", 1, {});
+    const food = buildProductionFlow(catalog, "Lathemeal", 1, {});
     expect(
       food.inputs.find((item) => item.name === "Virtulium")?.quantity
     ).toBe(4);
-    const neutralFood = buildProductionFlow("Karn Mix", 1, {});
+    const neutralFood = buildProductionFlow(catalog, "Karn Mix", 1, {});
     expect(
       neutralFood.inputs.find((item) => item.name === "Essence")?.quantity
     ).toBe(0.5);
 
-    const aura = buildProductionFlow("Aura", 1, {});
+    const aura = buildProductionFlow(catalog, "Aura", 1, {});
     for (const resource of [
       "Virtulium",
       "Ulana Seeds",
@@ -101,26 +107,21 @@ describe("production flow", () => {
   });
 
   it("matches Runology Tower metal bar construction costs to the Foundry", () => {
-    const foundry = buildings.find((building) => building.id === "foundry")!;
-    const runologyTower = buildings.find(
-      (building) => building.id === "runology-tower"
-    )!;
-    for (const cost of [
-      "ironBars",
-      "tinBars",
-      "copperBars",
-      "rhodiumBars",
-      "vanadiumBars",
-    ] as const) {
-      expect(runologyTower.levels.map((level) => level[cost])).toEqual(
-        foundry.levels.map((level) => level[cost])
-      );
-    }
+    const bars = (id: "foundry" | "runology-tower") =>
+      catalog.buildings
+        .find((building) => building.id === id)!
+        .levels.map((level) =>
+          Object.entries(level.constructionCosts.life).filter(([name]) =>
+            name.endsWith(" Bars")
+          )
+        );
+    expect(bars("runology-tower")).toEqual(bars("foundry"));
   });
 
   it("expands blueprint research using the same tower level and affinity", () => {
     const flow = buildProductionFlow(
-      "Aura Lab Blueprint · Level 3",
+      catalog,
+      "Aura Lab Blueprint (Level 3)",
       1,
       {
         "runology-tower": { level: 1, affinity: "water" },
@@ -141,8 +142,12 @@ describe("production flow", () => {
   });
 
   it("treats ore and external inputs as leaves", () => {
-    expect(buildProductionFlow("Vanadium Ore", 5, {}).source).toBe("Ore Mine");
-    expect(buildProductionFlow("DEC", 5, {}).source).toBe("External resource");
+    expect(buildProductionFlow(catalog, "Vanadium Ore", 5, {}).source).toBe(
+      "Ore Mine"
+    );
+    expect(buildProductionFlow(catalog, "DEC", 5, {}).source).toBe(
+      "External resource"
+    );
   });
 
   it("describes terrain and magical affinities for worksite resources", () => {
@@ -162,7 +167,7 @@ describe("production flow", () => {
   });
 
   it("sums raw inputs across branches without counting intermediate products", () => {
-    const flow = buildProductionFlow("Planks", 2, {
+    const flow = buildProductionFlow(catalog, "Planks", 2, {
       sawmill: { level: 2, affinity: "fire" },
     });
     expect(Object.fromEntries(sumBaseResources(flow))).toEqual({
@@ -174,13 +179,13 @@ describe("production flow", () => {
   });
 
   it("includes ores and external resources, including a raw output", () => {
-    const bars = buildProductionFlow("Iron Bars", 2, {});
+    const bars = buildProductionFlow(catalog, "Iron Bars", 2, {});
     expect(sumBaseResources(bars).get("Iron Ore")).toBe(2);
-    const ticket = buildProductionFlow("Fortune Ticket", 1, {});
+    const ticket = buildProductionFlow(catalog, "Fortune Ticket", 1, {});
     expect(sumBaseResources(ticket).get("Vouchers")).toBe(10);
     expect(sumBaseResources(ticket).get("DEC")).toBe(200);
     expect([
-      ...sumBaseResources(buildProductionFlow("Tin Ore", 3, {})),
+      ...sumBaseResources(buildProductionFlow(catalog, "Tin Ore", 3, {})),
     ]).toEqual([["Tin Ore", 3]]);
   });
 });

@@ -10,7 +10,7 @@ import {
   DEFAULT_DONATION_RECIPIENT_REGION,
   MythicDeed,
 } from "@/types/landManager";
-import { SplHarvestableResource } from "@/types/spl/landManager";
+import type { HarvestAmount } from "@/lib/frontend/harvestOps";
 import { SplLandPool } from "@/types/spl/landPools";
 
 const round3 = (n: number): number => Number.parseFloat(n.toFixed(3));
@@ -50,7 +50,7 @@ export interface CappedDonation extends DesiredDonation {
  */
 export function planDesiredDonations(
   regions: DonationRegion[],
-  harvestable: Record<string, SplHarvestableResource[]>,
+  harvestable: Record<string, HarvestAmount[]>,
   donationFilter: (regionNumber: number) => boolean,
   donationPct: number = DEFAULT_DONATION_PCT
 ): DesiredDonation[] {

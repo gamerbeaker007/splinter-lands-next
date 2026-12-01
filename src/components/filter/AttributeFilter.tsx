@@ -8,6 +8,7 @@ import {
   WorkerFilter,
 } from "@/types/filters";
 import { Box, MenuItem, Select, Stack, Typography } from "@mui/material";
+import FilterBuildingGroup from "./building/FilterBuildingGroup";
 import FilterDeedTypeGroup from "./deed-type/FilterDeedTypeGroup";
 import FilterPlotStatusGroup from "./plot-status/FilterPlotStatusGroup";
 import { PPRangeFilter } from "./PPRangeFilter";
@@ -77,6 +78,7 @@ export default function AttributeFilter({ options, filtersEnabled }: Props) {
       <FilterRarityGroup options={options.filter_rarity ?? []} />
       <FilterResourceGroup options={options.filter_resources ?? []} />
       <FilterWorksiteGroup options={options.filter_worksites ?? []} />
+      <FilterBuildingGroup options={options.filter_buildings ?? []} />
       <FilterDeedTypeGroup options={options.filter_deed_type ?? []} />
       <FilterPlotStatusGroup options={options.filter_plot_status ?? []} />
       <FilterTitleGroup options={options.filter_title_tier ?? []} />

@@ -4,11 +4,14 @@ import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
 import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
+  findCatalogBuilding,
+  workOrderDiscount,
+  type BuildingCatalog,
+} from "@/lib/shared/buildings/building-catalog";
+import {
   affinities,
   buildingImageSrc,
   buildingImages,
-  buildings,
-  productionDiscount,
   productionImages,
   resourceImages,
   type AffinityId,
@@ -30,6 +33,7 @@ import {
 import { useState } from "react";
 
 type Props = {
+  catalog: BuildingCatalog;
   mode: "construction" | "upgrade";
 };
 
@@ -50,7 +54,7 @@ const formatDuration = (hours: number) => {
   return parts.length > 0 ? parts.join(" ") : "Less than 1m";
 };
 
-export default function BuildingCostCalculator({ mode }: Props) {
+export default function BuildingCostCalculator({ catalog, mode }: Props) {
   const [buildingId, setBuildingId] = useState<BuildingId>("mill");
   const [affinityId, setAffinityId] = useState<AffinityId>("life");
   const [currentLevel, setCurrentLevel] = useState(1);
@@ -58,67 +62,40 @@ export default function BuildingCostCalculator({ mode }: Props) {
   const [quantity, setQuantity] = useState("1");
   const [plotPp, setPlotPp] = useState("20000");
 
-  const building = buildings.find((item) => item.id === buildingId)!;
+  const building = findCatalogBuilding(catalog, buildingId);
   const affinity = affinities.find((item) => item.id === affinityId)!;
   const count = Number(quantity);
   const validCount = Number.isSafeInteger(count) && count > 0;
   const plotRate = Number(plotPp);
   const validPlotRate = Number.isFinite(plotRate) && plotRate > 0;
   const firstLevel = mode === "construction" ? 1 : currentLevel + 1;
-  const totals = {
-    pp: 0,
-    dec: 0,
-    food: 0,
-    planks: 0,
-    elementalStone: 0,
-    ironBars: 0,
-    tinBars: 0,
-    copperBars: 0,
-    rhodiumBars: 0,
-    vanadiumBars: 0,
-  };
+  const totals = new Map<string, number>([["Production Points (PP)", 0]]);
   const blueprints: string[] = [];
 
   if (validCount && targetLevel >= firstLevel) {
-    for (
-      let levelNumber = firstLevel;
-      levelNumber <= targetLevel;
-      levelNumber++
-    ) {
-      const index = levelNumber - 1;
-      const level = building.levels[index];
-      totals.pp += level.pp * count;
-      totals.dec += level.dec * count;
-      totals.food += building.food[index] * count;
-      totals.planks += level.planks * count;
-      totals.elementalStone += level.elementalStone * count;
-      totals.ironBars += level.ironBars * count;
-      totals.tinBars += level.tinBars * count;
-      totals.copperBars += level.copperBars * count;
-      totals.rhodiumBars += level.rhodiumBars * count;
-      totals.vanadiumBars += level.vanadiumBars * count;
-      blueprints.push(`${building.name} Blueprint (Level ${levelNumber})`);
+    for (const level of building.levels) {
+      if (level.level < firstLevel || level.level > targetLevel) continue;
+      totals.set(
+        "Production Points (PP)",
+        totals.get("Production Points (PP)")! + level.constructionPp * count
+      );
+      for (const [name, amount] of Object.entries(
+        level.constructionCosts[affinityId]
+      )) {
+        totals.set(name, (totals.get(name) ?? 0) + amount * count);
+      }
+      if (level.blueprint) blueprints.push(level.blueprint);
     }
   }
 
-  const allRows: [string, number][] = [
-    ["Production Points (PP)", totals.pp],
-    ["DEC", totals.dec],
-    [affinity.food, totals.food],
-    ["Planks", totals.planks],
-    [affinity.stone, totals.elementalStone],
-    ["Iron Bars", totals.ironBars],
-    ["Tin Bars", totals.tinBars],
-    ["Copper Bars", totals.copperBars],
-    ["Rhodium Bars", totals.rhodiumBars],
-    ["Vanadium Bars", totals.vanadiumBars],
-  ];
+  const allRows = [...totals];
+  const totalPp = totals.get("Production Points (PP)")!;
   const rows = allRows.filter(([, amount]) => amount > 0);
 
   const validTarget =
     mode === "construction"
-      ? targetLevel >= 1 && targetLevel <= 5
-      : targetLevel > currentLevel && targetLevel <= 5;
+      ? targetLevel >= 1 && targetLevel <= building.levels.length
+      : targetLevel > currentLevel && targetLevel <= building.levels.length;
 
   return (
     <Stack spacing={2}>
@@ -252,9 +229,15 @@ export default function BuildingCostCalculator({ mode }: Props) {
           />
         </Box>
         {mode === "upgrade" && (
-          <BuildingLevelInfo level={currentLevel} label="Current building" />
+          <BuildingLevelInfo
+            level={building.levels[currentLevel - 1]}
+            label="Current building"
+          />
         )}
-        <BuildingLevelInfo level={targetLevel} label="Target building" />
+        <BuildingLevelInfo
+          level={building.levels[targetLevel - 1]}
+          label="Target building"
+        />
       </Paper>
 
       <Paper variant="outlined" sx={{ p: 2 }}>
@@ -379,10 +362,12 @@ export default function BuildingCostCalculator({ mode }: Props) {
                   </Typography>
                   <Typography variant="body2" color="text.secondary" mb={1}>
                     Current Level {currentLevel}:{" "}
-                    {Math.round(productionDiscount[currentLevel - 1] * 100)}%
-                    {" → "}Level {targetLevel}:{" "}
-                    {Math.round(productionDiscount[targetLevel - 1] * 100)}%
-                    {" off future work-order PP"}
+                    {Math.round(
+                      workOrderDiscount(building, currentLevel) * 100
+                    )}
+                    %{" → "}Level {targetLevel}:{" "}
+                    {Math.round(workOrderDiscount(building, targetLevel) * 100)}
+                    %{" off future work-order PP"}
                   </Typography>
                   <Stack spacing={0.5}>
                     {Array.from(
@@ -402,8 +387,8 @@ export default function BuildingCostCalculator({ mode }: Props) {
                           size={30}
                         />
                         <Typography>
-                          {Math.round(productionDiscount[level - 1] * 100)}% off
-                          work-order PP
+                          {Math.round(workOrderDiscount(building, level) * 100)}
+                          % off work-order PP
                         </Typography>
                       </Box>
                     ))}
@@ -424,12 +409,12 @@ export default function BuildingCostCalculator({ mode }: Props) {
         </Typography>
         <Typography variant="h5" color="primary.main" my={1}>
           {validTarget && validCount && validPlotRate
-            ? formatDuration(totals.pp / plotRate)
+            ? formatDuration(totalPp / plotRate)
             : "Enter valid inputs"}
         </Typography>
         <Typography variant="body2" color="text.secondary">
           {validPlotRate
-            ? `${formatNumber(totals.pp)} PP ÷ ${formatNumber(plotRate)} base PP/hour. Construction and level-up time use base production, before bonuses.`
+            ? `${formatNumber(totalPp)} PP ÷ ${formatNumber(plotRate)} base PP/hour. Construction and level-up time use base production, before bonuses.`
             : "Enter a positive plot PP/hour value to calculate the estimate."}
         </Typography>
       </Paper>

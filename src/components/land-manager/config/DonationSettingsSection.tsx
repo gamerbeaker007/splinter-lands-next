@@ -65,7 +65,8 @@ export default function DonationSettingsSection({
       >
         Configure optional donation transfers after harvest. Set a daily cap per
         resource to limit total donations on a single day across all regions.
-        Leave a cap empty for no limit.
+        Defaults are worth 40,000 grain each, scaled by the worksite mint rate.
+        A cleared cap returns to its default after saving.
       </Typography>
 
       <Stack gap={1.5}>
@@ -145,7 +146,7 @@ export default function DonationSettingsSection({
                     size="small"
                     type="number"
                     value={donation.daily_caps[symbol] ?? ""}
-                    placeholder="No cap"
+                    placeholder="Default"
                     onChange={(e) => setCap(symbol, e.target.value)}
                     slotProps={{ htmlInput: { min: 0 } }}
                     sx={{ flex: 1 }}

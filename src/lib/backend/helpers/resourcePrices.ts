@@ -2,6 +2,7 @@ import { fetchLandResourcesPools } from "@/lib/backend/api/spl/spl-land-api";
 import { getPrices } from "@/lib/backend/api/spl/spl-prices-api";
 import logger from "@/lib/backend/log/logger.server";
 import { Prices, SplPriceData } from "@/types/price";
+import type { SplLandPool } from "@/types/spl/landPools";
 
 function getPrice(
   landResourcePrices: Prices,
@@ -20,17 +21,51 @@ function getPrice(
   return 1 / price;
 }
 
+type PriceOptions = {
+  requireLiquidity?: boolean;
+  requireLiquidityFor?: readonly string[];
+  /**
+   * Also price every trade hub pool (magical resources, ores, refined, ...).
+   * Extra pools without liquidity are skipped instead of failing the call.
+   */
+  allPools?: boolean;
+};
+
 export async function getResourceDECPrices(
   keys?: readonly string[],
-  options?: {
-    requireLiquidity?: boolean;
-    requireLiquidityFor?: readonly string[];
-  }
+  options?: PriceOptions
 ) {
   const [prices, pools] = await Promise.all([
     getPrices(),
     fetchLandResourcesPools(),
   ]);
+  return unitDECPrices(prices, pools, keys, options);
+}
+
+/**
+ * Every trade hub pool symbol (liquid or not) with the DEC prices of the ones
+ * that can be priced, from a single pools read.
+ */
+export async function getTradeHubPrices(): Promise<{
+  prices: Prices;
+  pools: string[];
+}> {
+  const [prices, pools] = await Promise.all([
+    getPrices(),
+    fetchLandResourcesPools(),
+  ]);
+  return {
+    prices: unitDECPrices(prices, pools, undefined, { allPools: true }),
+    pools: pools.map((pool) => pool.token_symbol),
+  };
+}
+
+function unitDECPrices(
+  prices: SplPriceData,
+  pools: SplLandPool[],
+  keys?: readonly string[],
+  options?: PriceOptions
+): Prices {
   const landPrices: Prices = Object.fromEntries(
     pools.map((pool) => [pool.token_symbol, pool.dec_price])
   );
@@ -46,8 +81,7 @@ export async function getResourceDECPrices(
     Number.isFinite(auraPool.dec_price) &&
     auraPool.dec_price > 0;
 
-  const unitPrices: Prices = {};
-  for (const key of keys ?? [
+  const baseKeys = keys ?? [
     "GRAIN",
     "WOOD",
     "STONE",
@@ -56,10 +90,19 @@ export async function getResourceDECPrices(
     "AURA",
     "SPS",
     "VOUCHER",
-  ]) {
+  ];
+  const extraPoolKeys = options?.allPools
+    ? pools
+        .map((pool) => pool.token_symbol)
+        .filter((symbol) => !baseKeys.includes(symbol))
+    : [];
+
+  const unitPrices: Prices = {};
+  for (const key of [...baseKeys, ...extraPoolKeys]) {
     if (
       (options?.requireLiquidity ||
-        options?.requireLiquidityFor?.includes(key)) &&
+        options?.requireLiquidityFor?.includes(key) ||
+        extraPoolKeys.includes(key)) &&
       key !== "RESEARCH" &&
       key !== "SPS" &&
       key !== "VOUCHER"

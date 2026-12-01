@@ -1,141 +1,88 @@
 "use client";
 
+import type { ResourcePreset } from "@/constants/conversion/presets";
 import {
-  resource_auction_mark_icon_url,
-  resource_capacity_flux_icon_url,
-  resource_fortune_ticket_icon_url,
-  resource_lustrous_potion_icon_url,
-  resource_midnight_potion_icon_url,
-  resource_polymorph_potion_icon_url,
-  resource_unbinding_common_icon_url,
-  resource_unbinding_epic_icon_url,
-  resource_unbinding_legendary_icon_url,
-  resource_unbinding_rare_icon_url,
-  resource_wagon_kit_icon_url,
-} from "@/lib/shared/statics_icon_urls";
+  affinities,
+  buildingImageSrc,
+  type AffinityId,
+} from "@/lib/shared/buildings/building-data";
 import { Clear } from "@mui/icons-material";
-import { Box, IconButton, Tooltip } from "@mui/material";
+import { Box, IconButton, MenuItem, TextField, Tooltip } from "@mui/material";
 import Typography from "@mui/material/Typography";
-import Image from "next/image";
-
-type PresetName =
-  | "wagons"
-  | "auction"
-  | "fortune"
-  | "midnight"
-  | "unbinding common"
-  | "unbinding rare"
-  | "unbinding epic"
-  | "unbinding legendary"
-  | "polymorph potion"
-  | "capacity flux"
-  | "lustrous potion"
-  | "clear";
-
-interface Preset {
-  name: PresetName;
-  label: string;
-  iconSrc?: string;
-  muiIcon?: React.ReactNode;
-}
 
 interface ResourcePresetsProps {
-  onSelect: (preset: PresetName) => void;
+  presets: ResourcePreset[];
+  affinity: AffinityId;
+  onAffinityChange: (affinity: AffinityId) => void;
+  onSelect: (preset: ResourcePreset) => void;
+  onClear: () => void;
 }
 
-const PRESETS: Preset[] = [
-  {
-    name: "wagons",
-    label: "Wagon Kit",
-    iconSrc: resource_wagon_kit_icon_url,
-  },
-  {
-    name: "auction",
-    label: "Auction Mark",
-    iconSrc: resource_auction_mark_icon_url,
-  },
-  {
-    name: "fortune",
-    label: "Fortune Tickets",
-    iconSrc: resource_fortune_ticket_icon_url,
-  },
-  {
-    name: "midnight",
-    label: "Midnight Potion",
-    iconSrc: resource_midnight_potion_icon_url,
-  },
-  {
-    name: "unbinding common",
-    label: "Unbinding Common",
-    iconSrc: resource_unbinding_common_icon_url,
-  },
-  {
-    name: "unbinding rare",
-    label: "Unbinding Rare",
-    iconSrc: resource_unbinding_rare_icon_url,
-  },
-  {
-    name: "unbinding epic",
-    label: "Unbinding Epic",
-    iconSrc: resource_unbinding_epic_icon_url,
-  },
-  {
-    name: "unbinding legendary",
-    label: "Unbinding Legendary",
-    iconSrc: resource_unbinding_legendary_icon_url,
-  },
-  {
-    name: "polymorph potion",
-    label: "Polymorph Potion",
-    iconSrc: resource_polymorph_potion_icon_url,
-  },
-  {
-    name: "capacity flux",
-    label: "Capacity Flux",
-    iconSrc: resource_capacity_flux_icon_url,
-  },
-  {
-    name: "lustrous potion",
-    label: "Lustrous Potion",
-    iconSrc: resource_lustrous_potion_icon_url,
-  },
-  {
-    name: "clear",
-    label: "Clear",
-    muiIcon: <Clear sx={{ color: "error.main", fontSize: 32 }} />,
-  },
-];
-
-export function ResourcePresets({ onSelect }: ResourcePresetsProps) {
+export function ResourcePresets({
+  presets,
+  affinity,
+  onAffinityChange,
+  onSelect,
+  onClear,
+}: ResourcePresetsProps) {
   return (
     <Box
       display="flex"
-      gap={2}
+      gap={1}
       justifyContent="center"
+      alignItems="center"
       flexWrap="wrap"
       mt={2}
-      justifyItems={"center"}
     >
-      <Typography variant={"h5"} mt={1}>
-        {" "}
+      <Typography variant="h5" mr={1}>
         Presets:
       </Typography>
-      {PRESETS.map((preset) => (
-        <Tooltip key={preset.name} title={preset.label} placement="top">
-          <IconButton onClick={() => onSelect(preset.name)}>
-            {preset.iconSrc ? (
-              <Image
-                src={preset.iconSrc}
-                alt={preset.label}
-                width={32}
-                height={32}
+      <Tooltip
+        title="Plot affinity of every building in the recipe (as on the Production Flow page). It decides the food, stone and magical resource used."
+        placement="top"
+      >
+        <TextField
+          select
+          size="small"
+          label="Plot affinity"
+          value={affinity}
+          onChange={(event) =>
+            onAffinityChange(event.target.value as AffinityId)
+          }
+          sx={{ minWidth: 180 }}
+        >
+          {affinities.map((entry) => (
+            <MenuItem key={entry.id} value={entry.id}>
+              {entry.name} · {entry.terrains}
+            </MenuItem>
+          ))}
+        </TextField>
+      </Tooltip>
+      {presets.map((preset) => (
+        <Tooltip
+          key={preset.name}
+          title={`${preset.name} (1 unit)`}
+          placement="top"
+        >
+          <IconButton onClick={() => onSelect(preset)}>
+            {preset.image ? (
+              <Box
+                component="img"
+                src={buildingImageSrc(preset.image)}
+                alt={preset.name}
+                sx={{ width: 32, height: 32, objectFit: "contain" }}
               />
             ) : (
-              preset.muiIcon
+              <Typography variant="caption">{preset.name}</Typography>
             )}
           </IconButton>
         </Tooltip>
       ))}
+      <Tooltip title="Clear" placement="top">
+        <IconButton onClick={onClear}>
+          <Clear sx={{ color: "error.main", fontSize: 32 }} />
+        </IconButton>
+      </Tooltip>
     </Box>
   );
 }

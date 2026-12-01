@@ -1,7 +1,7 @@
 // components/ResourceInput.tsx
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { Box, TextField, Typography } from "@mui/material";
-import Image from "next/image";
+import { splSymbolNames } from "@/lib/shared/buildings/building-data";
+import { resourceIconSrc } from "./calculatorResources";
 
 type Props = {
   resource: string;
@@ -18,15 +18,17 @@ export function ResourceInput({ resource, value, onChange }: Props) {
       minWidth={75}
       gap={1}
     >
-      {RESOURCE_ICON_MAP[resource] && (
-        <Image
-          src={RESOURCE_ICON_MAP[resource]}
+      {resourceIconSrc(resource) && (
+        <Box
+          component="img"
+          src={resourceIconSrc(resource)}
           alt=""
-          width={75}
-          height={75}
+          sx={{ width: 75, height: 75, objectFit: "contain" }}
         />
       )}
-      <Typography variant="subtitle2">{resource}</Typography>
+      <Typography variant="subtitle2">
+        {splSymbolNames[resource] ?? resource}
+      </Typography>
       <TextField
         type="text"
         value={value.toString()}

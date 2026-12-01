@@ -23,6 +23,7 @@ The data type decides the path, never the call site. Pick the row for any new SP
 | Hive tx inclusion `find_transaction` (between broadcast batches) | Browser (Hive nodes, already in CSP) | `findHiveTransaction` (`lib/frontend/hive-browser-api.ts`) |
 | SPL login `/players/v2/login` | Browser; server verifies once (`establishSessionAction`) | `splLoginInBrowser` |
 | Shared data: card details, settings, prices, grouped market, market landing, region/tract deed taxes | Server cache (NodeCache / `"use cache"` when it runs during prerender) | `cardService`, `settingsService`, `tokenService`, `marketService`, `regionService` |
+| Building static data `/land/buildings/static` (construction costs, recipes, blueprints, discounts) | Server cache (NodeCache, 7 days; admin Clear Cache refreshes), mapped to a `BuildingCatalog` passed as props | `buildingService` → `mapBuildingsStatic` (`lib/shared/buildings/building-catalog.ts`) |
 | DB data (region overview, metrics, leaderboards) | Server | `lib/backend/api/internal/*` |
 | On-behalf rent/purchase: authorities check, verify-on-throw (Hive `find_transaction`) | Server (must know the truth before/after signing with the service key) | `splAuthorityService`, `hiveBroadcastService` |
 | Support page: DEC/SPS + HIVE/HBD balances, validator votes | Browser | `lib/frontend/support-data.ts` |

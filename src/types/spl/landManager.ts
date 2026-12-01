@@ -171,6 +171,8 @@ export interface SplRegionOverviewPlot {
   plot_id: number;
   territory: string;
   site_capacity: number;
+  /** TRIFOIL a keep/castle plot hands out on its next tax collection. */
+  projected_trifoil_accumulation?: number;
 }
 
 export interface SplRegionOverviewData {

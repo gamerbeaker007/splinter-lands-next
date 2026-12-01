@@ -9,7 +9,7 @@ import { getLandPools } from "@/lib/frontend/land-data";
 import { planDesiredDonations } from "@/lib/frontend/donationPayment";
 import { broadcastHarvest } from "@/lib/frontend/executeHarvestFlow";
 import {
-  resolveOreHarvest,
+  confirmedHarvest,
   summarizeHarvestedResources,
 } from "@/lib/frontend/harvestOps";
 import {
@@ -37,7 +37,6 @@ interface Props {
   harvestable: SplHarvestableResource[];
   canAfford: boolean;
   donation: DonationConfig;
-  mixedOre: boolean;
   onSuccess: () => void;
 }
 
@@ -45,7 +44,6 @@ type Status = "idle" | "broadcasting" | "done" | "error";
 
 interface RunResult {
   txIds: string[];
-  missingOreSplit: boolean;
 }
 
 export default function HarvestButton({
@@ -56,7 +54,6 @@ export default function HarvestButton({
   harvestable,
   canAfford,
   donation,
-  mixedOre,
   onSuccess,
 }: Props) {
   const applyDonation =
@@ -90,12 +87,9 @@ export default function HarvestButton({
         setErrorMessage(harvestRes.error ?? "Harvest failed");
         return;
       }
-      const resolved = resolveOreHarvest(
-        harvestable,
-        mixedOre,
-        harvestRes.results?.[0]
-      );
-      const confirmedHarvestable = { [regionUid]: resolved.resources };
+      const confirmedHarvestable = {
+        [regionUid]: confirmedHarvest(harvestRes.results?.[0]),
+      };
       await recordHarvestLog({
         player: username,
         resources: summarizeHarvestedResources(confirmedHarvestable),
@@ -128,10 +122,7 @@ export default function HarvestButton({
         }).catch(() => {});
       }
 
-      setRunResult({
-        txIds: [...harvestRes.txIds, ...donationTxIds],
-        missingOreSplit: resolved.missingOreSplit,
-      });
+      setRunResult({ txIds: [...harvestRes.txIds, ...donationTxIds] });
       if (donationError) {
         setStatus("error");
         setErrorMessage(donationError);
@@ -196,8 +187,6 @@ export default function HarvestButton({
             <Typography variant="caption">
               Harvested{donationLabel} · TX:{" "}
               {runResult?.txIds?.at(-1) ?? "confirmed"}
-              {runResult?.missingOreSplit &&
-                " — Ore donations skipped: no confirmed ore breakdown."}
             </Typography>
           ) : (
             <Typography variant="caption">
