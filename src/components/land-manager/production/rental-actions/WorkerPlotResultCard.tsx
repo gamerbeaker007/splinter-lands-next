@@ -1,5 +1,6 @@
 "use client";
 
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import WorkerCardPicksCell, {
   WorkerMode,
 } from "@/components/land-manager/production/rental-actions/WorkerCardPicksCell";
@@ -7,7 +8,6 @@ import { projectWorkerPlanPlot } from "@/components/land-manager/production/work
 import { parseLandStatsResources } from "@/lib/filters";
 import { formatFixed, formatInt } from "@/lib/formatters";
 import { CalculationUnavailableError } from "@/lib/shared/costCalc";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import {
   dec_icon_url,
   land_castle_icon_url,
@@ -204,10 +204,10 @@ function ResourceRates({
     <Stack direction="row" gap={1} flexWrap="wrap">
       {validRates.map(({ resource, amount }) => (
         <Stack key={resource} direction="row" alignItems="center" spacing={0.4}>
-          {RESOURCE_ICON_MAP[resource.toUpperCase()] && (
+          {resourceIconSrc(resource.toUpperCase()) && (
             <Box
               component="img"
-              src={RESOURCE_ICON_MAP[resource.toUpperCase()]}
+              src={resourceIconSrc(resource.toUpperCase())}
               alt=""
               sx={{ width: 18, height: 18, objectFit: "contain" }}
             />
@@ -363,10 +363,10 @@ export default function WorkerPlotResultCard({
                   <Typography variant="subtitle1" fontWeight={800}>
                     ·
                   </Typography>
-                  {RESOURCE_ICON_MAP[resourceSymbol.toUpperCase()] && (
+                  {resourceIconSrc(resourceSymbol.toUpperCase()) && (
                     <Box
                       component="img"
-                      src={RESOURCE_ICON_MAP[resourceSymbol.toUpperCase()]}
+                      src={resourceIconSrc(resourceSymbol.toUpperCase())}
                       alt=""
                       sx={{ width: 22, height: 22, objectFit: "contain" }}
                     />

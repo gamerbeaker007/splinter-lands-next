@@ -1,5 +1,5 @@
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import { useFilters } from "@/lib/frontend/context/FilterContext";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import IconFilterGroup from "../shared/IconFilterGroup";
 
 type Props = {
@@ -45,7 +45,7 @@ export default function FilterResourceGroup({ options }: Props) {
       options={sortedOptions}
       selected={selected}
       onToggle={onToggle}
-      getImage={(name) => RESOURCE_ICON_MAP[name] ?? ""}
+      getImage={(name) => resourceIconSrc(name) ?? ""}
     />
   );
 }

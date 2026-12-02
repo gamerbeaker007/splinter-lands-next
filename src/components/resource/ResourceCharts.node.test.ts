@@ -46,6 +46,7 @@ function metric(symbol: string, decVolume: number): ResourceHubMetrics {
     grain_equivalent: 1,
     factor: 1,
     is_external_resource: null,
+    burned_dec: null,
   };
 }
 

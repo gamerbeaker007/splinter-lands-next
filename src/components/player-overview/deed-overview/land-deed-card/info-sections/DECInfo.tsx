@@ -1,4 +1,4 @@
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { CSSSize } from "@/types/cssSize";
 import { ProductionInfo } from "@/types/productionInfo";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
@@ -11,6 +11,8 @@ type Props = {
   resource: string;
   includeFee?: boolean;
   isPerHour?: boolean;
+  /** Caption under the value, e.g. "(incl. 10% tax)". */
+  caption?: string;
   pos?: { x?: CSSSize; y?: CSSSize; w?: CSSSize };
 };
 
@@ -132,6 +134,7 @@ export const DECInfo: React.FC<Props> = ({
   resource,
   includeFee = true,
   isPerHour = true,
+  caption,
   pos = { x: "0px", y: "0px", w: "auto" },
 }) => {
   const { x, y, w } = pos;
@@ -195,7 +198,7 @@ export const DECInfo: React.FC<Props> = ({
           >
             <Box display="flex" alignItems="center" sx={{ cursor: "help" }}>
               <Image
-                src={RESOURCE_ICON_MAP["DEC"]}
+                src={resourceIconUrl("DEC")}
                 alt={resource}
                 width={35}
                 height={35}
@@ -215,6 +218,11 @@ export const DECInfo: React.FC<Props> = ({
         {includeFee && (
           <Typography variant="caption" color="gray" fontSize={fontSize}>
             {isTax ? "" : "(incl. hub fee)"}
+          </Typography>
+        )}
+        {caption && (
+          <Typography variant="caption" color="grey.400">
+            {caption}
           </Typography>
         )}
       </Box>

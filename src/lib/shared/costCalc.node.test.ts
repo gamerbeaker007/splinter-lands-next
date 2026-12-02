@@ -6,13 +6,13 @@ import {
   determineRecipe,
   parseResourceRecipe,
 } from "./costCalc";
+import { TRADE_HUB_FEE } from "@/lib/shared/statics";
 
 describe("worksite recipes", () => {
   it("keeps the default recipe only for SPS", () => {
     expect(determineRecipe("SPS")).toEqual([
       { symbol: "WOOD", qty: 0.005 },
       { symbol: "STONE", qty: 0.002 },
-      { symbol: "IRON", qty: 0.0005 },
     ]);
     expect(determineRecipe("RESEARCH")).toEqual([]);
     expect(determineRecipe("AURA")).toEqual([]);
@@ -48,8 +48,8 @@ describe("worksite pricing and production", () => {
     );
     expect(costs.find((cost) => cost.resource === "AURA")).toMatchObject({
       amount: 10,
-      buyPriceDEC: 20 / 0.9,
-      sellPriceDEC: 18,
+      buyPriceDEC: 20 / TRADE_HUB_FEE,
+      sellPriceDEC: 20 * TRADE_HUB_FEE,
     });
   });
 

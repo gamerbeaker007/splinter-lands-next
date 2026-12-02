@@ -1,10 +1,16 @@
 import { Resource } from "@/constants/resource/resource";
 import {
   calcCostsWithDEC,
+  calcDECPrice,
   calcProduction,
   determineRecipe,
 } from "@/lib/shared/costCalc";
-import { WORKSITE_MINT_RATES } from "@/lib/shared/statics";
+import { oreSplitMinCase } from "@/lib/shared/oreSplit";
+import {
+  MYTHIC_TRIFOIL_RATES,
+  TAX_RATE,
+  WORKSITE_MINT_RATES,
+} from "@/lib/shared/statics";
 import { calcTaxProductionInfo } from "@/lib/shared/taxProduction";
 import { determineCardMaxBCX } from "@/lib/utils/cardUtil";
 import { CardSetNameLandValid } from "@/types/editions";
@@ -32,7 +38,12 @@ import {
   WorksiteType,
 } from "@/types/planner";
 import { Prices } from "@/types/price";
-import { PlannerProductionInfo } from "@/types/productionInfo";
+import {
+  PlannerProductionInfo,
+  ProductionInfo,
+  ResourceWithDEC,
+  WorksiteProductionInfo,
+} from "@/types/productionInfo";
 import { RegionTax } from "@/types/regionTax";
 
 export function determineDeedResourceBoost(
@@ -229,7 +240,7 @@ export function calcProductionInfo(
   spsRatio: number,
   regionTax: RegionTax[] | null,
   captureRate: number | null
-): PlannerProductionInfo {
+): WorksiteProductionInfo {
   const worksiteType = plotPlannerData.worksiteType;
 
   const resource = resourceWorksiteMap[worksiteType ?? "GRAIN"];
@@ -292,6 +303,87 @@ export function calcProductionInfo(
     consume,
     produce: [produce],
     netDEC,
+  };
+}
+
+function priced(
+  resource: string,
+  amount: number,
+  prices: Prices
+): ResourceWithDEC {
+  return {
+    resource: resource as Resource,
+    amount,
+    buyPriceDEC: calcDECPrice("buy", resource, amount, prices),
+    sellPriceDEC: calcDECPrice("sell", resource, amount, prices),
+  };
+}
+
+const sellValue = (rows: ResourceWithDEC[]) =>
+  rows.reduce((sum, row) => sum + Number(row.sellPriceDEC || 0), 0);
+
+/**
+ * The planner's view of a plot's production:
+ *  • worksites: production after the region tax (TAX_RATE goes to the castle
+ *    and keep), so produced amounts and Net DEC are what the owner keeps;
+ *  • ore mines: the ore split into the individual ores, minimum case
+ *    (oreSplitMinCase, an estimate), each priced on its own pool;
+ *  • keeps and castles: the captured tax plus the TRIFOIL the plot mints.
+ */
+export function calcPlannerProductionInfo(
+  totalBasePP: number,
+  totalBoostedPP: number,
+  plotPlannerData: PlotPlannerData,
+  prices: Prices,
+  spsRatio: number,
+  regionTax: RegionTax[] | null,
+  captureRate: number | null
+): PlannerProductionInfo {
+  const info = calcProductionInfo(
+    totalBasePP,
+    totalBoostedPP,
+    plotPlannerData,
+    prices,
+    spsRatio,
+    regionTax,
+    captureRate
+  );
+
+  if (info.resource === "TAX") {
+    const tax = info as ProductionInfo;
+    const trifoilRate = MYTHIC_TRIFOIL_RATES[plotPlannerData.worksiteType] ?? 0;
+    const trifoil = priced("TRIFOIL", totalBoostedPP * trifoilRate, prices);
+    return {
+      ...tax,
+      produce: [trifoil, ...tax.produce],
+      netDEC: tax.netDEC + trifoil.sellPriceDEC,
+    };
+  }
+
+  const keep = 1 - TAX_RATE;
+  const produce: ResourceWithDEC[] =
+    info.resource === "ORE"
+      ? Object.entries(oreSplitMinCase(totalBasePP))
+          .map(([ore, share]) =>
+            priced(
+              ore,
+              totalBoostedPP * WORKSITE_MINT_RATES.ORE * share * keep,
+              prices
+            )
+          )
+          .filter((row) => row.amount > 0)
+      : (info as ProductionInfo).produce.map((row) => ({
+          ...row,
+          amount: row.amount * keep,
+          buyPriceDEC: row.buyPriceDEC * keep,
+          sellPriceDEC: row.sellPriceDEC * keep,
+        }));
+
+  return {
+    resource: info.resource as Resource,
+    consume: info.consume,
+    produce,
+    netDEC: sellValue(produce) - sellValue(info.consume),
   };
 }
 

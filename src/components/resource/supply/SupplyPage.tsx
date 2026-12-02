@@ -2,31 +2,24 @@
 
 import { ResourceIconToggleGroup } from "@/components/resource/ResourceIconToggleGroup";
 import { useAsyncData } from "@/hooks/useAsyncData";
-import {
-  getAllResourceSupply,
-  getLatestResourceSupply,
-} from "@/lib/backend/actions/resources/supply-actions";
+import { getAllResourceSupply } from "@/lib/backend/actions/resources/supply-actions";
 import { ResourceSupplyOverview } from "@/types/resourceSupplyOverview";
 import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import { DailyProduceConsumeOverview } from "./daily/DailyProductionConsumeOverview";
 import { ProduceConsumeHistoricalOverview } from "./historical/ProduceConsumeHistoricalOverview";
+import { SupplyConsumptionTable } from "./SupplyConsumptionTable";
+import { SupplyMethodInfo } from "./SupplyMethodInfo";
 
 export function SupplyPage() {
   const {
-    data: latest,
-    loading: latestLoading,
-    error: latestError,
-  } = useAsyncData("latest-resource-supply", () => getLatestResourceSupply(), {
-    errorMessage: "Failed to load latest resource supply",
-  });
-  const {
     data: historical,
-    loading: historicalLoading,
-    error: historicalError,
+    loading,
+    error,
   } = useAsyncData("resource-supply", () => getAllResourceSupply(), {
-    errorMessage: "Failed to load historical resource supply",
+    errorMessage: "Failed to load resource supply",
   });
+  const latest = historical?.at(-1);
   const [excluded, setExcluded] = useState<string[]>([]);
   const resources = Array.from(
     new Set([
@@ -49,6 +42,7 @@ export function SupplyPage() {
           <Box display="flex" justifyContent="center" width="100%">
             <ResourceIconToggleGroup
               label="Supply resources"
+              grouped
               options={resources.map((resource) => ({
                 value: resource,
                 resource,
@@ -75,28 +69,20 @@ export function SupplyPage() {
           </Stack>
         </Stack>
       )}
-      {latestError && (
+      <SupplyMethodInfo />
+      {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
-          Latest supply: {latestError}
+          {error}
         </Alert>
       )}
-      {historicalError && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          Historical supply: {historicalError}
-        </Alert>
-      )}
-      {resources.length === 0 && (latestLoading || historicalLoading) && (
+      {resources.length === 0 && loading && (
         <Typography color="text.secondary">Loading resources...</Typography>
       )}
-      {resources.length === 0 &&
-        !latestLoading &&
-        !historicalLoading &&
-        !latestError &&
-        !historicalError && (
-          <Typography color="text.secondary">
-            No resource supply data available.
-          </Typography>
-        )}
+      {resources.length === 0 && !loading && !error && (
+        <Typography color="text.secondary">
+          No resource supply data available.
+        </Typography>
+      )}
       {resources.length > 0 && selected.length === 0 && (
         <Typography color="text.secondary">
           Select resources to view supply cards and charts.
@@ -105,6 +91,7 @@ export function SupplyPage() {
       {selected.length > 0 && (
         <>
           <DailyProduceConsumeOverview data={filteredLatest} />
+          {filteredHistory && <SupplyConsumptionTable data={filteredHistory} />}
           <ProduceConsumeHistoricalOverview data={filteredHistory} />
         </>
       )}

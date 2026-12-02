@@ -78,6 +78,9 @@ model ResourceHubMetrics {
   grain_equivalent Float?
   factor           Float?
   is_external_resource Boolean?
+  // DEC burned by the trade hub fee over the last 24 h (dec_volume_1 times the
+  // burned share of the fee at the time the row was written).
+  burned_dec       Float?
 
   @@id([date, token_symbol])
   @@map("resource_hub_metrics")
@@ -89,13 +92,6 @@ model PlayerProductionSummary {
   total_base_pp_after_cap Float
   count                   Int
   total_dec               Float?
-  dec_grain               Float? @default(0)
-  dec_wood                Float? @default(0)
-  dec_stone               Float? @default(0)
-  dec_iron                Float? @default(0)
-  dec_research            Float? @default(0)
-  dec_aura                Float? @default(0)
-  dec_sps                 Float? @default(0)
   net_resources           Json?
   dec_resources           Json?
   unpriced_resources      String[] @default([])

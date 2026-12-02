@@ -1,0 +1,24 @@
+import {
+  buildingImageSrc,
+  productionImages,
+  resourceImages,
+  splSymbolNames,
+} from "@/lib/shared/buildings/building-data";
+import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { land_hammer_icon_url } from "@/lib/shared/statics_icon_urls";
+
+/**
+ * Icon of a resource symbol: the resource icon set, else the building image
+ * set (refined bars, planks, elemental stones and foods).
+ */
+export function resourceIconSrc(symbol: string): string | undefined {
+  if (RESOURCE_ICON_MAP[symbol]) return RESOURCE_ICON_MAP[symbol];
+  const name = splSymbolNames[symbol];
+  const image = name ? (productionImages[name] ?? resourceImages[name]) : null;
+  return image ? buildingImageSrc(image) : undefined;
+}
+
+/** Like {@link resourceIconSrc}, with a generic icon when none is known. */
+export function resourceIconUrl(symbol: string): string {
+  return resourceIconSrc(symbol) ?? land_hammer_icon_url;
+}

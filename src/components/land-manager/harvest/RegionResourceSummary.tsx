@@ -1,5 +1,6 @@
 "use client";
 
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { renderResourceChip } from "@/components/ui/resource/Resource";
 import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
@@ -7,7 +8,7 @@ import { getBulkRegionData, getDecBalance } from "@/lib/frontend/land-data";
 import { saveLandManagerConfig } from "@/lib/backend/actions/land-manager/config-actions";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
 import { formatCompactNumber } from "@/lib/formatters";
-import { REGIONAL_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import {
   Alert,
@@ -321,7 +322,7 @@ function ResourceSummaryCard({ symbol, total, breakdown }: CardProps) {
       }}
     >
       <Image
-        src={RESOURCE_ICON_MAP[symbol]}
+        src={resourceIconUrl(symbol)}
         alt={symbol}
         width={20}
         height={20}

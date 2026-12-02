@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  latest: undefined as ResourceSupplyOverview | undefined,
   historical: undefined as ResourceSupplyOverview[] | undefined,
   selected: [] as string[],
   dailyData: undefined as ResourceSupplyOverview | undefined,
@@ -12,12 +11,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/backend/actions/resources/supply-actions", () => ({
-  getLatestResourceSupply: vi.fn(),
   getAllResourceSupply: vi.fn(),
 }));
 vi.mock("@/hooks/useAsyncData", () => ({
-  useAsyncData: (key: string) => ({
-    data: key === "latest-resource-supply" ? mocks.latest : mocks.historical,
+  useAsyncData: () => ({
+    data: mocks.historical,
     loading: false,
     error: null,
   }),
@@ -34,6 +32,9 @@ vi.mock("./daily/DailyProductionConsumeOverview", () => ({
     return null;
   },
 }));
+vi.mock("./SupplyConsumptionTable", () => ({
+  SupplyConsumptionTable: () => null,
+}));
 vi.mock("./historical/ProduceConsumeHistoricalOverview", () => ({
   ProduceConsumeHistoricalOverview: ({
     data,
@@ -47,18 +48,30 @@ vi.mock("./historical/ProduceConsumeHistoricalOverview", () => ({
 
 import { filterResourceSupply, SupplyPage } from "./SupplyPage";
 
-function overview(symbols: string[]): ResourceSupplyOverview {
+function overview(
+  symbols: string[],
+  date = "2026-01-01"
+): ResourceSupplyOverview {
   return {
-    date: "2026-01-01",
+    date,
     resource: Object.fromEntries(
       symbols.map((symbol) => [
         symbol,
         {
+          kind: "worksite" as const,
           supply: 10,
           trade_hub_supply: 2,
+          total_supply: 12,
           daily_production: 3,
-          daily_consume: 1,
-          consumes: { grain: 0, wood: 0, stone: 0, iron: 0 },
+          worksite_consume: 1,
+          consumes: {},
+          net_change: 1,
+          window_production: 3,
+          window_worksite_consume: 1,
+          implied_consume: 2,
+          implied_consume_7d: 2,
+          other_consume_7d: 1,
+          days_7d: 1,
         },
       ])
     ),
@@ -67,22 +80,23 @@ function overview(symbols: string[]): ResourceSupplyOverview {
 
 describe("supply resource selection", () => {
   beforeEach(() => {
-    mocks.latest = undefined;
     mocks.historical = undefined;
     mocks.selected = [];
     mocks.dailyData = undefined;
     mocks.historicalData = undefined;
   });
 
-  it("enables all resources from both latest and historical data by default", () => {
+  it("enables all resources over the history and shows the last day", () => {
     const symbols = Array.from(
       { length: 36 },
       (_, index) => `RESOURCE${index}`
     );
-    mocks.latest = overview(symbols.slice(0, 20));
-    mocks.historical = [overview(symbols.slice(10))];
+    mocks.historical = [
+      overview(symbols.slice(10), "2026-01-01"),
+      overview(symbols.slice(0, 20), "2026-01-02"),
+    ];
     renderToStaticMarkup(createElement(SupplyPage));
-    expect(mocks.selected).toEqual(symbols);
+    expect(new Set(mocks.selected)).toEqual(new Set(symbols));
     expect(Object.keys(mocks.dailyData?.resource ?? {})).toEqual(
       symbols.slice(0, 20)
     );

@@ -13,6 +13,10 @@ import {
   planMythicDonations,
 } from "@/lib/frontend/donationPayment";
 import { formatError } from "@/lib/frontend/errorFormat";
+import {
+  balancesAfterHarvest,
+  type HarvestAmount,
+} from "@/lib/frontend/harvestOps";
 import { harvestPreviewRows } from "@/lib/frontend/preview/actionPreviewRows";
 import { broadcastKeepsThenCastles } from "@/lib/frontend/broadcastMythicHarvest";
 import { BroadcastResult } from "@/lib/frontend/splBroadcast";
@@ -118,7 +122,19 @@ export function useHarvestMythicsAction({
             alreadyPaid,
             donation.daily_caps
           );
-          const capped = capDonationsAtBalance(dailyCapped, balances);
+          // The taxes land in their region before donations are paid, so
+          // the preview caps against the balance plus the collected taxes.
+          const collectedByRegion: Record<string, HarvestAmount[]> = {};
+          for (const deed of mythicDeeds)
+            for (const tax of deed.taxes)
+              (collectedByRegion[deed.region_uid] ??= []).push({
+                token_symbol: tax.token,
+                amount_claimable: tax.balance,
+              });
+          const capped = capDonationsAtBalance(
+            dailyCapped,
+            balancesAfterHarvest(balances, collectedByRegion)
+          );
           const { log: donationLog } = buildDonationOps(
             username,
             pools,

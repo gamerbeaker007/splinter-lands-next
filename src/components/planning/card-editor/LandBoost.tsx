@@ -1,8 +1,8 @@
 "use client";
 
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import PercentageSlider from "@/components/ui/PercentageSlider";
 import { Resource } from "@/constants/resource/resource";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import {
   bloodline_icon_url,
   dec_icon_url,
@@ -173,7 +173,7 @@ export default function LandBoostComponent({ boosts, onSave }: LandBoostProps) {
       }}
     >
       <Image
-        src={RESOURCE_ICON_MAP[resource]}
+        src={resourceIconUrl(resource)}
         alt={resource}
         width={20}
         height={20}
@@ -292,7 +292,7 @@ export default function LandBoostComponent({ boosts, onSave }: LandBoostProps) {
               gap={2}
             >
               <Image
-                src={RESOURCE_ICON_MAP["GRAIN"]}
+                src={resourceIconUrl("GRAIN")}
                 alt={"Grain"}
                 width={sizeIcon}
                 height={sizeIcon}

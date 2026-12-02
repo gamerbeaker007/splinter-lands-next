@@ -35,7 +35,6 @@ export default function DECEarningCharts({ data, currentPlayer }: Props) {
   }
 
   for (const res of resources) {
-    const col = `dec_${res.toLowerCase()}`;
     const positive: number[] = [];
     const negative: number[] = [];
 
@@ -44,7 +43,7 @@ export default function DECEarningCharts({ data, currentPlayer }: Props) {
       const val =
         breakdown && typeof breakdown === "object" && !Array.isArray(breakdown)
           ? breakdown[res]
-          : d[col as keyof PlayerProductionSummaryEnriched];
+          : undefined;
       positive.push(typeof val === "number" && val > 0 ? val : 0);
       negative.push(typeof val === "number" && val < 0 ? val : 0);
     }
@@ -53,8 +52,8 @@ export default function DECEarningCharts({ data, currentPlayer }: Props) {
       type: "bar",
       x: players,
       y: positive,
-      name: col,
-      legendgroup: col,
+      name: res,
+      legendgroup: res,
       marker: { color: RESOURCE_COLOR_MAP[res] },
       showlegend: true,
     });
@@ -63,8 +62,8 @@ export default function DECEarningCharts({ data, currentPlayer }: Props) {
       type: "bar",
       x: players,
       y: negative,
-      name: col,
-      legendgroup: col,
+      name: res,
+      legendgroup: res,
       marker: { color: RESOURCE_COLOR_MAP[res] },
       showlegend: false,
     });

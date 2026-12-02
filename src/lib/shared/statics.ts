@@ -89,7 +89,6 @@ export interface ResourceRecipeItem {
 export const DEFAULT_RECIPE: ResourceRecipeItem[] = [
   { symbol: "WOOD", qty: 0.005 },
   { symbol: "STONE", qty: 0.002 },
-  { symbol: "IRON", qty: 0.0005 },
 ];
 
 export const recipeMap: Record<string, ResourceRecipeItem[]> = {
@@ -110,6 +109,15 @@ export const WORKSITE_MINT_RATES: Record<string, number> = {
   HELIO: 0.001,
   ESSENCE: 0.0001,
   TRIFOIL: 0.0001,
+};
+
+/**
+ * TRIFOIL per boosted PP per hour on a keep / castle (a castle mints double).
+ * Matches rewards_per_hour / total_harvest_pp of every keep and castle.
+ */
+export const MYTHIC_TRIFOIL_RATES: Record<string, number> = {
+  KEEP: WORKSITE_MINT_RATES.TRIFOIL,
+  CASTLE: 2 * WORKSITE_MINT_RATES.TRIFOIL,
 };
 
 export const BASE_RESOURCES = Object.keys(WORKSITE_MINT_RATES);
@@ -184,6 +192,7 @@ export const RESOURCE_ICON_MAP: Record<string, string> = {
   TRIFOIL: resource_trifoil_icon_url,
   SPS: sps_icon_url,
   RESEARCH: resource_research_icon_url,
+  RESEARCHP: resource_research_icon_url,
   VOUCHER: resource_voucher_icon_url,
   AURA: resource_aura_icon_url,
   TAX: resource_tax_icon_url,
@@ -204,10 +213,49 @@ export const RESOURCE_ICON_MAP: Record<string, string> = {
   "": land_hammer_icon_url,
 };
 
-export const TRADE_HUB_FEE = 0.9;
-// Per-hop fee multiplier for 2-hop swaps (resource → DEC → resource).
-// Each hop takes 5%, so total ≈ 9.75% (0.95 * 0.95 = 0.9025).
-export const TRADE_HUB_FEE_PER_HOP = 0.95;
+/**
+ * The trade hub fee: the one place it is defined. Every swap and every land
+ * resource transfer (between your own regions or to another player) pays it.
+ */
+export const TRADE_HUB_FEE_RATE = 0.05;
+/**
+ * First day (UTC, YYYY-MM-DD) SPL charges TRADE_HUB_FEE_RATE. Before it the fee
+ * was PREVIOUS_TRADE_HUB_FEE_RATE. Keep it equal to the cutoff in the
+ * resource_hub_metrics.burned_dec backfill (migration
+ * 20261130153000_worker_land_api_update).
+ */
+export const TRADE_HUB_FEE_CHANGE_DATE = "2026-12-08";
+/** The trade hub fee before TRADE_HUB_FEE_CHANGE_DATE. */
+export const PREVIOUS_TRADE_HUB_FEE_RATE = 0.1;
+/**
+ * The trade hub fee rate that applied on a date, for historical records
+ * (`date` as YYYY-MM-DD or a Date, compared in UTC).
+ */
+export function tradeHubFeeRateOn(date: string | Date): number {
+  const day =
+    typeof date === "string"
+      ? date.slice(0, 10)
+      : date.toISOString().slice(0, 10);
+  return day < TRADE_HUB_FEE_CHANGE_DATE
+    ? PREVIOUS_TRADE_HUB_FEE_RATE
+    : TRADE_HUB_FEE_RATE;
+}
+/** The fee as a percentage for labels (5). */
+export const TRADE_HUB_FEE_PCT = TRADE_HUB_FEE_RATE * 100;
+/** Multiplier for what is left after the fee (0.95). */
+export const TRADE_HUB_FEE = 1 - TRADE_HUB_FEE_RATE;
+// Per-hop fee multiplier for 2-hop swaps (resource → DEC → resource): each hop
+// pays half the fee, so both hops together cost about one fee
+// (0.975 * 0.975 ≈ 0.9506).
+export const TRADE_HUB_FEE_PER_HOP = 1 - TRADE_HUB_FEE_RATE / 2;
+/** Per-hop fee as a percentage for labels (2.5). */
+export const TRADE_HUB_FEE_PER_HOP_PCT = TRADE_HUB_FEE_PCT / 2;
+// Half of the fee is burnt, the other half goes to the pool shareholders.
+// The worker stores the burn per day (resource_hub_metrics.burned_dec), so a
+// later fee change never rewrites the history.
+export const TRADE_HUB_BURN_RATE = TRADE_HUB_FEE_RATE / 2;
+/** Burnt share as a percentage for labels (2.5). */
+export const TRADE_HUB_BURN_PCT = TRADE_HUB_FEE_PCT / 2;
 export const TAX_RATE = 0.1;
 
 export const worksiteTypeMapping: Record<string, string> = {

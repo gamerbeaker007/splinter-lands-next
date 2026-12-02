@@ -70,6 +70,39 @@ export const resource_polymorph_potion_icon_url = `${WEB_URL}website/icons/img_p
 export const resource_capacity_flux_icon_url = `${WEB_URL}website/icons/img_capacity-flux_400.webp`;
 export const resource_lustrous_potion_icon_url = `${WEB_URL}website/icons/img_lustrous-potion_400.webp`;
 
+// Small filter icons: plot status per worksite resource, and building type.
+export const land_plot_status_resource_icon_url_placeholder = `${WEB_URL}website/land/resources/status/icon_plot-status___NAME__.svg`;
+export const land_building_type_icon_url_placeholder = `${WEB_URL}website/land/productionBuilding/icons/icon_building-type___NAME__.svg`;
+/**
+ * The two icon sets above draw on a 22×14.8 canvas and fill only 44–76% of
+ * it, where other filter icons (geography, keep, castle) fill their box. This
+ * scale evens that out; 1.3 is the most the largest drawings (stone, sawmill)
+ * allow without clipping.
+ */
+export const LAND_STATUS_ICON_SCALE = 1.3;
+/** Plot-status icons of worksites without a resource icon (tight viewBox). */
+export const land_plot_status_ui_icon_url_placeholder = `${WEB_URL}website/ui_elements/lands/icon_plot-status___NAME__.svg`;
+export const PLOT_STATUS_UI_ICONS: Readonly<Record<string, string>> = {
+  KEEP: "keep",
+  CASTLE: "castle",
+  Construction: "construction",
+};
+/** Worksite resources that have a plot-status icon (not TAX / RESEARCH / AURA). */
+export const PLOT_STATUS_ICON_RESOURCES: readonly string[] = [
+  "GRAIN",
+  "WOOD",
+  "STONE",
+  "IRON",
+  "VIRTULIUM",
+  "SEED",
+  "SPARKSTONE",
+  "STORM",
+  "SOUL",
+  "HELIO",
+  "ESSENCE",
+  "SPS",
+];
+
 export const land_default_off_icon_url_placeholder = `${WEB_URL}website/ui_elements/lands/sideMenu/__NAME__Off.svg`;
 export const land_default_on_icon_url_placeholder = `${WEB_URL}website/ui_elements/lands/sideMenu/__NAME__On.svg`;
 export const land_default_element_icon_url_placeholder = `${WEB_URL}website/collection/icon_element___NAME__.svg`;

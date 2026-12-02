@@ -26,6 +26,10 @@ import {
   land_worksite_select_stone_icon_url,
   land_worksite_select_wood_icon_url,
 } from "@/lib/shared/statics_icon_urls";
+import {
+  buildingImageSrc,
+  worksites as buildingWorksites,
+} from "@/lib/shared/buildings/building-data";
 import { CardSetNameLandValid } from "../editions";
 import { PlotPlannerData } from "./domain";
 
@@ -296,13 +300,75 @@ export const worksiteTypeOptions = [
 
 export type WorksiteType = (typeof worksiteTypeOptions)[number];
 
-export const plannerWorksiteTypeOptions = worksiteTypeOptions.filter(
-  (worksite) => worksite !== "Research Hut" && worksite !== "Aura Lab"
-);
+/**
+ * Magical worksites, and the Outpost. Each one only exists on one kind of
+ * plot: a magical plot of its element, or (Outpost) an occupied plot. Their
+ * construction op follows SPL's `worksite_<resource>_construction` naming.
+ */
+export const MAGICAL_WORKSITES: readonly {
+  name: string;
+  resource: string;
+  plot_status: "magical" | "occupied";
+  magic_type?: string;
+}[] = [
+  {
+    name: "Sky Nimbus",
+    resource: "VIRTULIUM",
+    plot_status: "magical",
+    magic_type: "life",
+  },
+  {
+    name: "Botanical Garden",
+    resource: "SEED",
+    plot_status: "magical",
+    magic_type: "earth",
+  },
+  {
+    name: "Ember Forge",
+    resource: "SPARKSTONE",
+    plot_status: "magical",
+    magic_type: "fire",
+  },
+  {
+    name: "Storm Voltaic",
+    resource: "STORM",
+    plot_status: "magical",
+    magic_type: "water",
+  },
+  {
+    name: "Shadow Siphon",
+    resource: "SOUL",
+    plot_status: "magical",
+    magic_type: "death",
+  },
+  {
+    name: "Weyr Pylon",
+    resource: "HELIO",
+    plot_status: "magical",
+    magic_type: "dragon",
+  },
+  { name: "Outpost", resource: "ESSENCE", plot_status: "occupied" },
+];
+
+/**
+ * Worksites the planner can simulate: the regular ones (Research Hut and Aura
+ * Lab are no longer worksites) plus the magical worksites and the Outpost.
+ */
+export const plannerWorksiteTypeOptions: WorksiteType[] = [
+  ...worksiteTypeOptions.filter(
+    (worksite) => worksite !== "Research Hut" && worksite !== "Aura Lab"
+  ),
+  ...MAGICAL_WORKSITES.map((w) => w.name),
+];
 
 export function isPlannerWorksite(worksite: string): boolean {
   return plannerWorksiteTypeOptions.includes(worksite);
 }
+
+const magicalWorksiteImage = (name: string) => {
+  const worksite = buildingWorksites.find((w) => w.name === name);
+  return worksite ? buildingImageSrc(worksite.image) : undefined;
+};
 
 export const resourceWorksiteMap: Record<
   WorksiteType,
@@ -317,6 +383,12 @@ export const resourceWorksiteMap: Record<
   "Shard Mine": "SPS",
   KEEP: "TAX",
   CASTLE: "TAX",
+  ...Object.fromEntries(
+    MAGICAL_WORKSITES.map(({ name, resource }) => [
+      name,
+      resource as Exclude<Resource, "VOUCHER" | "DEC">,
+    ])
+  ),
 };
 
 export const worksiteIconMap: Record<WorksiteType, string> = {
@@ -329,6 +401,12 @@ export const worksiteIconMap: Record<WorksiteType, string> = {
   "Shard Mine": land_shard_mine_icon_url,
   KEEP: land_keep_icon_url,
   CASTLE: land_castle_icon_url,
+  ...Object.fromEntries(
+    MAGICAL_WORKSITES.flatMap(({ name }) => {
+      const image = magicalWorksiteImage(name);
+      return image ? [[name, image]] : [];
+    })
+  ),
 };
 
 export const allowedTerrainsByWorksite: Partial<
@@ -347,11 +425,37 @@ export const allowedTerrainsByWorksite: Partial<
   KEEP: undefined,
 };
 
+const FORTS: readonly WorksiteType[] = ["CASTLE", "KEEP"];
+
+/**
+ * Can the planner put this worksite on a plot like this? Forts only on kingdom
+ * plots (and nothing else there), a magical worksite only on a magical plot of
+ * its element, the Outpost only on an occupied plot, the rest by terrain.
+ */
+export function isPlannerWorksiteAllowed(
+  worksite: WorksiteType,
+  deedType: DeedType,
+  plotStatus: PlotStatus,
+  magicType?: string | null
+): boolean {
+  if (!isPlannerWorksite(worksite)) return false;
+  if (FORTS.includes(worksite)) return plotStatus === "kingdom";
+  if (plotStatus === "kingdom") return false;
+  const magical = MAGICAL_WORKSITES.find((w) => w.name === worksite);
+  if (magical) {
+    return (
+      plotStatus === magical.plot_status &&
+      (!magical.magic_type || magicType?.toLowerCase() === magical.magic_type)
+    );
+  }
+  const terrains = allowedTerrainsByWorksite[worksite];
+  return !terrains || terrains.includes(deedType);
+}
+
 export const deedResourceBoostRules: Partial<
   Record<PlotStatus, WorksiteType[]>
 > = {
-  magical: ["Research Hut", "Aura Lab"],
-  occupied: ["Shard Mine", "Aura Lab"],
+  occupied: ["Shard Mine"],
 };
 
 /** Maps WorksiteType to the Hive custom_json op name used for construction. */
@@ -364,6 +468,12 @@ export const worksiteConstructionOpName: Partial<Record<WorksiteType, string>> =
     "Research Hut": "worksite_research_construction",
     "Aura Lab": "worksite_aura_construction",
     "Shard Mine": "worksite_sps_construction",
+    ...Object.fromEntries(
+      MAGICAL_WORKSITES.map(({ name, resource }) => [
+        name,
+        `worksite_${resource.toLowerCase()}_construction`,
+      ])
+    ),
   };
 
 /** Icon map for the worksite-selection buttons (picker UI). */
@@ -375,6 +485,9 @@ export const worksiteSelectIconMap: Partial<Record<WorksiteType, string>> = {
   "Research Hut": land_worksite_select_research_icon_url,
   "Aura Lab": land_worksite_select_aura_icon_url,
   "Shard Mine": land_worksite_select_sps_icon_url,
+  ...Object.fromEntries(
+    MAGICAL_WORKSITES.map(({ name }) => [name, magicalWorksiteImage(name)])
+  ),
 };
 
 export type CardBloodline = string;

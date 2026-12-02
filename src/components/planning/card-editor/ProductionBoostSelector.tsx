@@ -1,5 +1,6 @@
 "use client";
 
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import {
   Box,
   FormControl,
@@ -9,7 +10,7 @@ import {
   Typography,
 } from "@mui/material";
 import { Resource } from "@/constants/resource/resource";
-import { PRODUCING_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
 import PercentageSlider from "@/components/ui/PercentageSlider";
 import Image from "next/image";
 
@@ -51,7 +52,7 @@ export default function ProductionBoostSelector({
               renderValue={(selected) => (
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                   <Image
-                    src={RESOURCE_ICON_MAP[selected]}
+                    src={resourceIconUrl(selected)}
                     alt={selected}
                     width={30}
                     height={30}
@@ -64,7 +65,7 @@ export default function ProductionBoostSelector({
                 <MenuItem key={resource} value={resource}>
                   <ListItemIcon>
                     <Image
-                      src={RESOURCE_ICON_MAP[resource]}
+                      src={resourceIconUrl(resource)}
                       alt={resource}
                       width={30}
                       height={30}

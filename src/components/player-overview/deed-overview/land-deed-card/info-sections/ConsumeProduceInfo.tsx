@@ -1,5 +1,5 @@
+import { resourceIconSrc, resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { Resource, RESOURCES } from "@/constants/resource/resource";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { CSSSize } from "@/types/cssSize";
 import { ResourceWithDEC } from "@/types/productionInfo";
 import { Box, Tooltip, Typography } from "@mui/material";
@@ -71,7 +71,7 @@ export const ConsumeProduceInfo: React.FC<Props> = ({
                 </Typography>
                 {consume &&
                   consume.map((row, idx) => {
-                    const icon = RESOURCE_ICON_MAP[row.resource];
+                    const icon = resourceIconSrc(row.resource);
                     return (
                       <Box
                         key={idx}
@@ -100,7 +100,7 @@ export const ConsumeProduceInfo: React.FC<Props> = ({
             <Box>
               {produce &&
                 produce.map((row, idx) => {
-                  const icon = RESOURCE_ICON_MAP[row.resource];
+                  const icon = resourceIconUrl(row.resource);
                   return (
                     <Box key={idx} display="flex" alignItems="center" gap={0.5}>
                       <Image

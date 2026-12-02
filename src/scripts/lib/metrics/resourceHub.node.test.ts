@@ -152,4 +152,22 @@ describe("resource hub ingestion", () => {
       ])
     );
   });
+
+  it("stores the DEC burnt by the trade hub fee (half the fee)", async () => {
+    vi.mocked(fetchLandResourcesPools).mockResolvedValue([
+      { ...pool("GRAIN", 2), dec_volume_1: 1000 },
+    ]);
+    vi.mocked(getPrices).mockResolvedValue({ dec: 0.001 } as Awaited<
+      ReturnType<typeof getPrices>
+    >);
+
+    await computeAndStoreResourceHubMetrics(new Date("2026-12-08"));
+
+    const data = vi.mocked(prisma.resourceHubMetrics.createMany).mock
+      .calls[0][0]?.data;
+    // 5% fee, 2.5% of the swap value is burnt.
+    expect(data).toEqual([
+      expect.objectContaining({ token_symbol: "GRAIN", burned_dec: 25 }),
+    ]);
+  });
 });

@@ -34,18 +34,25 @@ export function ProduceConsumeHistoricalOverview({
             {/* Top section: Resource Factor */}
             <Box marginBottom={3}>
               <Typography variant="h5" gutterBottom>
-                Total Supply (leaderboard + trade hub)
+                Total Supply (regions + trade hub)
               </Typography>
 
               <SupplyLineChart
                 data={historicalResourcesSupply}
-                type="total_supply"
+                field="total_supply"
+                log
               />
             </Box>
 
             {/* Bottom section: Two side-by-side charts */}
             <Typography variant="h5" gutterBottom>
               Production vs Consumption
+            </Typography>
+            <Typography variant="body2" color="text.secondary" mb={1}>
+              Production is the worksite estimate. Total consumption is derived
+              from the supply balance (yesterday + production − today) and
+              includes buildings and worker orders; only worksite resources and
+              ORE as a whole have it.
             </Typography>
             <Box
               display="flex"
@@ -55,13 +62,14 @@ export function ProduceConsumeHistoricalOverview({
               <Box flex={1}>
                 <SupplyLineChart
                   data={historicalResourcesSupply}
-                  type="daily_consume"
+                  field="implied_consume_7d"
                 />
               </Box>
               <Box flex={1}>
                 <SupplyLineChart
                   data={historicalResourcesSupply}
-                  type="daily_production"
+                  field="daily_production"
+                  log
                 />
               </Box>
             </Box>
@@ -71,7 +79,10 @@ export function ProduceConsumeHistoricalOverview({
             {/* Top section: Resource Factor */}
             <Box marginBottom={3}>
               <Typography variant="h5" gutterBottom>
-                Net Daily Production
+                Net Daily Change
+              </Typography>
+              <Typography variant="body2" color="text.secondary" mb={1}>
+                Measured change in total supply between two daily snapshots.
               </Typography>
 
               <ProduceConsumeBarChart data={historicalResourcesSupply} />

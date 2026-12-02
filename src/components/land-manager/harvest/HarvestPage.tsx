@@ -1,5 +1,6 @@
 "use client";
 
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import BulkActionPanel from "@/components/land-manager/harvest/BulkActionPanel";
 import MythicOverview from "@/components/land-manager/harvest/MythicOverview";
 import RegionOverview from "@/components/land-manager/harvest/RegionOverview";
@@ -10,7 +11,6 @@ import { useTodayPanelData } from "@/hooks/useTodayPanelData";
 import { getPlayerMythicDeeds } from "@/lib/frontend/land-data";
 import { formatNumber } from "@/lib/formatters";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { harvestRewardsByTransaction } from "@/lib/shared/harvestRewards";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import SettingsIcon from "@mui/icons-material/Settings";
@@ -101,7 +101,7 @@ export default function HarvestPage() {
                           >
                             <Box
                               component="img"
-                              src={RESOURCE_ICON_MAP[symbol]}
+                              src={resourceIconSrc(symbol)}
                               alt={symbol}
                               sx={{ width: 16, height: 16 }}
                             />

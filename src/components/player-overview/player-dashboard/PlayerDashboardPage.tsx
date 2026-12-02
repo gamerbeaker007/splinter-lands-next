@@ -1,5 +1,6 @@
 "use client";
 
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { InfoCreatableItem } from "@/components/player-overview/player-dashboard/InfoItemWithCraftable";
 import { PlayerCraftingOverview } from "@/components/player-overview/player-dashboard/PlayerCraftingOverview";
 import { ResourceOverviewCard } from "@/components/player-overview/player-dashboard/ResourceOverviewCard";
@@ -13,7 +14,6 @@ import WorksiteTypeTile from "@/components/region-overview/summary/WorksiteTypeT
 import { usePlayerDashboard } from "@/hooks/usePlayerDashboard";
 import { formatCompactNumber } from "@/lib/formatters";
 import { usePlayer } from "@/lib/frontend/context/PlayerContext";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { Refresh } from "@mui/icons-material";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { useState } from "react";
@@ -94,7 +94,7 @@ export default function PlayerDashboardPage() {
                     </Typography>
                   ) : (
                     <InfoCreatableItem
-                      icon={RESOURCE_ICON_MAP["DEC"]}
+                      icon={resourceIconUrl("DEC")}
                       title={"DEC"}
                       number={playerOverview.totalDec}
                       precision={3}
@@ -104,7 +104,7 @@ export default function PlayerDashboardPage() {
                     <>
                       <Typography variant="h6">Tax (/hr):</Typography>
                       <InfoCreatableItem
-                        icon={RESOURCE_ICON_MAP["DEC"]}
+                        icon={resourceIconUrl("DEC")}
                         title={"DEC"}
                         number={playerOverview.totalTaxDec}
                         precision={3}

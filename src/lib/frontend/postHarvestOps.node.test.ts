@@ -2,6 +2,7 @@ import { buildPostHarvestOps } from "@/lib/frontend/postHarvestOps";
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import { SplLandPool } from "@/types/spl/landPools";
 import { describe, expect, it } from "vitest";
+import { TRADE_HUB_FEE } from "@/lib/shared/statics";
 
 const pool = (symbol: string): SplLandPool =>
   ({
@@ -53,7 +54,7 @@ describe("buildPostHarvestOps — transfer_to_region", () => {
       (m) => m.from_region_uid === "R-1" && m.from_symbol === "GRAIN"
     );
     expect(grainFromR1.in_amount).toBe(1000);
-    expect(grainFromR1.out_amount_2).toBe(900);
+    expect(grainFromR1.out_amount_2).toBe(1000 * TRADE_HUB_FEE); // 950 at the 5% fee
     expect(actions).toHaveLength(3);
   });
 

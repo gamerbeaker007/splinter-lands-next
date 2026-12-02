@@ -1,8 +1,9 @@
 import { DECInfo } from "@/components/player-overview/deed-overview/land-deed-card/info-sections/DECInfo";
+import { TAX_RATE } from "@/lib/shared/statics";
 import { CSSSize } from "@/types/cssSize";
 import { resourceWorksiteMap, WorksiteType } from "@/types/planner";
 import { PlannerProductionInfo } from "@/types/productionInfo";
-import { Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import React from "react";
 
 type Props = {
@@ -18,6 +19,7 @@ export const DECOutput: React.FC<Props> = ({
 }) => {
   const { x = "0px", y = "0px", w = "auto" } = pos || {};
   const resource = resourceWorksiteMap[worksiteType];
+  const isTax = resource === "TAX";
 
   return (
     <Box
@@ -32,18 +34,13 @@ export const DECOutput: React.FC<Props> = ({
       }}
     >
       <Box display="flex" flexDirection="column" mt={0.5} minWidth="100px">
-        {productionInfo.resource === "ORE" ? (
-          <Typography color="common.white">
-            DEC value unavailable: ore mix varies.
-          </Typography>
-        ) : (
-          <DECInfo
-            productionInfo={productionInfo}
-            resource={resource}
-            includeFee={false}
-            isPerHour={true}
-          />
-        )}
+        <DECInfo
+          productionInfo={productionInfo}
+          resource={resource}
+          includeFee={false}
+          isPerHour={true}
+          caption={isTax ? undefined : `(incl. ${TAX_RATE * 100}% tax)`}
+        />
       </Box>
     </Box>
   );

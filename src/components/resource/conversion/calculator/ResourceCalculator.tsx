@@ -15,9 +15,9 @@ import {
   splSymbolNames,
   type AffinityId,
 } from "@/lib/shared/buildings/building-data";
-import { Mode } from "@/types/mode";
+import { TRADE_HUB_FEE_PCT } from "@/lib/shared/statics";
 import { Prices } from "@/types/price";
-import { Refresh, Sell, ShoppingCart } from "@mui/icons-material";
+import { Refresh } from "@mui/icons-material";
 import {
   Alert,
   AlertTitle,
@@ -26,8 +26,6 @@ import {
   Checkbox,
   FormControlLabel,
   Stack,
-  ToggleButton,
-  ToggleButtonGroup,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -79,11 +77,9 @@ export function ResourceCalculator({
   const [resourcesInput, setResourcesInput] = useState<Record<string, number>>(
     {}
   );
-  const [mode, setMode] = useState<Mode>("buy");
   const [decExtra, setDecExtra] = useState(0);
   const [selectedResources, setSelectedResources] = useState<string[]>([]);
-  const { dec_total, sps_amount } = useResourceConversion(
-    mode,
+  const { buy, sell } = useResourceConversion(
     resourcesInput,
     selectedResources,
     decExtra,
@@ -151,25 +147,6 @@ export function ResourceCalculator({
           alignItems="center"
           gap={2}
         >
-          <ToggleButtonGroup
-            value={mode}
-            exclusive
-            onChange={(_, newMode) => {
-              if (newMode) {
-                setMode(newMode);
-              }
-            }}
-          >
-            <ToggleButton value="buy">
-              <ShoppingCart sx={{ mr: 1 }} />
-              Buy
-            </ToggleButton>
-            <ToggleButton value="sell">
-              <Sell sx={{ mr: 1 }} />
-              Sell
-            </ToggleButton>
-          </ToggleButtonGroup>
-
           <Button
             size="small"
             variant="outlined"
@@ -226,6 +203,7 @@ export function ResourceCalculator({
           </Typography>
           <ResourceIconToggleGroup
             label="Calculator resources"
+            grouped
             options={resources.map((resource) => ({
               value: resource,
               resource,
@@ -262,8 +240,8 @@ export function ResourceCalculator({
             Total for selected resources
           </Typography>
           <ResourceOutput
-            dec={dec_total}
-            sps={sps_amount}
+            buy={buy}
+            sell={sell}
             decExtra={decExtra}
             loading={loading}
           />
@@ -282,7 +260,7 @@ export function ResourceCalculator({
           }}
         >
           <AlertTitle sx={{ fontWeight: "bold" }}>Info</AlertTitle>
-          Trade Hub prices, including AURA, include the 10% fee in the
+          Trade Hub prices, include the {TRADE_HUB_FEE_PCT}% fee in the
           calculations.
         </Alert>
       </Box>

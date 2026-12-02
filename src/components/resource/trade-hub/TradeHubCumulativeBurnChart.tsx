@@ -16,7 +16,8 @@ const TradeHubCumulativeBurnChart: React.FC<Props> = ({ data }) => {
 
   data.forEach((entry) => {
     const date = new Date(entry.date).toISOString().split("T")[0];
-    const burned = Number(entry.dec_volume_1) * 0.05;
+    // Stored per day by the worker at the burn rate of that day.
+    const burned = entry.burned_dec ?? 0;
 
     if (!dailyMap[date]) {
       dailyMap[date] = 0;

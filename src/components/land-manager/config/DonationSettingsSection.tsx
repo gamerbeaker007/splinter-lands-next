@@ -1,6 +1,7 @@
 "use client";
 
-import { REGIONAL_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import React from "react";
 import { DonationConfig } from "@/types/landManager";
 import { InfoOutlined } from "@mui/icons-material";
@@ -137,7 +138,7 @@ export default function DonationSettingsSection({
                   <Tooltip title={symbol}>
                     <Box
                       component="img"
-                      src={RESOURCE_ICON_MAP[symbol]}
+                      src={resourceIconSrc(symbol)}
                       alt={symbol}
                       sx={{ width: 22, height: 22, flexShrink: 0 }}
                     />

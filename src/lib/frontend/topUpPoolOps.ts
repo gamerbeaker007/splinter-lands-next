@@ -14,7 +14,7 @@ import {
   buildSwapTokensOp,
 } from "@/lib/shared/operations/opBuilders";
 import { HOURS_PER_WEEK } from "@/lib/shared/poolPositionUtils";
-import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES, TRADE_HUB_FEE_PCT } from "@/lib/shared/statics";
 import {
   PostHarvestActionSummary,
   SWAP_OUTPUT_HEADROOM,
@@ -474,8 +474,8 @@ function tryBuyResources(
  *     resource after sale >= resource deposited
  *     DEC after sale      >= DEC required for that deposit
  *
- * The amount to sell comes from the real AMM quote including the 10% trade-hub
- * fee — never a hard-coded multiplier. It lands near 2× the DEC's worth of
+ * The amount to sell comes from the real AMM quote including the trade-hub
+ * fee (TRADE_HUB_FEE) — never a hard-coded multiplier. It lands near 2× the DEC's worth of
  * resource, because roughly half the value has to stay as resource.
  */
 function trySellResource(
@@ -700,8 +700,8 @@ function sizeSwap(
  *
  * This exists for the lopsided account: short on GRAIN every week, sitting on
  * WOOD it will never burn. One `swap_tokens` op converts the surplus (two AMM
- * hops at 5% each ≈ 9.75%, materially cheaper than selling for DEC and buying
- * back at 10% + 10%), and the DEC side is taken from the wallet, falling back
+ * hops at the per-hop fee, together about one trade-hub fee — materially
+ * cheaper than selling for DEC and buying back, which pays the full fee twice), and the DEC side is taken from the wallet, falling back
  * to selling a little more of the same donor when the wallet is short.
  *
  * The donor is protected by {@link donorReserve}: its own window-sized top-up
@@ -1044,7 +1044,22 @@ function planResource(
 }
 
 /**
- * Build the complete top-up plan for every resource, in one pass, against a
+ * The resources a harvest burns, the only ones a top-up deposits: worker GRAIN
+ * plus the recipe inputs (WOOD and STONE for SPS today). Read from the live
+ * consumption rates rather than a fixed list, so a recipe change on SPL's side
+ * is picked up without a code change. Every other resource can still fund a
+ * top-up as a swap donor.
+ */
+export function consumedResources(params: TopUpPoolParams): string[] {
+  return REGIONAL_RESOURCES.filter(
+    (symbol) =>
+      (params.weeklyConsumption[symbol] ?? 0) > 0 ||
+      (params.weeklyExternalNeed[symbol] ?? 0) > 0
+  );
+}
+
+/**
+ * Build the complete top-up plan for every consumed resource, in one pass, against a
  * shared DEC projection. Pure: no fetching, no broadcasting — the confirmation
  * dialog and the broadcast both use exactly this output.
  */
@@ -1062,7 +1077,7 @@ export function buildTopUpPoolPlan(params: TopUpPoolParams): TopUpPoolPlan {
 
   const resources: TopUpPoolResourcePlan[] = [];
 
-  for (const symbol of REGIONAL_RESOURCES) {
+  for (const symbol of consumedResources(params)) {
     const demand = resourceDemand(params, symbol);
     // The safety margin applies to the NET external need — buying a margin on
     // top of resource the regions grow themselves would over-deposit.
@@ -1215,7 +1230,7 @@ export function formatTopUpPoolLog(plan: TopUpPoolPlan): string[] {
     for (const step of r.funding) {
       if (step.kind === "sell") {
         log.push(
-          `  Sell: ${formatNumber(step.amount)} ${step.from_symbol} in ${step.region_name} → ~${formatNumber(step.dec_out)} DEC (after 10% trade-hub fee)`
+          `  Sell: ${formatNumber(step.amount)} ${step.from_symbol} in ${step.region_name} → ~${formatNumber(step.dec_out)} DEC (after ${TRADE_HUB_FEE_PCT}% trade-hub fee)`
         );
       } else if (step.kind === "buy") {
         log.push(
@@ -1223,7 +1238,7 @@ export function formatTopUpPoolLog(plan: TopUpPoolPlan): string[] {
         );
       } else {
         log.push(
-          `  Swap: ${formatNumber(step.in_amount)} ${step.from_symbol} in ${step.region_name} → ~${formatNumber(step.resource_out)} ${r.symbol} (two hops, 10% fee)`
+          `  Swap: ${formatNumber(step.in_amount)} ${step.from_symbol} in ${step.region_name} → ~${formatNumber(step.resource_out)} ${r.symbol} (two hops, ~${TRADE_HUB_FEE_PCT}% fee)`
         );
       }
     }

@@ -1,4 +1,9 @@
-import { confirmedHarvest, previewHarvest } from "@/lib/frontend/harvestOps";
+import {
+  balancesAfterHarvest,
+  confirmedHarvest,
+  estimatedSymbols,
+  previewHarvest,
+} from "@/lib/frontend/harvestOps";
 import { planDesiredDonations } from "@/lib/frontend/donationPayment";
 import {
   DEFAULT_DONATION_DAILY_CAPS,
@@ -102,18 +107,53 @@ describe("previewHarvest", () => {
     iron_required: 0,
   };
 
-  it("shows a mixed-ore estimate as ORE, which is never donated", () => {
+  it("splits a mixed-ore estimate into estimated ores that can be donated", () => {
     const preview = previewHarvest([estimate], true);
-    expect(preview[0].token_symbol).toBe("ORE");
+    expect(preview).toEqual([
+      { token_symbol: "IRON", amount_claimable: 580, estimated: true },
+      { token_symbol: "TIN", amount_claimable: 250, estimated: true },
+      { token_symbol: "COPPER", amount_claimable: 100, estimated: true },
+      { token_symbol: "RHODIUM", amount_claimable: 50, estimated: true },
+      { token_symbol: "VANADIUM", amount_claimable: 20, estimated: true },
+    ]);
+    expect(estimatedSymbols({ R1: preview })).toEqual(
+      new Set(["IRON", "TIN", "COPPER", "RHODIUM", "VANADIUM"])
+    );
     expect(
       planDesiredDonations(
         [{ region_uid: "R1", region_number: 1, name: "Region 1" }],
         { R1: preview },
         () => true,
         2
+      ).map((d) => [d.symbol, d.amount])
+    ).toEqual([
+      ["IRON", 11.6],
+      ["TIN", 5],
+    ]);
+    expect(previewHarvest([estimate], false)).toEqual([
+      { token_symbol: "IRON", amount_claimable: 1000 },
+    ]);
+  });
+});
+
+describe("balancesAfterHarvest", () => {
+  it("adds the previewed harvest to each region balance", () => {
+    expect(
+      balancesAfterHarvest(
+        { R1: { GRAIN: 10 }, R2: { WOOD: 1 } },
+        {
+          R1: [
+            { token_symbol: "GRAIN", amount_claimable: 5 },
+            { token_symbol: "SEED", amount_claimable: 3 },
+          ],
+          R3: [{ token_symbol: "TIN", amount_claimable: 2 }],
+        }
       )
-    ).toEqual([]);
-    expect(previewHarvest([estimate], false)).toEqual([estimate]);
+    ).toEqual({
+      R1: { GRAIN: 15, SEED: 3 },
+      R2: { WOOD: 1 },
+      R3: { TIN: 2 },
+    });
   });
 });
 

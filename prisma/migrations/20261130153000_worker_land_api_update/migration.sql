@@ -9,23 +9,36 @@ ALTER TABLE "resource_supply"
   ADD COLUMN "in_lp" DECIMAL(65,30);
 
 -- AlterTable
+-- The per-resource DEC columns are replaced by the dec_resources JSON. The
+-- worker rebuilds the table every night, so nothing needs to be migrated.
 ALTER TABLE "player_production_summary"
   ALTER COLUMN "total_dec" DROP NOT NULL,
-  ALTER COLUMN "dec_grain" DROP NOT NULL,
-  ALTER COLUMN "dec_wood" DROP NOT NULL,
-  ALTER COLUMN "dec_stone" DROP NOT NULL,
-  ALTER COLUMN "dec_iron" DROP NOT NULL,
-  ALTER COLUMN "dec_research" DROP NOT NULL,
-  ALTER COLUMN "dec_aura" DROP NOT NULL,
-  ALTER COLUMN "dec_sps" DROP NOT NULL,
+  DROP COLUMN "dec_grain",
+  DROP COLUMN "dec_wood",
+  DROP COLUMN "dec_stone",
+  DROP COLUMN "dec_iron",
+  DROP COLUMN "dec_research",
+  DROP COLUMN "dec_aura",
+  DROP COLUMN "dec_sps",
   ADD COLUMN "net_resources" JSONB,
   ADD COLUMN "dec_resources" JSONB,
   ADD COLUMN "unpriced_resources" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
 
 -- AlterTable
 ALTER TABLE "resource_hub_metrics" ADD COLUMN     "is_external_resource" BOOLEAN,
+ADD COLUMN     "burned_dec" DOUBLE PRECISION,
 ALTER COLUMN "grain_equivalent" DROP NOT NULL,
 ALTER COLUMN "factor" DROP NOT NULL;
+
+-- Backfill burned_dec. Half of the trade hub fee is burnt: the fee was 10%
+-- (5% burnt) and is 5% (2.5% burnt) from the cutoff date on. Rows written by
+-- the old worker after the cutoff get the new rate too. From now on the worker
+-- stores burned_dec itself (TRADE_HUB_BURN_RATE). Adjust the cutoff date
+-- (YYYY-MM-DD) here if SPL moves the change, together with
+-- TRADE_HUB_FEE_CHANGE_DATE in src/lib/shared/statics.ts.
+UPDATE "resource_hub_metrics"
+SET "burned_dec" = COALESCE("dec_volume_1", 0) *
+  CASE WHEN "date" < DATE '2026-12-08' THEN 0.05 ELSE 0.025 END;
 
 -- AlterTable
 ALTER TABLE "deed" ADD COLUMN     "building_type" TEXT,

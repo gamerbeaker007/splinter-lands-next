@@ -1,3 +1,4 @@
+import { resourceRank } from "@/lib/shared/resourceGroups";
 import { PlayerTradeHubPosition } from "@/generated/prisma/client";
 
 export function prepareTradeHubPools(
@@ -15,7 +16,12 @@ export function prepareTradeHubPools(
       ranked: [...positions]
         .filter((position) => typeof position.share_percentage === "number")
         .sort((a, b) => b.share_percentage - a.share_percentage),
-    }));
+    }))
+    .sort(
+      (a, b) =>
+        resourceRank(a.resource) - resourceRank(b.resource) ||
+        a.resource.localeCompare(b.resource)
+    );
 }
 
 export function playerPoolStanding(

@@ -2,6 +2,7 @@ import { formatInt } from "@/lib/formatters";
 import { DeedComplete } from "@/types/deed";
 import {
   allowedTerrainsByWorksite,
+  MAGICAL_WORKSITES,
   worksiteConstructionOpName,
   WorksiteType,
 } from "@/types/planner";
@@ -21,14 +22,15 @@ import {
  */
 
 /** Worksite types selectable from the picker (excludes KEEP/CASTLE which are mythic). */
+// Research Hut and Aura Lab are no longer worksites (research and aura come
+// from buildings now), so they are not offered for construction.
 const SELECTABLE_WORKSITES: WorksiteType[] = [
   "Grain Farm",
   "Logging Camp",
   "Ore Mine",
   "Quarry",
-  "Research Hut",
-  "Aura Lab",
   "Shard Mine",
+  ...MAGICAL_WORKSITES.map((w) => w.name),
 ];
 
 /** Reverse map: op name → WorksiteType, e.g. "worksite_wood_construction" → "Logging Camp" */
@@ -147,6 +149,16 @@ function isWorksiteStaticallyAllowed(
   worksite: WorksiteType
 ): boolean {
   if (deed.plot_status === "kingdom") return false;
+  // A magical worksite needs a magical plot of its element; the Outpost an
+  // occupied plot.
+  const magical = MAGICAL_WORKSITES.find((w) => w.name === worksite);
+  if (magical) {
+    return (
+      deed.plot_status === magical.plot_status &&
+      (!magical.magic_type ||
+        deed.magic_type?.toLowerCase() === magical.magic_type)
+    );
+  }
   const allowed = allowedTerrainsByWorksite[worksite];
   if (!allowed) return true;
   if (!deed.deed_type) return true;

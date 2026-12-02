@@ -1,5 +1,6 @@
 "use client";
 
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import HarvestButton from "@/components/land-manager/harvest/HarvestButton";
 import LastHarvestAgeChip from "@/components/land-manager/harvest/LastHarvestAgeChip";
 import { renderResourceChip } from "@/components/ui/resource/Resource";
@@ -16,7 +17,6 @@ import {
   aggregateCosts,
   effectiveBalance,
 } from "@/lib/shared/landManagerUtils";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { land_hammer_icon_url } from "@/lib/shared/statics_icon_urls";
 import { getHarvestRegion } from "@/lib/utils/deedUtil";
 import { DonationConfig } from "@/types/landManager";
@@ -123,7 +123,7 @@ function HarvestCostsCell({
                 spacing={0.5}
               >
                 <Image
-                  src={RESOURCE_ICON_MAP[symbol] ?? land_hammer_icon_url}
+                  src={resourceIconSrc(symbol) ?? land_hammer_icon_url}
                   alt={capitalize(symbol.toLowerCase())}
                   width={16}
                   height={16}

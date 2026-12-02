@@ -226,8 +226,8 @@ function commitSwap(
  * Withdraw matured liquidity straight into the region that is short.
  *
  * This is the cheapest source available: liquidity older than 30 days leaves
- * the pool at face value, whereas transfer/swap/buy all pay the 10% trade-hub
- * fee. Only the unlocked slice is ever touched — withdrawing vested liquidity
+ * the pool at face value, whereas transfer/swap/buy all pay the trade-hub
+ * fee (TRADE_HUB_FEE). Only the unlocked slice is ever touched — withdrawing vested liquidity
  * would incur a 10% early-exit penalty and defeat the point of the strategy.
  *
  * The withdrawal returns DEC alongside the resource; that DEC lands in the

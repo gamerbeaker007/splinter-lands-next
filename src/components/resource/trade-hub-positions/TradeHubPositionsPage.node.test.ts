@@ -78,7 +78,7 @@ describe("trade hub positions", () => {
     });
   });
 
-  it("shows all snapshot pools in the player summary even when not selected", () => {
+  it("shows the player's pools in the summary, not the pools they are absent from", () => {
     const tokens = Object.fromEntries(
       ["GRAIN", "WOOD", "STONE", "IRON", "NEW", "SPS"].map((resource) => {
         const token = `DEC-${resource}`;
@@ -98,7 +98,9 @@ describe("trade hub positions", () => {
     expect(html).toContain("DEC-NEW");
     expect(html).not.toContain("Chart: DEC-NEW");
     expect(html).not.toContain("DEC-SPS");
-    expect(html).toContain("Not in snapshot");
+    expect(html).not.toContain("Not in snapshot");
+    expect(html).not.toContain('aria-label="DEC-WOOD pool"');
+    expect(html).toContain('aria-label="DEC-GRAIN pool"');
     expect(html).toContain("Position:");
     expect(html).toContain("#2");
     expect(html).toContain("10.124%");

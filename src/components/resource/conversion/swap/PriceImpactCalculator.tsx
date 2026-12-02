@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  ResourceIconImage,
+  ResourceLabel,
+  resourceName,
+} from "@/components/resource/ResourceLabel";
 import { formatInt, formatNumber } from "@/lib/formatters";
 import {
   computeInputForDesiredOutput,
@@ -8,9 +13,14 @@ import {
 } from "@/lib/shared/landManagerUtils";
 import { calculatePriceImpact } from "@/lib/shared/priceUtils";
 import {
-  RESOURCE_ICON_MAP,
-  TRADE_HUB_FEE,
+  RESOURCE_GROUPS,
+  resourceGroupOf,
+  resourceRank,
+} from "@/lib/shared/resourceGroups";
+import {
+  TRADE_HUB_FEE_PCT,
   TRADE_HUB_FEE_PER_HOP,
+  TRADE_HUB_FEE_PER_HOP_PCT,
 } from "@/lib/shared/statics";
 import { SplLandPool } from "@/types/spl/landPools";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
@@ -33,11 +43,10 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import Image from "next/image";
 import { useMemo, useState } from "react";
 
-const SINGLE_HOP_FEE_PCT = Math.round((1 - TRADE_HUB_FEE) * 100);
-const PER_HOP_FEE_PCT = Math.round((1 - TRADE_HUB_FEE_PER_HOP) * 100);
+const SINGLE_HOP_FEE_PCT = TRADE_HUB_FEE_PCT;
+const PER_HOP_FEE_PCT = TRADE_HUB_FEE_PER_HOP_PCT;
 
 interface SwapResult {
   hops: HopDetail[];
@@ -172,17 +181,11 @@ interface HopDetail {
 const impactColor = (pct: number) =>
   pct > 5 ? "error.main" : pct > 1 ? "warning.main" : "success.main";
 
-function ResourceIcon({
-  symbol,
-  size = 32,
-}: {
-  symbol: string;
-  size?: number;
-}) {
-  const src = RESOURCE_ICON_MAP[symbol];
-  if (!src) return <Typography variant="caption">{symbol}</Typography>;
-  return <Image src={src} alt={symbol} width={size} height={size} />;
-}
+const swapGroupLabel = (symbol: string) =>
+  symbol === "DEC"
+    ? "Currency"
+    : (RESOURCE_GROUPS.find((group) => group.id === resourceGroupOf(symbol))
+        ?.label ?? "Other");
 
 function PoolInfo({ pool, label }: { pool: SplLandPool; label: string }) {
   const dR = Number.parseFloat(pool.dec_quantity);
@@ -278,7 +281,12 @@ function HopTable({ hops }: { hops: HopDetail[] }) {
 
 export function PriceImpactCalculator({ data, timeStamp }: Props) {
   const resourceSymbols = data.map((p) => p.token_symbol);
-  const allSymbols = Array.from(new Set(["DEC", ...resourceSymbols]));
+  const allSymbols = [
+    "DEC",
+    ...Array.from(new Set(resourceSymbols))
+      .filter((symbol) => symbol !== "DEC")
+      .sort((a, b) => resourceRank(a) - resourceRank(b) || a.localeCompare(b)),
+  ];
 
   const [fromSymbol, setFromSymbol] = useState(resourceSymbols[0] ?? "DEC");
   const [toSymbol, setToSymbol] = useState("DEC");
@@ -352,13 +360,25 @@ export function PriceImpactCalculator({ data, timeStamp }: Props) {
                   setPayAmount("");
                   setReceiveAmount("");
                 }}
-                renderInput={(params) => <TextField {...params} label="From" />}
-                renderOption={(props, symbol) => (
-                  <Box component="li" {...props} key={symbol}>
-                    <Stack direction="row" gap={1} alignItems="center">
-                      <ResourceIcon symbol={symbol} size={20} />
-                      <span>{symbol}</span>
-                    </Stack>
+                groupBy={swapGroupLabel}
+                getOptionLabel={resourceName}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="From"
+                    slotProps={{
+                      input: {
+                        ...params.InputProps,
+                        startAdornment: (
+                          <ResourceIconImage symbol={fromSymbol} size={20} />
+                        ),
+                      },
+                    }}
+                  />
+                )}
+                renderOption={({ key, ...props }, symbol) => (
+                  <Box component="li" key={key} {...props}>
+                    <ResourceLabel symbol={symbol} />
                   </Box>
                 )}
               />
@@ -380,13 +400,25 @@ export function PriceImpactCalculator({ data, timeStamp }: Props) {
                   setPayAmount("");
                   setReceiveAmount("");
                 }}
-                renderInput={(params) => <TextField {...params} label="To" />}
-                renderOption={(props, symbol) => (
-                  <Box component="li" {...props} key={symbol}>
-                    <Stack direction="row" gap={1} alignItems="center">
-                      <ResourceIcon symbol={symbol} size={20} />
-                      <span>{symbol}</span>
-                    </Stack>
+                groupBy={swapGroupLabel}
+                getOptionLabel={resourceName}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="To"
+                    slotProps={{
+                      input: {
+                        ...params.InputProps,
+                        startAdornment: (
+                          <ResourceIconImage symbol={toSymbol} size={20} />
+                        ),
+                      },
+                    }}
+                  />
+                )}
+                renderOption={({ key, ...props }, symbol) => (
+                  <Box component="li" key={key} {...props}>
+                    <ResourceLabel symbol={symbol} />
                   </Box>
                 )}
               />

@@ -1,5 +1,5 @@
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { formatNumber } from "@/lib/formatters";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { RegionLiquidityInfo } from "@/types/regionLiquidityInfo";
 import { SplBalance } from "@/types/spl/balance";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
@@ -106,7 +106,7 @@ export function PlayerCraftingOverview({ liquidityInfo, balances }: Props) {
           return (
             <InfoCreatableItem
               key={resource}
-              icon={RESOURCE_ICON_MAP[resource]}
+              icon={resourceIconUrl(resource)}
               title={resource}
               number={resourceAvailableMap[resource]}
             />
@@ -114,17 +114,17 @@ export function PlayerCraftingOverview({ liquidityInfo, balances }: Props) {
         })}
 
         <InfoCreatableItem
-          icon={RESOURCE_ICON_MAP["CINDER"]}
+          icon={resourceIconUrl("CINDER")}
           title="CINDER"
           number={resourceAvailableMap["CINDER"]}
         />
         <InfoCreatableItem
-          icon={RESOURCE_ICON_MAP["DEC"]}
+          icon={resourceIconUrl("DEC")}
           title="DEC"
           number={resourceAvailableMap["DEC"]}
         />
         <InfoCreatableItem
-          icon={RESOURCE_ICON_MAP["VOUCHER"]}
+          icon={resourceIconUrl("VOUCHER")}
           title="VOUCHER"
           number={resourceAvailableMap["VOUCHER"]}
         />
@@ -144,7 +144,7 @@ export function PlayerCraftingOverview({ liquidityInfo, balances }: Props) {
           return (
             <InfoCreatableItem
               key={itemKey}
-              icon={RESOURCE_ICON_MAP[itemKey]}
+              icon={resourceIconUrl(itemKey)}
               title={itemKey}
               number={Number(
                 balances.find((b) => b.token === itemKey)?.balance ?? 0

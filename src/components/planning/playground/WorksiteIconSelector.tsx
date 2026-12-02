@@ -1,13 +1,13 @@
 "use client";
 
 import {
-  allowedTerrainsByWorksite,
   DeedType,
+  isPlannerWorksite,
+  isPlannerWorksiteAllowed,
   PlotStatus,
   worksiteIconMap,
   WorksiteType,
   plannerWorksiteTypeOptions,
-  isPlannerWorksite,
 } from "@/types/planner";
 import {
   Box,
@@ -26,38 +26,25 @@ export type Props = {
   value: WorksiteType;
   deedType: DeedType;
   plotStatus: PlotStatus;
+  /** Element of a magical plot. */
+  magicType?: string | null;
   onChange: (tier: WorksiteType) => void;
 };
-
-const FORTS = new Set<WorksiteType>(["CASTLE", "KEEP"]);
-
-export function isAllowed(
-  worksite: WorksiteType,
-  deedType: DeedType,
-  plotStatus: PlotStatus
-): boolean {
-  if (!isPlannerWorksite(worksite)) return false;
-  // Forts are only valid on kingdom plots
-  if (FORTS.has(worksite)) return plotStatus === "kingdom";
-
-  // On kingdom plots, only CASTLE/KEEP are allowed
-  if (plotStatus === "kingdom") return false;
-
-  // Terrain-gated worksites
-  const terrains = allowedTerrainsByWorksite[worksite];
-  return !terrains || terrains.includes(deedType);
-}
 
 export function WorksiteIconSelector({
   value,
   onChange,
   deedType,
   plotStatus,
+  magicType,
 }: Props) {
+  const isAllowed = (worksite: WorksiteType) =>
+    isPlannerWorksiteAllowed(worksite, deedType, plotStatus, magicType);
+
   const handleChange = (e: SelectChangeEvent<WorksiteType>) => {
     const newValue = e.target.value as WorksiteType;
     // Only allow changing to valid options
-    if (isAllowed(newValue, deedType, plotStatus)) {
+    if (isAllowed(newValue)) {
       onChange(newValue);
     }
   };
@@ -113,7 +100,7 @@ export function WorksiteIconSelector({
           </MenuItem>
         )}
         {plannerWorksiteTypeOptions.map((v) => {
-          const allowed = isAllowed(v, deedType, plotStatus);
+          const allowed = isAllowed(v);
 
           return (
             <MenuItem key={v} value={v} disabled={!allowed}>

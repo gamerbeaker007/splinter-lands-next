@@ -1,9 +1,9 @@
 "use client";
 
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import { InfoItem } from "@/components/resource/trade-hub-positions/InfoItem";
 import { PlayerTradeHubPosition } from "@/generated/prisma/client";
 import { formatCompactNumber } from "@/lib/formatters";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { RegionLiquidityInfo } from "@/types/regionLiquidityInfo";
 import {
   Avatar,
@@ -25,7 +25,7 @@ export function ResourceOverviewCard({
   liquidityInfo,
   liquidityPoolInfo,
 }: Props) {
-  const iconUrl = RESOURCE_ICON_MAP[resource] || "";
+  const iconUrl = resourceIconSrc(resource) || "";
   const resourceName = resource === "" ? "Unknown Resource" : resource;
 
   const resourceKey = resource.toLowerCase() as keyof RegionLiquidityInfo;

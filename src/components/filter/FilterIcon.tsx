@@ -7,6 +7,8 @@ type FilterIconProps = {
   image: string;
   onChange: () => void;
   backgroundColorGrey?: boolean;
+  /** Zoom of the image inside the box, which clips any overflow. */
+  imageScale?: number;
 };
 
 export default function FilterIcon({
@@ -15,6 +17,7 @@ export default function FilterIcon({
   image,
   onChange,
   backgroundColorGrey = false,
+  imageScale = 1,
 }: Readonly<FilterIconProps>) {
   return (
     <Box
@@ -47,6 +50,7 @@ export default function FilterIcon({
             width: "100%",
             height: "100%",
             display: "block",
+            transform: imageScale !== 1 ? `scale(${imageScale})` : undefined,
           }}
         />
       )}

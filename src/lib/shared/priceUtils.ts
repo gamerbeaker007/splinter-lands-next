@@ -24,8 +24,8 @@ export interface PriceImpactResult {
  * @param totalX - Total amount of X token in pool
  * @param totalY - Total amount of Y token in pool
  * @param feeMultiplier - Fee retention multiplier to apply to the output
- *   (e.g. 0.9 = 10% fee, 0.95 = 5% fee, 1 = no fee). Defaults to
- *   TRADE_HUB_FEE (single-hop 10% fee).
+ *   (e.g. 0.95 = 5% fee, 1 = no fee). Defaults to TRADE_HUB_FEE (the
+ *   single-hop trade hub fee).
  * @returns Price impact result with output amount after fee
  */
 /**

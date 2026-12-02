@@ -6,13 +6,6 @@ export type PlayerProductionSummaryEnriched = {
   total_base_pp_after_cap: number;
   count: number;
   total_dec: number | null;
-  dec_grain: number | null;
-  dec_wood: number | null;
-  dec_stone: number | null;
-  dec_iron: number | null;
-  dec_research: number | null;
-  dec_aura: number | null;
-  dec_sps: number | null;
   net_resources: Prisma.JsonValue;
   dec_resources: Prisma.JsonValue;
   unpriced_resources: string[];

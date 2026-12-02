@@ -20,8 +20,10 @@ import {
   HarvestBroadcastResult,
 } from "@/lib/frontend/executeHarvestFlow";
 import {
+  balancesAfterHarvest,
   buildRegionHarvestOnlyOp,
   confirmedHarvest,
+  estimatedSymbols,
   previewHarvest,
   summarizeHarvestedResources,
 } from "@/lib/frontend/harvestOps";
@@ -134,15 +136,15 @@ export function useHarvestAllAction({
           );
           if (eligibleRegions.some((region) => region.resources)) {
             log.push(
-              "Ore donations follow the confirmed per-ore split after the harvest."
+              "Ore amounts (and their donations) are an estimate based on the typical ore split; the actual amounts follow the confirmed harvest."
             );
           }
           for (const region of eligibleRegions) {
             const built = buildRegionHarvestOnlyOp(username, region);
             log.push(...built.log);
           }
-          // For preview, cap against the pre-harvest effective balance — best
-          // estimate we have without actually broadcasting.
+          // The real run caps donations against the post-harvest balance, so
+          // the preview caps against the balance plus what it harvests.
           const desired = planDesiredDonations(
             eligibleRegions,
             preview,
@@ -157,7 +159,10 @@ export function useHarvestAllAction({
             alreadyPaid,
             donation.daily_caps
           );
-          const capped = capDonationsAtBalance(dailyCapped, adjustedBalances);
+          const capped = capDonationsAtBalance(
+            dailyCapped,
+            balancesAfterHarvest(balances, preview)
+          );
           const { log: donationLog } = buildDonationOps(
             username,
             pools,
@@ -173,7 +178,12 @@ export function useHarvestAllAction({
           return {
             title: "Review plan — Harvest All",
             log,
-            rows: harvestPreviewRows(harvested, donated),
+            rows: harvestPreviewRows(
+              harvested,
+              donated,
+              "Harvest",
+              estimatedSymbols(preview)
+            ),
           };
         }
 

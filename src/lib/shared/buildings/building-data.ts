@@ -1,5 +1,6 @@
 import {
   BUILDING_ASSET_URLS,
+  resource_research_icon_url,
   resource_voucher_icon_url,
 } from "@/lib/shared/statics_icon_urls";
 
@@ -296,7 +297,7 @@ export const productionImages: Record<string, string> = {
   "Rhodium Bars": "rhodium_bars.webp",
   "Vanadium Bars": "vanadium_bars.webp",
   Aura: "aura.webp",
-  Research: "runology_tower.webp",
+  Research: resource_research_icon_url,
   "Time Crystal": "time_crystal.png",
   "Phoenix Ash": "phoenix_ashes.webp",
   "Capacity Flux": "capacity.webp",

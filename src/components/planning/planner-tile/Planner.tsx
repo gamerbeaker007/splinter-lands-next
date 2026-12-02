@@ -3,7 +3,7 @@ import { Resource } from "@/constants/resource/resource";
 import { useFetchPlot } from "@/hooks/useFetchPlot";
 import {
   calcCaptureRate,
-  calcProductionInfo,
+  calcPlannerProductionInfo,
   calcTotalPP,
   calcTotemChancePerHour,
 } from "@/lib/frontend/utils/plannerCalcs";
@@ -150,7 +150,7 @@ export default function Planner({
   const { productionInfo, productionError } = useMemo(() => {
     try {
       return {
-        productionInfo: calcProductionInfo(
+        productionInfo: calcPlannerProductionInfo(
           totalBasePP,
           totalBoostedPP,
           plot,
@@ -583,6 +583,7 @@ export default function Planner({
           value={plot.worksiteType}
           deedType={plot.deedType}
           plotStatus={plot.plotStatus}
+          magicType={plot.magicType}
           onChange={onWorksiteChange}
           pos={{ x: "20px", y: "90px" }}
         />

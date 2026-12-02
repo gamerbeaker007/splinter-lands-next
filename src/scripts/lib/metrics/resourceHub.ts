@@ -3,7 +3,7 @@ import { getPrices } from "@/lib/backend/api/spl/spl-prices-api";
 import logger from "@/lib/backend/log/logger.server";
 import { prisma } from "@/lib/prisma";
 import { SplLandPool } from "@/types/spl/landPools";
-import { WORKSITE_MINT_RATES } from "@/lib/shared/statics";
+import { TRADE_HUB_BURN_RATE, WORKSITE_MINT_RATES } from "@/lib/shared/statics";
 
 export async function computeAndStoreResourceHubMetrics(today: Date) {
   logger.info(`⌛ --- Start computeAndStoreResourceHubMetrics...`);
@@ -47,6 +47,7 @@ export async function computeAndStoreResourceHubMetrics(today: Date) {
       dec_volume: row.dec_volume,
       dec_volume_1: row.dec_volume_1,
       dec_volume_30: row.dec_volume_30,
+      burned_dec: (row.dec_volume_1 ?? 0) * TRADE_HUB_BURN_RATE,
       dec_price: row.dec_price,
       total_shares: row.total_shares,
       created_date: row.created_date,

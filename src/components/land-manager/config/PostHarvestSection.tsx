@@ -1,6 +1,7 @@
 "use client";
 
-import { REGIONAL_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
+import { REGIONAL_RESOURCES, TRADE_HUB_FEE_PCT } from "@/lib/shared/statics";
 import {
   DEFAULT_POST_HARVEST_POOL_PCT,
   DEFAULT_POST_HARVEST_SELL_PCT,
@@ -214,7 +215,7 @@ export default function PostHarvestSection({
             <Typography variant="caption" color="text.secondary">
               Every other region ships its stored resources to this region. The
               destination region keeps its own resources, and cross-region
-              transfers pay the 10% trade-hub fee.
+              transfers pay the {TRADE_HUB_FEE_PCT}% trade-hub fee.
             </Typography>
           </Stack>
           {!hasDestination && (
@@ -269,7 +270,7 @@ export default function PostHarvestSection({
                   label={
                     <Box
                       component="img"
-                      src={RESOURCE_ICON_MAP[r]}
+                      src={resourceIconSrc(r)}
                       alt={r}
                       sx={{ width: 18, height: 18 }}
                     />

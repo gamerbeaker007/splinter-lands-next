@@ -14,6 +14,8 @@ export interface ActionPreviewAmount {
   symbol: string;
   /** Always positive; the side it sits on gives it its sign and colour. */
   amount: number;
+  /** An estimate (e.g. the mixed-ore split); shown apart with `estimateNote`. */
+  estimate?: boolean;
 }
 
 /**
@@ -30,4 +32,6 @@ export interface ActionPreviewRow {
   label: string;
   spend: ActionPreviewAmount[];
   receive: ActionPreviewAmount[];
+  /** Explains the estimated amounts in this row. */
+  estimateNote?: string;
 }

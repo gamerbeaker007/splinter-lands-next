@@ -1,9 +1,7 @@
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { Resource } from "@/constants/resource/resource";
 import { formatCompactNumber } from "@/lib/formatters";
-import {
-  PLANNER_PRODUCING_RESOURCES,
-  RESOURCE_ICON_MAP,
-} from "@/lib/shared/statics";
+import { PLANNER_PRODUCING_RESOURCES } from "@/lib/shared/statics";
 import { PlaygroundSummary } from "@/types/playgroundOutput";
 import { Alert, Box, Paper, Typography } from "@mui/material";
 import Image from "next/image";
@@ -82,7 +80,7 @@ export default function ResourceSimulationOutputTable({
                 <Typography fontWeight={600}>ORE</Typography>
               ) : (
                 <Image
-                  src={RESOURCE_ICON_MAP[res]}
+                  src={resourceIconUrl(res)}
                   alt={res}
                   width={25}
                   height={25}

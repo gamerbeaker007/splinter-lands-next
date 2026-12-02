@@ -1,13 +1,12 @@
 "use client";
 import { CSSSize } from "@/types/cssSize";
 import {
-  allowedTerrainsByWorksite,
   DeedType,
+  isPlannerWorksiteAllowed,
   PlotStatus,
   worksiteIconMap,
   WorksiteType,
   plannerWorksiteTypeOptions,
-  isPlannerWorksite,
 } from "@/types/planner";
 import {
   Box,
@@ -27,28 +26,11 @@ export type Props = {
   value: WorksiteType;
   deedType: DeedType;
   plotStatus: PlotStatus;
+  /** Element of a magical plot ("" otherwise). */
+  magicType: string;
   onChange: (tier: WorksiteType) => void;
   pos?: { x?: CSSSize; y?: CSSSize; w?: CSSSize };
 };
-
-const FORTS = new Set<WorksiteType>(["CASTLE", "KEEP"]);
-
-export function isAllowed(
-  worksite: WorksiteType,
-  deedType: DeedType,
-  plotStatus: PlotStatus
-): boolean {
-  if (!isPlannerWorksite(worksite)) return false;
-  // Forts are only valid on kingdom plots
-  if (FORTS.has(worksite)) return plotStatus === "kingdom";
-
-  // On kingdom plots, only CASTLE/KEEP are allowed
-  if (plotStatus === "kingdom") return false;
-
-  // Terrain-gated worksites
-  const terrains = allowedTerrainsByWorksite[worksite];
-  return !terrains || terrains.includes(deedType);
-}
 
 export function WorksiteSelector({
   value,
@@ -56,28 +38,29 @@ export function WorksiteSelector({
   pos,
   deedType,
   plotStatus,
+  magicType,
 }: Props) {
   const { x = "0px", y = "0px", w = "auto" } = pos || {};
 
   const allowedOptions = useMemo(
     () =>
       plannerWorksiteTypeOptions.filter((w) =>
-        isAllowed(w, deedType, plotStatus)
+        isPlannerWorksiteAllowed(w, deedType, plotStatus, magicType)
       ),
-    [deedType, plotStatus]
+    [deedType, plotStatus, magicType]
   );
 
   // Auto-correct selection when it becomes disallowed
   useEffect(() => {
-    if (!isAllowed(value, deedType, plotStatus)) {
+    if (!isPlannerWorksiteAllowed(value, deedType, plotStatus, magicType)) {
       // Pick the first allowed option according to fallbackPriority
       const next =
         plannerWorksiteTypeOptions.find((w) =>
-          isAllowed(w, deedType, plotStatus)
+          isPlannerWorksiteAllowed(w, deedType, plotStatus, magicType)
         ) ?? allowedOptions[0]; // safety fallback
       if (next && next !== value) onChange(next);
     }
-  }, [value, deedType, plotStatus, onChange, allowedOptions]);
+  }, [value, deedType, plotStatus, magicType, onChange, allowedOptions]);
 
   const handleChange = (e: SelectChangeEvent<WorksiteType>) => {
     onChange(e.target.value as WorksiteType);
@@ -151,11 +134,10 @@ export function WorksiteSelector({
             },
           }}
         >
-          {plannerWorksiteTypeOptions.map((v) => {
-            const allowed = isAllowed(v, deedType, plotStatus);
-
+          {/* Only what fits this plot: the full list is too long. */}
+          {allowedOptions.map((v) => {
             return (
-              <MenuItem key={v} value={v} disabled={!allowed}>
+              <MenuItem key={v} value={v}>
                 <ListItemIcon sx={{ minWidth: 28 }}>
                   {renderIcon(v, 40)}
                 </ListItemIcon>

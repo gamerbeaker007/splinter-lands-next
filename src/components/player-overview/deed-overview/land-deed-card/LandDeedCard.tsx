@@ -1,8 +1,8 @@
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { CaptureRateOutput } from "@/components/player-overview/deed-overview/land-deed-card/info-sections/CaptureRateOutput";
 import { TotemChanceOutput } from "@/components/player-overview/deed-overview/land-deed-card/info-sections/TotemChangeOutput";
 import { PlanningLink } from "@/components/player-overview/deed-overview/land-deed-card/link-components/PlanningLink";
 import { Resource } from "@/constants/resource/resource";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { land_under_construction_icon_url } from "@/lib/shared/statics_icon_urls";
 import { getDeedImg } from "@/lib/utils/deedUtil";
 import { DeedComplete } from "@/types/deed";
@@ -56,7 +56,7 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
 
   const resourceIcon = isConstruction
     ? land_under_construction_icon_url
-    : RESOURCE_ICON_MAP[resource];
+    : resourceIconUrl(resource);
 
   const cardImg = getDeedImg(
     magicType,

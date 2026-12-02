@@ -1,7 +1,24 @@
 "use client";
 
+import {
+  ResourceIconImage,
+  ResourceLabel,
+  resourceName,
+} from "@/components/resource/ResourceLabel";
 import { ResourceHubMetrics } from "@/generated/prisma/client";
-import { Autocomplete, Box, Button, Stack, TextField } from "@mui/material";
+import {
+  RESOURCE_GROUPS,
+  resourceGroupOf,
+  resourceRank,
+} from "@/lib/shared/resourceGroups";
+import {
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  Stack,
+  TextField,
+} from "@mui/material";
 import { useState } from "react";
 
 export function useResourceChartSelection(
@@ -10,7 +27,7 @@ export function useResourceChartSelection(
 ) {
   const symbols = Array.from(
     new Set(data?.map((row) => row.token_symbol) ?? [])
-  );
+  ).sort((a, b) => resourceRank(a) - resourceRank(b) || a.localeCompare(b));
   const [selection, setSelection] = useState<string[] | null>(null);
   const selected = selection
     ? selection.filter((symbol) => symbols.includes(symbol))
@@ -24,6 +41,10 @@ export function useResourceChartSelection(
 
   return { symbols, selected, setSelection, filteredData };
 }
+
+const groupLabel = (symbol: string) =>
+  RESOURCE_GROUPS.find((group) => group.id === resourceGroupOf(symbol))
+    ?.label ?? "Other";
 
 export function ResourceChartFilter({
   symbols,
@@ -51,6 +72,27 @@ export function ResourceChartFilter({
           options={symbols}
           value={selected}
           onChange={(_, value) => onChange(value)}
+          groupBy={groupLabel}
+          getOptionLabel={resourceName}
+          renderOption={({ key, ...props }, symbol) => (
+            <Box component="li" key={key} {...props}>
+              <ResourceLabel symbol={symbol} />
+            </Box>
+          )}
+          renderValue={(value, getItemProps) =>
+            value.map((symbol, index) => {
+              const { key, ...itemProps } = getItemProps({ index });
+              return (
+                <Chip
+                  key={key}
+                  {...itemProps}
+                  size="small"
+                  icon={<ResourceIconImage symbol={symbol} size={18} />}
+                  label={resourceName(symbol)}
+                />
+              );
+            })
+          }
           disableCloseOnSelect
           limitTags={limitTags}
           sx={{

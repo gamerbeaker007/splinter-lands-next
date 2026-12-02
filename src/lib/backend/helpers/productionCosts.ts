@@ -1,11 +1,13 @@
 import { Resource } from "@/constants/resource/resource";
 import { calcCostsV2, parseResourceRecipe } from "@/lib/shared/costCalc";
-import { ACCOUNTING_RESOURCES } from "@/lib/shared/statics";
+import { ACCOUNTING_RESOURCES, TRADE_HUB_FEE } from "@/lib/shared/statics";
 import { DeedComplete } from "@/types/deed";
 import { RegionSummary } from "@/types/resource";
 
 const TAX_RATE = 0.9; // 10% tax rate reduced from production
-const TRANSFER_FEE = 1.1; // 10% transfer fee added for resources with a deficit in the region
+// A deficit is imported from another region; the trade hub fee is taken from
+// what is sent, so covering X takes X / TRADE_HUB_FEE.
+const TRANSFER_FEE = 1 / TRADE_HUB_FEE;
 
 /**
  * Summarize per region the produce per hour and cost per hour
@@ -111,9 +113,10 @@ export function prepareSummary(
       }
 
       // Apply transfer fees (if applicable)
-      // For research aura sps it's not possible to have a deficit also not possible to transfer between regions
-      // When you have a deficit in a resource 10% to compensate for the potential transfer fee
-      if (["RESEARCH", "AURA", "SPS"].includes(res)) {
+      // SPS is never consumed and can't be transferred between regions, so it
+      // has no deficit. Every other resource (RESEARCH and AURA included) can
+      // run a deficit; it is grossed up to cover the trade hub transfer fee.
+      if (res === "SPS") {
         row.netResource[resource] = row.production[resource];
         row.netAdjustedResource[resource] = row.netResource[resource];
       } else {

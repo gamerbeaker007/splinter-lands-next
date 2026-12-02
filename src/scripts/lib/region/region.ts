@@ -26,18 +26,39 @@ function chunk<T>(arr: T[], size: number): T[][] {
   return chunks;
 }
 
+// Prisma splits a createMany whose bind parameters exceed Postgres' limit into
+// several INSERTs and runs them concurrently. Inside an interactive transaction
+// they share one pg client, which pg deprecates ("client.query() when the
+// client is already executing a query"). Keeping each chunk under the limit
+// means one INSERT per createMany call.
+const MAX_BIND_PARAMS = 32_000;
+
+// Rows per chunk so that rows x columns stays under MAX_BIND_PARAMS. Prisma
+// inserts the union of the keys present in the batch.
+function rowsPerChunk<T>(items: T[], maxRows: number): number {
+  const columns = new Set<string>();
+  for (const item of items) {
+    for (const key of Object.keys(item as object)) columns.add(key);
+  }
+  return Math.max(
+    1,
+    Math.min(maxRows, Math.floor(MAX_BIND_PARAMS / Math.max(1, columns.size)))
+  );
+}
+
 // Generic helper to insert in chunks with logging
 async function createManyInChunks<T>(
   label: string,
   allItems: T[],
   createManyFn: (args: { data: T[] }) => Promise<Prisma.BatchPayload>,
-  chunkSize = 2000
+  maxRows = 2000
 ) {
   if (allItems.length === 0) {
     logger.info(`📦 No ${label} to insert, skipping.`);
     return;
   }
 
+  const chunkSize = rowsPerChunk(allItems, maxRows);
   const chunks = chunk(allItems, chunkSize);
   logger.info(
     `📦 Inserting ${allItems.length} ${label} in ${chunks.length} chunks (size ~${chunkSize})...`

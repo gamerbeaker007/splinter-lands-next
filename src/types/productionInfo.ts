@@ -14,7 +14,8 @@ export type ProductionInfo = {
   netDEC: number;
 };
 
-export type PlannerProductionInfo =
+/** Worksite production as calcProductionInfo reports it: mixed ore unsplit. */
+export type WorksiteProductionInfo =
   | ProductionInfo
   | {
       resource: "ORE";
@@ -22,3 +23,10 @@ export type PlannerProductionInfo =
       produce: { resource: "ORE"; amount: number }[];
       netDEC: null;
     };
+
+/**
+ * What the planner shows: after the region tax, ore split into the individual
+ * ores (minimum-case estimate), and TRIFOIL for keeps and castles. Every row
+ * is priced, so netDEC is always known.
+ */
+export type PlannerProductionInfo = ProductionInfo;

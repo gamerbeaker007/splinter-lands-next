@@ -7,6 +7,8 @@ type IconFilterGroupProps<T extends string> = {
   selected: readonly T[];
   onToggle: (value: T) => void;
   getImage: (value: T) => string;
+  /** Zoom of the image inside its box (for icons with empty margins). */
+  getImageScale?: (value: T) => number;
   /** Tooltip/alt text; defaults to the option value. */
   getLabel?: (value: T) => string;
   noneLabel?: string;
@@ -20,6 +22,7 @@ export default function IconFilterGroup<T extends string>({
   selected,
   onToggle,
   getImage,
+  getImageScale,
   getLabel,
   noneLabel,
   noneActive,
@@ -48,6 +51,7 @@ export default function IconFilterGroup<T extends string>({
             name={getLabel ? getLabel(option) : option}
             isActive={selected.includes(option)}
             image={getImage(option)}
+            imageScale={getImageScale?.(option)}
             onChange={() => onToggle(option)}
           />
         ))}

@@ -26,6 +26,7 @@ vi.mock("@/lib/backend/log/logger.server", () => ({
 }));
 
 import { computeAndStorePlayerProduction } from "./resourcePlayerProduction";
+import { TRADE_HUB_FEE } from "@/lib/shared/statics";
 
 function deed(
   player: string,
@@ -75,10 +76,13 @@ it("stores new resource production and recipe costs and values them when priced"
     { requireLiquidity: true }
   );
   const [row] = mocks.createMany.mock.calls[0][0].data;
-  expect(row.net_resources.SEED).toBeCloseTo(7.9);
-  expect(row.dec_resources.SEED).toBeCloseTo(15.8);
-  expect(row.dec_wood).toBeCloseTo(5.4);
-  expect(row.total_dec).toBeCloseTo(21.2);
+  // 9 SEED after tax, minus a 1 SEED deficit grossed up for the trade hub fee.
+  const netSeed = 9 - 1 / TRADE_HUB_FEE; // ≈ 7.947 at the 5% fee
+  expect(row.net_resources.SEED).toBeCloseTo(netSeed);
+  expect(row.dec_resources.SEED).toBeCloseTo(netSeed * 2);
+  expect(row.dec_resources.WOOD).toBeCloseTo(5.4);
+  expect(row).not.toHaveProperty("dec_wood");
+  expect(row.total_dec).toBeCloseTo(netSeed * 2 + 5.4);
   expect(row.unpriced_resources).toEqual([]);
   expect(mocks.transaction).toHaveBeenCalledOnce();
 });
@@ -100,7 +104,7 @@ it("saves unpriced new resources and mixed ore without affecting other players",
   );
   expect(unpriced.net_resources.ESSENCE).toBeCloseTo(1.8);
   expect(unpriced.dec_resources.ESSENCE).toBeNull();
-  expect(unpriced.dec_aura).toBeNull();
+  expect(unpriced.dec_resources.AURA).toBeNull();
   expect(unpriced.total_dec).toBeNull();
   expect(unpriced.unpriced_resources).toEqual(
     expect.arrayContaining(["AURA", "ESSENCE"])
@@ -108,7 +112,7 @@ it("saves unpriced new resources and mixed ore without affecting other players",
   const miner = rows.find((row: { player: string }) => row.player === "miner");
   expect(miner.net_resources.ORE).toBeCloseTo(4.5);
   expect(miner.dec_resources.ORE).toBeNull();
-  expect(miner.dec_iron).toBe(0);
+  expect(miner.dec_resources.IRON).toBe(0);
   expect(miner.total_dec).toBeNull();
   const priced = rows.find(
     (row: { player: string }) => row.player === "priced"

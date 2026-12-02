@@ -3,6 +3,7 @@
 import { formatError } from "@/lib/frontend/errorFormat";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { tradeHubFeeRateOn } from "@/lib/shared/statics";
 import {
   ActionSummary,
   MythicHarvestResult,
@@ -147,19 +148,22 @@ export async function recordDonationsLog(
 
 export interface DonationsPaidDayRow {
   date: string; // ISO yyyy-mm-dd
-  totals: Record<string, number>; // summed across all players for the date
+  /** Received after the trade hub fee of that date, summed across players. */
+  totals: Record<string, number>;
   contributors: string[]; // distinct players who paid that day, alphabetical
 }
 
 export interface DonationsPaidPage {
   rows: DonationsPaidDayRow[];
+  /** Received after the fee of each donation's date. */
   allTimeTotals: Record<string, number>;
   totalDays: number;
 }
 
 /**
  * Aggregate paid donations across all players by date, with all-time totals and
- * the requested page of most recent donation days.
+ * the requested page of most recent donation days. Amounts are what was
+ * received: each donation minus the trade hub fee that applied on its date.
  */
 export async function getDonationsPaidByDay(
   page = 1,
@@ -193,6 +197,7 @@ export async function getDonationsPaidByDay(
   for (const row of allRows) {
     const key = row.date.toISOString().slice(0, 10);
     const donations = row.donations_json as Record<string, number>;
+    const keepAfterFee = 1 - tradeHubFeeRateOn(key);
     let bucket = byDate.get(key);
     if (!bucket) {
       bucket = { totals: {}, contributors: new Set() };
@@ -200,8 +205,9 @@ export async function getDonationsPaidByDay(
     }
     let paidAnything = false;
     for (const [sym, rawAmount] of Object.entries(donations ?? {})) {
-      const amount = Number(rawAmount);
-      if (!Number.isFinite(amount) || amount <= 0) continue;
+      const paid = Number(rawAmount);
+      if (!Number.isFinite(paid) || paid <= 0) continue;
+      const amount = paid * keepAfterFee;
       allTimeTotals[sym] = Number.parseFloat(
         ((allTimeTotals[sym] ?? 0) + amount).toFixed(3)
       );

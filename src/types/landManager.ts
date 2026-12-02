@@ -4,6 +4,7 @@ import {
   ORE_RESOURCES,
   ORE_TYPICAL_SHARE,
   REGIONAL_RESOURCES,
+  TRADE_HUB_FEE_PCT,
   WORKSITE_MINT_RATES,
 } from "@/lib/shared/statics";
 import { BiomeModifiers } from "@/lib/utils/cardUtil";
@@ -106,8 +107,8 @@ export type MakeHarvestableStrategy = "pool" | "transfer" | "swap" | "buy_dec";
 
 /**
  * `pool` is first by default: withdrawing liquidity that has matured past the
- * 30-day vesting lock costs nothing, while transfer/swap/buy all pay the 10%
- * trade-hub fee.
+ * 30-day vesting lock costs nothing, while transfer/swap/buy all pay the
+ * trade-hub fee (TRADE_HUB_FEE_RATE).
  */
 export const DEFAULT_MAKE_HARVESTABLE_STRATEGIES: MakeHarvestableStrategy[] = [
   "pool",
@@ -127,7 +128,7 @@ export const MAKE_HARVESTABLE_STRATEGY_LABELS: Record<
   MakeHarvestableStrategy,
   string
 > = {
-  pool: "Pool (withdraw unlocked liquidity — no 10% fee)",
+  pool: `Pool (withdraw unlocked liquidity — no ${TRADE_HUB_FEE_PCT}% fee)`,
   transfer: "Transfer (move resource from another region)",
   swap: "Swap (trade surplus resource for needed one)",
   buy_dec: "Buy with DEC",

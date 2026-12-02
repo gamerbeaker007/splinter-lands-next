@@ -15,10 +15,9 @@ const ProduceConsumeBarChart: React.FC<Props> = ({ data }) => {
   data.forEach((entry) => {
     const date = entry.date;
     for (const [resource, values] of Object.entries(entry.resource)) {
-      if (!resourceMap[resource]) {
-        resourceMap[resource] = { x: [], y: [] };
-      }
-      const value = values["daily_production"] - values["daily_consume"];
+      const value = values.net_change;
+      if (value === null) continue;
+      resourceMap[resource] ??= { x: [], y: [] };
       resourceMap[resource].x.push(date);
       resourceMap[resource].y.push(value);
     }
@@ -46,7 +45,7 @@ const ProduceConsumeBarChart: React.FC<Props> = ({ data }) => {
         data={traces}
         layout={{
           title: {
-            text: "Net Daily Production (Produce - Consume)",
+            text: "Net Daily Change (measured: today − yesterday)",
           },
           legend: {
             font: {
@@ -60,7 +59,7 @@ const ProduceConsumeBarChart: React.FC<Props> = ({ data }) => {
             // type: "category",
           },
           yaxis: {
-            title: { text: "Net Production" },
+            title: { text: "Change in supply" },
           },
         }}
       />

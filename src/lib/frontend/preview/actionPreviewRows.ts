@@ -20,12 +20,20 @@ import {
 const MIN_SHOWN_AMOUNT = 0.001;
 
 /** Accumulate `amount` of `symbol` into an amount list, in first-seen order. */
-function add(list: ActionPreviewAmount[], symbol: string, amount: number) {
+function add(
+  list: ActionPreviewAmount[],
+  symbol: string,
+  amount: number,
+  estimate = false
+) {
   if (!Number.isFinite(amount) || amount <= 0) return;
   const existing = list.find((a) => a.symbol === symbol);
   if (existing) existing.amount += amount;
-  else list.push({ symbol, amount });
+  else list.push(estimate ? { symbol, amount, estimate } : { symbol, amount });
 }
+
+export const ORE_ESTIMATE_NOTE =
+  "Ores are an estimate based on the typical ore split; the actual amounts are determined after the harvest is confirmed.";
 
 /**
  * Resource reading order, shared by every row so a symbol always sits in the
@@ -150,25 +158,30 @@ export function harvestPreviewRows(
   harvested: Record<string, number>,
   donated: Record<string, number> = {},
   /** Names the first row — "Harvest" for regions, "Taxes" for mythic deeds. */
-  harvestLabel = "Harvest"
+  harvestLabel = "Harvest",
+  /** Symbols whose amounts are estimates (the mixed-ore split). */
+  estimated: ReadonlySet<string> = new Set()
 ): ActionPreviewRow[] {
+  const note = estimated.size > 0 ? ORE_ESTIMATE_NOTE : undefined;
   const harvestRow: ActionPreviewRow = {
     key: "harvest",
     label: harvestLabel,
     spend: [],
     receive: [],
+    estimateNote: note,
   };
   for (const [symbol, amount] of Object.entries(harvested))
-    add(harvestRow.receive, symbol, amount);
+    add(harvestRow.receive, symbol, amount, estimated.has(symbol));
 
   const donationRow: ActionPreviewRow = {
     key: "donation",
     label: "Donation",
     spend: [],
     receive: [],
+    estimateNote: note,
   };
   for (const [symbol, amount] of Object.entries(donated))
-    add(donationRow.spend, symbol, amount);
+    add(donationRow.spend, symbol, amount, estimated.has(symbol));
 
   return prune([harvestRow, donationRow]);
 }

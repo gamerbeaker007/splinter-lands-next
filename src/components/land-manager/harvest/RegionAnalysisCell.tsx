@@ -1,6 +1,7 @@
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import { formatInt } from "@/lib/formatters";
 import { computeResourceToResource } from "@/lib/shared/landManagerUtils";
-import { REGIONAL_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { SplHarvestableResource } from "@/types/spl/landManager";
 import { SplLandPool } from "@/types/spl/landPools";
 import { WarningAmber as WarnIcon } from "@mui/icons-material";
@@ -21,7 +22,7 @@ type AnalyzedResource = {
 };
 
 function ResIcon({ token, size = 13 }: { token: string; size?: number }) {
-  const src = RESOURCE_ICON_MAP[token];
+  const src = resourceIconSrc(token);
   if (!src) return null;
   return (
     <Image

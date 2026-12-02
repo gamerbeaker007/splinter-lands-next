@@ -222,6 +222,7 @@ export default function DeedGridRow({
         value={selectedWorksite as WorksiteType}
         deedType={deed.deedType ?? "natural"}
         plotStatus={deed.plotStatus ?? "fire"}
+        magicType={deed.magicType}
         onChange={handleWorksiteChange}
       />
 

@@ -304,6 +304,14 @@ const WORKSITE_CONSTRUCTION_OPS = [
   "worksite_research_construction",
   "worksite_aura_construction",
   "worksite_sps_construction",
+  // Magical worksites and the Outpost.
+  "worksite_virtulium_construction",
+  "worksite_seed_construction",
+  "worksite_sparkstone_construction",
+  "worksite_storm_construction",
+  "worksite_soul_construction",
+  "worksite_helio_construction",
+  "worksite_essence_construction",
 ] as const;
 
 const PARSERS: Record<

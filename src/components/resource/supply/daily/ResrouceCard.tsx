@@ -1,7 +1,7 @@
 "use client";
 
 import { formatCompactNumber } from "@/lib/formatters";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import {
   Avatar,
@@ -11,57 +11,67 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import Image from "next/image";
-
-type ResourceCardRow = {
-  supply: number;
-  trade_hub_supply: number;
-  daily_production: number;
-  daily_consume: number;
-  consumes: Record<string, number>;
-};
+import { ResourceSupplyRow } from "@/types/resourceSupplyOverview";
 
 type Props = {
   resourceName: string;
-  row: ResourceCardRow;
+  row: ResourceSupplyRow;
 };
+
+const fmt = (value: number | null) =>
+  value === null
+    ? "N/A"
+    : formatCompactNumber(value, { maximumFractionDigits: 2 });
 
 export function ResourceCard({ resourceName, row }: Props) {
   const {
     supply,
     trade_hub_supply,
+    total_supply,
     daily_production,
-    daily_consume,
+    worksite_consume,
     consumes,
+    net_change,
+    implied_consume_7d,
+    other_consume_7d,
+    days_7d,
   } = row;
 
-  const iconUrl = RESOURCE_ICON_MAP[resourceName] || "";
+  const iconUrl = resourceIconSrc(resourceName);
+  const flows = row.kind === "worksite" || row.kind === "ore_group";
+  const avgLabel = days_7d > 0 && days_7d < 7 ? `${days_7d}d avg` : "7d avg";
 
-  const dailyCosts: Record<string, number> = {
-    GRAIN: consumes?.grain ?? 0,
-    WOOD: consumes?.wood ?? 0,
-    STONE: consumes?.stone ?? 0,
-    IRON: consumes?.iron ?? 0,
-  };
-
-  const totalSupplyText =
-    supply === 0
-      ? "N/A"
-      : formatCompactNumber(Number(supply) + Number(trade_hub_supply), {
-          maximumFractionDigits: 2,
-        });
-
-  const supplyText =
-    supply === 0
-      ? "N/A"
-      : formatCompactNumber(Number(supply), { maximumFractionDigits: 2 });
-
-  const hubSupplyText =
-    trade_hub_supply === 0
-      ? "N/A"
-      : formatCompactNumber(Number(trade_hub_supply), {
-          maximumFractionDigits: 2,
-        });
+  const lines: { label: string; value: number | null; help: string }[] = [
+    {
+      label: "Net change (24h)",
+      value: net_change,
+      help: "Measured: today's total supply minus yesterday's.",
+    },
+    ...(flows
+      ? [
+          {
+            label: "Produced daily",
+            value: daily_production,
+            help: "Estimate: worksite output per hour × 24.",
+          },
+          {
+            label: "Consumed by worksites",
+            value: worksite_consume,
+            help: "Estimate: what worksites need per day to run.",
+          },
+          {
+            label: `Total consumption (${avgLabel})`,
+            value: implied_consume_7d,
+            help: "Derived: yesterday's supply + production − today's supply. Includes worksites, buildings and worker orders.",
+          },
+          {
+            label: `Other consumption (${avgLabel})`,
+            value: other_consume_7d,
+            help: "Total consumption minus worksite consumption: mostly buildings and worker orders.",
+          },
+        ]
+      : []),
+  ];
 
   return (
     <Card variant="outlined" sx={{ minWidth: 250 }}>
@@ -88,28 +98,28 @@ export function ResourceCard({ resourceName, row }: Props) {
                 color: "success.main",
               }}
             >
-              {totalSupplyText}
+              {fmt(total_supply)}
             </Typography>
           </Box>
           <Typography variant="caption" color="text.secondary">
-            (supply: {supplyText}, hub: {hubSupplyText})
+            (regions: {fmt(supply)}, hub: {fmt(trade_hub_supply)})
           </Typography>
         </Box>
 
-        {[
-          ["Produced Daily", daily_production],
-          ["Consumed Daily", daily_consume],
-        ].map(([label, value]) => (
+        {lines.map(({ label, value, help }) => (
           <Box
             key={label}
             display="flex"
             justifyContent="space-between"
             alignItems="center"
             mb={0.5}
+            gap={2}
           >
             <Box display="flex" alignItems="center">
-              <Typography variant="body2">{label}:</Typography>
-              {label === "Produced Daily" && resourceName === "SPS" && (
+              <Tooltip title={help}>
+                <Typography variant="body2">{label}:</Typography>
+              </Tooltip>
+              {label === "Produced daily" && resourceName === "SPS" && (
                 <Tooltip title="Due to the complexity of the SPS reward pool, this value is an estimate and may vary at the actual time of harvest.">
                   <WarningAmberIcon
                     fontSize="small"
@@ -124,57 +134,58 @@ export function ResourceCard({ resourceName, row }: Props) {
               sx={{
                 fontFamily: "monospace",
                 fontWeight: "bold",
-                color: "success.main",
+                color:
+                  value !== null && value < 0 ? "error.main" : "success.main",
               }}
             >
-              {value === 0
-                ? "N/A"
-                : formatCompactNumber(Number(value), {
-                    maximumFractionDigits: 2,
-                  })}
+              {fmt(value)}
             </Typography>
           </Box>
         ))}
 
-        <Box mt={2}>
-          <Typography variant="subtitle2">Consumes:</Typography>
-          {Object.entries(dailyCosts).map(([res, val]) =>
-            val > 0 ? (
-              <Box
-                key={res}
-                display="flex"
-                justifyContent="space-between"
-                alignItems="center"
-                ml={1}
-                mt={0.5}
-              >
-                <Box display="flex" alignItems="center">
-                  <Image
-                    src={RESOURCE_ICON_MAP[res]}
-                    alt={res}
-                    width={16}
-                    height={16}
-                  />
-                  <Typography variant="body2" ml={1}>
-                    {res}:
+        {Object.keys(consumes).length > 0 && (
+          <Box mt={2}>
+            <Typography variant="subtitle2">Its worksites consume:</Typography>
+            {Object.entries(consumes).map(([res, val]) =>
+              val > 0 ? (
+                <Box
+                  key={res}
+                  display="flex"
+                  justifyContent="space-between"
+                  alignItems="center"
+                  ml={1}
+                  mt={0.5}
+                >
+                  <Box display="flex" alignItems="center">
+                    {resourceIconSrc(res) && (
+                      <Box
+                        component="img"
+                        src={resourceIconSrc(res)}
+                        alt={res}
+                        sx={{ width: 16, height: 16, objectFit: "contain" }}
+                      />
+                    )}
+                    <Typography variant="body2" ml={1}>
+                      {res}:
+                    </Typography>
+                  </Box>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      fontFamily: "monospace",
+                      fontWeight: "bold",
+                      color: "success.main",
+                    }}
+                  >
+                    {formatCompactNumber(Number(val), {
+                      maximumFractionDigits: 2,
+                    })}
                   </Typography>
                 </Box>
-                <Typography
-                  variant="body2"
-                  sx={{
-                    fontFamily: "monospace",
-                    fontWeight: "bold",
-                    color: "success.main",
-                  }}
-                >
-                  {formatCompactNumber(Number(val), {
-                    maximumFractionDigits: 2,
-                  })}
-                </Typography>
-              </Box>
-            ) : null
-          )}
-        </Box>
+              ) : null
+            )}
+          </Box>
+        )}
       </CardContent>
     </Card>
   );
