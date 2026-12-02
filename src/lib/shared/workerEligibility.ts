@@ -23,6 +23,9 @@ export function computeWorkerEligibility(
   const worksiteByDeed = new Map(
     regionData.worksite_details.map((s) => [s.deed_uid, s])
   );
+  const buildingByDeed = new Map(
+    regionData.building_details.map((building) => [building.deed_uid, building])
+  );
 
   const eligible: WorkerEligiblePlot[] = [];
   const unpoweredSkipped: WorkerEligiblePlot[] = [];
@@ -37,6 +40,7 @@ export function computeWorkerEligibility(
 
     const plot: WorkerEligiblePlot = {
       ...deed,
+      buildingDetail: buildingByDeed.get(deed.deed_uid) ?? null,
       worksiteDetail: worksiteDetails,
       stakingDetail: staking,
       worker_count: workerCount,

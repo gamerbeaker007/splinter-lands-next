@@ -14,6 +14,7 @@ export async function computeAndStorePlayerProduction(today: Date) {
 
   const deeds = await prisma.deed.findMany({
     include: {
+      buildingDetail: true,
       worksiteDetail: true,
       stakingDetail: true,
     },

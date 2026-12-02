@@ -37,6 +37,7 @@ export async function getCachedRegionDataSSR(
   logger.info("🔄 Fetching deeds from database...");
   cache.__deedsPromise = prisma.deed.findMany({
     include: {
+      buildingDetail: true,
       worksiteDetail: true,
       stakingDetail: true,
     },

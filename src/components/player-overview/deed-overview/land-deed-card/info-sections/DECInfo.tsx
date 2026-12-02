@@ -1,6 +1,7 @@
 import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { CSSSize } from "@/types/cssSize";
 import { ProductionInfo } from "@/types/productionInfo";
+import { TRADE_HUB_FEE_PCT } from "@/lib/shared/statics";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { Box, Divider, Tooltip, Typography } from "@mui/material";
 import Image from "next/image";
@@ -11,8 +12,6 @@ type Props = {
   resource: string;
   includeFee?: boolean;
   isPerHour?: boolean;
-  /** Caption under the value, e.g. "(incl. 10% tax)". */
-  caption?: string;
   pos?: { x?: CSSSize; y?: CSSSize; w?: CSSSize };
 };
 
@@ -21,7 +20,8 @@ function tooltipContent(
   totalConsumeBuy: number,
   totalProduceSell: number,
   totalProduceBuy: number,
-  netDEC: number
+  netDEC: number,
+  isPerHour: boolean
 ) {
   return (
     <Box sx={{ p: 1.5, minWidth: 280 }}>
@@ -59,7 +59,7 @@ function tooltipContent(
           fontWeight="bold"
           color={netDEC >= 0 ? "green" : "error"}
         >
-          {netDEC.toFixed(3)} /h
+          {netDEC.toFixed(3)} {isPerHour ? "/h" : ""}
         </Typography>
       </Box>
       <Typography variant="caption" display="block" color="text.secondary">
@@ -107,7 +107,8 @@ function tooltipContent(
           fontWeight="bold"
           color={totalProduceSell - totalConsumeBuy >= 0 ? "green" : "error"}
         >
-          {(totalProduceSell - totalConsumeBuy).toFixed(3)} /h
+          {(totalProduceSell - totalConsumeBuy).toFixed(3)}{" "}
+          {isPerHour ? "/h" : ""}
         </Typography>
       </Box>
       <Typography variant="caption" display="block" color="text.secondary">
@@ -134,7 +135,6 @@ export const DECInfo: React.FC<Props> = ({
   resource,
   includeFee = true,
   isPerHour = true,
-  caption,
   pos = { x: "0px", y: "0px", w: "auto" },
 }) => {
   const { x, y, w } = pos;
@@ -156,8 +156,6 @@ export const DECInfo: React.FC<Props> = ({
     produce?.reduce((sum, r) => sum + r.sellPriceDEC, 0) ?? 0;
   const totalProduceBuy =
     produce?.reduce((sum, r) => sum + r.buyPriceDEC, 0) ?? 0;
-
-  const isTax = resource === "TAX";
 
   return (
     <Box
@@ -191,7 +189,8 @@ export const DECInfo: React.FC<Props> = ({
               totalConsumeBuy,
               totalProduceSell,
               totalProduceBuy,
-              netDEC
+              netDEC,
+              isPerHour
             )}
             placement="top"
             arrow
@@ -217,12 +216,7 @@ export const DECInfo: React.FC<Props> = ({
 
         {includeFee && (
           <Typography variant="caption" color="gray" fontSize={fontSize}>
-            {isTax ? "" : "(incl. hub fee)"}
-          </Typography>
-        )}
-        {caption && (
-          <Typography variant="caption" color="grey.400">
-            {caption}
+            (incl. {TRADE_HUB_FEE_PCT}% hub fee)
           </Typography>
         )}
       </Box>

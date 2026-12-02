@@ -10,7 +10,11 @@ import {
 import { Prices } from "@/types/price";
 import { RegionSummary } from "@/types/regionSummary";
 import { RegionTax } from "@/types/regionTax";
-import { filterDeeds, parseLandStatsResources } from "../../filters";
+import {
+  filterDeeds,
+  getDeedWorksiteType,
+  parseLandStatsResources,
+} from "../../filters";
 import { getCachedRegionDataSSR } from "../api/internal/deed-data";
 import {
   enrichWithProductionInfo as enrichWithProductionInfoShared,
@@ -151,11 +155,12 @@ export async function getAvailableFilterValues(
     const resource =
       deed.resource_symbol ?? parseLandStatsResources(deed.land_stats)[0];
     if (resource) values.filter_resources.add(resource);
-    // A building plot carries its name in worksite_type (SPL structure_type);
-    // it belongs to the buildings filter, keyed by building_type.
+    // Building plots belong to the buildings filter, keyed by building_type.
     if (deed.building_type) values.filter_buildings.add(deed.building_type);
-    else if (deed.worksite_type)
-      values.filter_worksites.add(deed.worksite_type);
+    else {
+      const worksiteType = getDeedWorksiteType(deed);
+      if (worksiteType) values.filter_worksites.add(worksiteType);
+    }
     if (deed.deed_type) values.filter_deed_type.add(deed.deed_type);
     if (deed.plot_status) values.filter_plot_status.add(deed.plot_status);
     if (deed.player) values.filter_players.add(deed.player);

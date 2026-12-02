@@ -375,8 +375,15 @@ export function createSplReads(get: SplGet) {
       await get("vapi", SPL_VAPI.LAND_DEEDS, { params: { player } })
     ) as RawRegionDataResponse | undefined;
     if (!data) throw new Error(INVALID);
+    if (
+      (data.building_details === null && data.deeds.length > 0) ||
+      (data.building_details != null && !Array.isArray(data.building_details))
+    ) {
+      throw new Error(INVALID);
+    }
     return {
       deeds: data.deeds,
+      building_details: data.building_details ?? [],
       worksite_details: data.worksite_details,
       staking_details: data.staking_details,
     };

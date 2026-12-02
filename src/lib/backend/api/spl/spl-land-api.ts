@@ -1,6 +1,5 @@
 import { Deed } from "@/generated/prisma/client";
 import { SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
-import { DeedComplete } from "@/types/deed";
 import { Assets } from "@/types/planner/market/market";
 import { ResourceSupplyResponse } from "@/types/resourceSupplyResponse";
 import type {
@@ -46,12 +45,7 @@ export async function fetchRegionData(region: number) {
   }
 
   return {
-    deeds: data.deeds.map(
-      (deed: Deed & { structure_type?: string | null }) => ({
-        ...deed,
-        worksite_type: deed.worksite_type ?? deed.structure_type ?? null,
-      })
-    ),
+    deeds: data.deeds,
     building_details: data.building_details ?? [],
     worksite_details: data.worksite_details ?? [],
     staking_details: data.staking_details ?? [],
@@ -65,7 +59,7 @@ export async function fetchDeedUid(plotId: number) {
   const data = res.data?.data;
   if (!data) throw new NotFoundError(`Plot ${plotId} not found`);
 
-  return data as DeedComplete;
+  return data as Deed;
 }
 
 export async function fetchResourceSupply(resource: string) {

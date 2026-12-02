@@ -8,7 +8,7 @@ import {
   WorkerPlanStrategy,
 } from "@/lib/shared/workerPlan";
 import { computeWorkerEligibility } from "@/lib/shared/workerEligibility";
-import { StakingDetail } from "@/generated/prisma/client";
+import { BuildingDetail, StakingDetail } from "@/generated/prisma/client";
 import {
   normalizeWorkerBatchSize,
   WorkerEligiblePlot,
@@ -66,6 +66,7 @@ function makePlot(index: number): WorkerEligiblePlot {
     time_crystal_value: null,
     rarity_sort_value: null,
     is_construction: false,
+    buildingDetail: null,
     worksiteDetail: null,
     stakingDetail: null,
     worker_count: 0,
@@ -152,6 +153,9 @@ describe("worker plan batch size", () => {
   it("counts unpowered plots only when they otherwise have worker slots available", () => {
     const result = computeWorkerEligibility({
       deeds: [makePlot(1), makePlot(2), makePlot(3)],
+      building_details: [
+        { deed_uid: "plot-2", building_type: "mill", building_level: 2 },
+      ] as BuildingDetail[],
       worksite_details: [],
       staking_details: [
         {
@@ -176,6 +180,7 @@ describe("worker plan batch size", () => {
     });
 
     expect(result.eligible.map((entry) => entry.deed_uid)).toEqual(["plot-2"]);
+    expect(result.eligible[0].buildingDetail?.building_level).toBe(2);
     expect(result.unpoweredSkipped.map((entry) => entry.deed_uid)).toEqual([
       "plot-1",
     ]);

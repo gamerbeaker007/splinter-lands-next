@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import { StakingDetail, WorksiteDetail } from "@/generated/prisma/client";
+import { filterDeeds } from "@/lib/filters";
+import { DeedComplete } from "@/types/deed";
+import { mapRegionDataToDeedComplete } from "./deedMapping";
+import { createSplReads } from "./spl/splReads";
+import { enrichWithProductionInfo } from "./deedEnrichment";
+
+const deed = (worksite: Partial<WorksiteDetail>, extra = {}) =>
+  ({
+    deed_uid: "deed",
+    resource_symbol: "IRON",
+    worksiteDetail: {
+      token_symbol: "IRON",
+      worksite_type: "Ore Mine",
+      rewards_per_hour: 50,
+      site_efficiency: 1,
+      resource_recipe: [],
+      grain_req_per_hour: 0,
+      is_construction: false,
+      ...worksite,
+    } as WorksiteDetail,
+    stakingDetail: { total_base_pp_after_cap: 100_000 } as StakingDetail,
+    ...extra,
+  }) as DeedComplete;
+
+describe("deed production enrichment", () => {
+  it("prices the after-tax ore split using the planner's minimum case", async () => {
+    const [result] = await enrichWithProductionInfo(
+      [deed({})],
+      { IRON: 1, TIN: 2, COPPER: 3, RHODIUM: 4, VANADIUM: 5 },
+      async () => ({ taxes: [], capacity: 100 })
+    );
+    const rows = result.productionInfo!.produce;
+    expect(rows.reduce((sum, row) => sum + row.amount, 0)).toBeCloseTo(45);
+    expect(rows.find((row) => row.resource === "IRON")!.amount).toBeCloseTo(
+      31.5
+    );
+    expect(
+      rows.find((row) => String(row.resource) === "TIN")!.amount
+    ).toBeCloseTo(9.45);
+    expect(result.productionInfo!.netDEC).toBeCloseTo(
+      rows.reduce((sum, row) => sum + row.sellPriceDEC, 0)
+    );
+  });
+
+  it("does not split iron on construction projects", async () => {
+    const [result] = await enrichWithProductionInfo(
+      [deed({ is_construction: true })],
+      { IRON: 1 },
+      async () => ({ taxes: [], capacity: 100 })
+    );
+    expect(result.productionInfo!.produce).toHaveLength(1);
+    expect(result.productionInfo!.produce[0].resource).toBe("IRON");
+  });
+
+  it("includes trifoil from the worksite and prices the vault at sell value", async () => {
+    const [result] = await enrichWithProductionInfo(
+      [
+        deed({
+          token_symbol: "TAX",
+          worksite_type: "KEEP",
+          projected_amount_received: 2,
+        }),
+      ],
+      { TRIFOIL: 10, WOOD: 3, GRAIN: 0.01 },
+      async () => ({ taxes: [{ token: "WOOD", balance: 5 }], capacity: 100 })
+    );
+    expect(result.productionInfo!.produce).toEqual([
+      expect.objectContaining({ resource: "TRIFOIL", amount: 2 }),
+      expect.objectContaining({ resource: "WOOD", amount: 5 }),
+    ]);
+    expect(result.productionInfo!.netDEC).toBeCloseTo((20 + 15 - 10) * 0.95);
+  });
+});
+
+describe("player deed worksite and building filters", () => {
+  it("filters by worksite detail without rewriting the deed and attaches building details", async () => {
+    const raw = await createSplReads(async () => ({
+      status: "success",
+      data: {
+        deeds: [
+          { deed_uid: "keep", structure_type: "KEEP", worksite_type: null },
+          { deed_uid: "missing", structure_type: "KEEP", worksite_type: null },
+          {
+            deed_uid: "castle",
+            structure_type: "CASTLE",
+            worksite_type: null,
+          },
+          {
+            deed_uid: "mine",
+            structure_type: "Ore Mine",
+            worksite_type: null,
+          },
+          { deed_uid: "mill", structure_type: "Mill", building_type: "mill" },
+          {
+            deed_uid: "legacy",
+            structure_type: "Ore Mine",
+            worksite_type: "Quarry",
+          },
+          { deed_uid: "empty", structure_type: null, worksite_type: null },
+        ],
+        building_details: [
+          { deed_uid: "mill", building_type: "mill", building_level: 2 },
+        ],
+        worksite_details: [
+          { deed_uid: "keep", worksite_type: "KEEP" },
+          { deed_uid: "castle", worksite_type: "CASTLE" },
+          { deed_uid: "mine", worksite_type: "Ore Mine" },
+        ],
+        staking_details: [],
+      },
+    })).fetchRegionDataPlayer("player");
+    const deeds = mapRegionDataToDeedComplete(raw);
+    const ids = (filter: Parameters<typeof filterDeeds>[1]) =>
+      filterDeeds(deeds, filter).map((item) => item.deed_uid);
+
+    expect(ids({ filter_worksites: ["KEEP"] })).toEqual(["keep"]);
+    expect(
+      deeds.find((item) => item.deed_uid === "keep")?.worksite_type
+    ).toBeNull();
+    expect(ids({ filter_worksites: ["CASTLE", "Ore Mine"] })).toEqual([
+      "castle",
+      "mine",
+    ]);
+    expect(ids({ filter_worksites: ["Quarry"] })).toEqual(["legacy"]);
+    expect(ids({ filter_buildings: ["mill"] })).toEqual(["mill"]);
+    expect(
+      deeds.find((item) => item.deed_uid === "mill")?.buildingDetail
+    ).toMatchObject({
+      building_type: "mill",
+      building_level: 2,
+    });
+    expect(
+      deeds.find((item) => item.deed_uid === "keep")?.buildingDetail
+    ).toBeNull();
+    expect(ids({ filter_developed: true })).toEqual([
+      "keep",
+      "missing",
+      "castle",
+      "mine",
+      "mill",
+      "legacy",
+    ]);
+    expect(ids({ filter_developed: false })).toEqual(["empty"]);
+  });
+
+  it("accepts older responses without buildings but rejects malformed building details", async () => {
+    const data = {
+      deeds: [{ deed_uid: "deed" }],
+      worksite_details: [],
+      staking_details: [],
+    };
+    const read = (buildingDetails?: unknown) =>
+      createSplReads(async () => ({
+        status: "success",
+        data:
+          buildingDetails === undefined
+            ? data
+            : { ...data, building_details: buildingDetails },
+      })).fetchRegionDataPlayer("player");
+    expect((await read()).building_details).toEqual([]);
+    await expect(read(null)).rejects.toThrow();
+    await expect(read({})).rejects.toThrow();
+  });
+});
+
+describe("ore deed filter", () => {
+  it("matches ore and legacy iron symbols without matching other resources", () => {
+    const iron = deed({});
+    const ore = deed({}, { resource_symbol: "ORE" });
+    const wood = deed({}, { resource_symbol: "WOOD" });
+    expect(
+      filterDeeds([iron, ore, wood], { filter_resources: ["ORE"] })
+    ).toEqual([iron, ore]);
+  });
+});

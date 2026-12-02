@@ -10,7 +10,7 @@ import {
 import { CalculationUnavailableError } from "@/lib/shared/costCalc";
 import { determineBcxCap, determineLandBoosts } from "@/lib/utils/cardUtil";
 import { getDeedImg } from "@/lib/utils/deedUtil";
-import { DeedComplete } from "@/types/deed";
+import { DeedWithStakedAssets } from "@/types/deed";
 import {
   CardSetNameLandValid,
   VERICO_CARD_DETAIL_ID,
@@ -289,7 +289,7 @@ export default function Planner({
   const onRegionChange = (next: number) => updatePlot({ regionNumber: next });
   const onTractChange = (next: number) => updatePlot({ tractNumber: next });
 
-  function findTotem(deed: DeedComplete): TotemTier {
+  function findTotem(deed: DeedWithStakedAssets): TotemTier {
     const items: Item[] = deed.stakedAssets?.items ?? [];
     const totemItem = items.find((i) => i?.stake_type_uid === "STK-LND-TOT");
     if (!totemItem) return "none";
@@ -315,7 +315,7 @@ export default function Planner({
     }
   }
 
-  function findTitle(deed: DeedComplete): TitleTier {
+  function findTitle(deed: DeedWithStakedAssets): TitleTier {
     const items: Item[] = deed.stakedAssets?.items ?? [];
     const titleItem = items.find((i) => i?.stake_type_uid === "STK-LND-TTL");
     if (!titleItem) return "none";
@@ -339,7 +339,7 @@ export default function Planner({
     }
   }
 
-  function findRuni(deed: DeedComplete): TitleTier {
+  function findRuni(deed: DeedWithStakedAssets): TitleTier {
     const cards: Card[] = deed.stakedAssets?.cards ?? [];
     const runi = cards.find((i) => i?.stake_type_uid === "STK-LND-RUNI");
     if (!runi) return "none";
@@ -356,8 +356,7 @@ export default function Planner({
     }
   }
 
-  function applyImportedDeed(deed: DeedComplete) {
-    // Pull fields (adjust names to your real DeedComplete type)
+  function applyImportedDeed(deed: DeedWithStakedAssets) {
     const importedStatus = deed.plot_status ?? "natural";
     const importedRarity = deed.rarity ?? "common";
     const importedDeedType = deed.deed_type?.toLowerCase() ?? "bog";
@@ -411,7 +410,7 @@ export default function Planner({
 
   // applyImportedDeed only writes state; read the latest one without making
   // it an effect dependency.
-  const onAutoImported = useEffectEvent((deed: DeedComplete) =>
+  const onAutoImported = useEffectEvent((deed: DeedWithStakedAssets) =>
     applyImportedDeed(deed)
   );
 

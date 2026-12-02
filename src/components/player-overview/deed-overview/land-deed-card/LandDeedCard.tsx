@@ -47,7 +47,10 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
   const deedType = deed.deed_type!;
   const plotStatus = deed.plot_status!;
   const rarity = deed.rarity!;
-  const worksiteType = deed.worksite_type!;
+  const worksiteType =
+    deed.worksiteDetail?.worksite_type ||
+    deed.worksite_type ||
+    (deed.keep ? "KEEP" : deed.castle ? "CASTLE" : "");
 
   const productionInfo = deed.productionInfo;
   const resource = deed.worksiteDetail?.token_symbol ?? "";
@@ -130,7 +133,8 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
       />
 
       <WorksiteInfo
-        worksiteType={deed.worksiteDetail?.worksite_type ?? "Undeveloped"}
+        worksiteType={worksiteType || "Undeveloped"}
+        buildingType={deed.building_type}
         pos={{ x: "15px", y: "45px", w: "400px" }}
       />
 
@@ -206,6 +210,7 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
         produce={productionInfo?.produce}
         consume={productionInfo?.consume}
         resource={resource as Resource}
+        isOreMine={worksiteType === "Ore Mine" && !isConstruction}
         pos={{ x: isTax ? "515px" : "600px", y: "180px", w: "auto" }}
       />
 

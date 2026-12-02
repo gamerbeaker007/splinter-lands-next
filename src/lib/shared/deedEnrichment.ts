@@ -2,6 +2,7 @@ import { Resource } from "@/constants/resource/resource";
 import { getProgressInfo } from "@/lib/backend/helpers/productionUtils";
 import { formatCompactNumber } from "@/lib/formatters";
 import { calcCostsWithDEC, calcDECPrice } from "@/lib/shared/costCalc";
+import { oreSplitMinCase } from "@/lib/shared/oreSplit";
 import { ResourceRecipeItem, TAX_RATE } from "@/lib/shared/statics";
 import { DeedComplete } from "@/types/deed";
 import { DeedAlertsInfo } from "@/types/deedAlertsInfo";
@@ -287,9 +288,23 @@ export function enrichWithProductionInfo(
             sellPriceDEC: calcDECPrice("sell", resource, amount, prices),
           };
         });
+        const trifoilAmount = ws.projected_amount_received ?? 0;
+        if (trifoilAmount > 0) {
+          produces.unshift({
+            resource: "TRIFOIL" as Resource,
+            amount: trifoilAmount,
+            buyPriceDEC: calcDECPrice("buy", "TRIFOIL", trifoilAmount, prices),
+            sellPriceDEC: calcDECPrice(
+              "sell",
+              "TRIFOIL",
+              trifoilAmount,
+              prices
+            ),
+          });
+        }
 
         const totalProducedInDEC = produces.reduce(
-          (sum, row) => sum + Number(row.buyPriceDEC || 0),
+          (sum, row) => sum + row.sellPriceDEC,
           0
         );
         const netDEC = totalProducedInDEC - sellConsumeDEC;
@@ -307,13 +322,44 @@ export function enrichWithProductionInfo(
         };
       } else {
         const production = (ws.rewards_per_hour ?? 0) * (1 - TAX_RATE);
-        const decIncomeBuy = calcDECPrice("buy", resource, production, prices);
-        const decIncomeSell = calcDECPrice(
-          "sell",
-          resource,
-          production,
-          prices
-        );
+        const produce: ResourceWithDEC[] =
+          ws.worksite_type === "Ore Mine" && !ws.is_construction
+            ? Object.entries(oreSplitMinCase(st.total_base_pp_after_cap ?? 0))
+                .filter(([, share]) => share > 0)
+                .map(([symbol, share]) => ({
+                  resource: symbol as Resource,
+                  amount: production * share,
+                  buyPriceDEC: calcDECPrice(
+                    "buy",
+                    symbol,
+                    production * share,
+                    prices
+                  ),
+                  sellPriceDEC: calcDECPrice(
+                    "sell",
+                    symbol,
+                    production * share,
+                    prices
+                  ),
+                }))
+            : [
+                {
+                  resource,
+                  amount: production,
+                  buyPriceDEC: calcDECPrice(
+                    "buy",
+                    resource,
+                    production,
+                    prices
+                  ),
+                  sellPriceDEC: calcDECPrice(
+                    "sell",
+                    resource,
+                    production,
+                    prices
+                  ),
+                },
+              ];
 
         const consumeCosts = calcCostsWithDEC(
           st.total_base_pp_after_cap ?? 0,
@@ -329,18 +375,13 @@ export function enrichWithProductionInfo(
           (sum, row) => sum + Number(row.sellPriceDEC || 0),
           0
         );
-        const netDEC = decIncomeSell - totalDECConsume;
+        const netDEC =
+          produce.reduce((sum, row) => sum + row.sellPriceDEC, 0) -
+          totalDECConsume;
 
         const productionIfo: ProductionInfo = {
           resource,
-          produce: [
-            {
-              resource: resource,
-              amount: production,
-              buyPriceDEC: decIncomeBuy,
-              sellPriceDEC: decIncomeSell,
-            },
-          ],
+          produce,
           consume: consumeCosts,
           netDEC: netDEC,
         };

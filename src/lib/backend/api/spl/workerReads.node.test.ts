@@ -22,12 +22,18 @@ beforeEach(() => {
 });
 
 describe("worker SPL reads", () => {
-  it("accepts the new region shape and retains the legacy worksite label", async () => {
+  it("accepts the new region shape without inventing a worksite label", async () => {
     vi.mocked(splLandClient.get).mockResolvedValue({
       data: {
         status: "success",
         data: {
-          deeds: [{ deed_uid: "deed", structure_type: "Runology Tower" }],
+          deeds: [
+            {
+              deed_uid: "deed",
+              structure_type: "Runology Tower",
+              worksite_type: null,
+            },
+          ],
           building_details: [{ deed_uid: "deed", building_type: "tower" }],
           worksite_details: [],
           staking_details: [],
@@ -38,7 +44,7 @@ describe("worker SPL reads", () => {
     const data = await fetchRegionData(1);
     expect(data.deeds[0]).toMatchObject({
       structure_type: "Runology Tower",
-      worksite_type: "Runology Tower",
+      worksite_type: null,
     });
     expect(data.building_details).toHaveLength(1);
   });

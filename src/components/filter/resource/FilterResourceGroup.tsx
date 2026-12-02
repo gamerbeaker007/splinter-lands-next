@@ -11,7 +11,7 @@ const resourceOrder: Record<string, number> = {
   grain: 0,
   wood: 1,
   stone: 2,
-  iron: 3,
+  ore: 3,
   aura: 4,
   tax: 5,
   research: 6,
@@ -22,14 +22,16 @@ export default function FilterResourceGroup({ options }: Props) {
   const { filters, setFilters } = useFilters();
   if (options.length === 0) return null;
 
-  const sortedOptions = [...options].sort((a, b) => {
+  const sortedOptions = [
+    ...new Set(options.map((s) => (s === "IRON" ? "ORE" : s))),
+  ].sort((a, b) => {
     const aRank = resourceOrder[a.toLowerCase()] ?? Infinity;
     const bRank = resourceOrder[b.toLowerCase()] ?? Infinity;
     return aRank - bRank;
   });
 
   const selected = Array.isArray(filters.filter_resources)
-    ? filters.filter_resources
+    ? filters.filter_resources.map((s) => (s === "IRON" ? "ORE" : s))
     : [];
 
   const onToggle = (name: string) => {

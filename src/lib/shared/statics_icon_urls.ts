@@ -32,6 +32,7 @@ export const land_worksite_select_sps_icon_url = `${WEB_URL}website/land/worksit
 export const resource_grain_icon_url = `${WEB_URL}website/land/resources/grain.png`;
 export const resource_stone_icon_url = `${WEB_URL}website/land/resources/stone_500.webp`;
 export const resource_wood_icon_url = `${WEB_URL}website/land/resources/wood_500.webp`;
+export const resource_ore_icon_url = `${WEB_URL}website/land/resources/ore_200.webp`;
 export const resource_iron_icon_url = `${WEB_URL}website/land/resources/iron_500.webp`;
 export const resource_tin_icon_url = `${WEB_URL}website/land/resources/tin_200.webp`;
 export const resource_copper_icon_url = `${WEB_URL}website/land/resources/copper_200.webp`;

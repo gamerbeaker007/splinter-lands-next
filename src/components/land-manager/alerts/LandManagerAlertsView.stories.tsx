@@ -77,6 +77,7 @@ const BASE_DEED: DeedComplete = {
   time_crystal_value: 1000,
   rarity_sort_value: 2,
   is_construction: false,
+  buildingDetail: null,
   worksiteDetail: {
     id: 256874,
     project_type: "worksite_grain",

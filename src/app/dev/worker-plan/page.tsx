@@ -98,6 +98,7 @@ function makePlot(i: number): WorkerEligiblePlot {
     created_block_num: null,
     created_tx: null,
     is_construction: false,
+    buildingDetail: null,
     worksiteDetail: null,
     stakingDetail: null,
     worker_count: 0,

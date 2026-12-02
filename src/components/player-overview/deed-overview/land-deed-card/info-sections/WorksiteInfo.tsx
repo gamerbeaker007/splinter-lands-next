@@ -1,22 +1,35 @@
 import { worksiteTypeMapping } from "@/lib/shared/statics";
+import {
+  buildingDefinitions,
+  buildingImageSrc,
+} from "@/lib/shared/buildings/building-data";
 import { land_under_construction_icon_url } from "@/lib/shared/statics_icon_urls";
+import { worksiteIconMap } from "@/types/planner";
 import { CSSSize } from "@/types/cssSize";
 import { Box } from "@mui/material";
 import React from "react";
 
 type Props = {
   worksiteType: string;
+  buildingType?: string | null;
   pos?: { x?: CSSSize; y?: CSSSize; w?: CSSSize };
 };
 
 export const WorksiteInfo: React.FC<Props> = ({
   worksiteType,
+  buildingType,
   pos = { x: "0px", y: "0px", w: "auto" },
 }) => {
   const { x, y, w } = pos;
 
-  const worksiteImage =
-    worksiteTypeMapping[worksiteType] ?? land_under_construction_icon_url;
+  const building = buildingDefinitions.find(
+    (item) => item.shorthand === buildingType
+  );
+  const worksiteImage = building
+    ? buildingImageSrc(building.image)
+    : (worksiteIconMap[worksiteType] ??
+      worksiteTypeMapping[worksiteType] ??
+      land_under_construction_icon_url);
 
   return (
     <Box

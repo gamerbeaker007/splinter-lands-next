@@ -66,6 +66,11 @@ function inRange(
   return true;
 }
 
+/** SPL returns worksite names in the detail row; older deed data has them on the deed. */
+export function getDeedWorksiteType(deed: DeedComplete): string | null {
+  return deed.worksiteDetail?.worksite_type || deed.worksite_type || null;
+}
+
 export function filterDeeds<T extends DeedComplete>(
   data: T[],
   filters: FilterInput
@@ -76,18 +81,26 @@ export function filterDeeds<T extends DeedComplete>(
     if (!isInFilter(filters.filter_plots, deed.plot_number)) return false;
     if (!isInFilter(filters.filter_rarity, deed.rarity)) return false;
 
-    const effectiveResource =
+    const rawResource =
       deed.resource_symbol ?? parseLandStatsResources(deed.land_stats)[0];
-    if (!isInFilter(filters.filter_resources, effectiveResource)) return false;
+    const effectiveResource = rawResource === "ORE" ? "IRON" : rawResource;
+    const resourceFilters = filters.filter_resources?.map((resource) =>
+      resource === "ORE" ? "IRON" : resource
+    );
+    if (!isInFilter(resourceFilters, effectiveResource)) return false;
 
-    if (!isInFilter(filters.filter_worksites, deed.worksite_type)) return false;
+    const worksiteType = getDeedWorksiteType(deed);
+    console.log("worksite_filter:", filters.filter_worksites, worksiteType);
+    if (!isInFilter(filters.filter_worksites, worksiteType)) return false;
     if (!isInFilter(filters.filter_buildings, deed.building_type)) return false;
     if (!isInFilter(filters.filter_deed_type, deed.deed_type)) return false;
     if (!isInFilter(filters.filter_plot_status, deed.plot_status)) return false;
     if (!isInFilter(filters.filter_players, deed.player)) return false;
 
     if (filters.filter_developed !== undefined) {
-      const isDeveloped = (deed.worksite_type ?? "") !== "";
+      const isDeveloped = Boolean(
+        worksiteType || deed.structure_type || deed.building_type
+      );
       if (filters.filter_developed !== isDeveloped) return false;
     }
 

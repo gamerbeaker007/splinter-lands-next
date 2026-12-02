@@ -1,6 +1,6 @@
 "use client";
 import { useFetchPlot } from "@/hooks/useFetchPlot";
-import type { DeedComplete } from "@/types/deed";
+import type { DeedWithStakedAssets } from "@/types/deed";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import {
   Alert,
@@ -23,7 +23,7 @@ import { useState } from "react";
 type Props = {
   open: boolean;
   onClose: () => void;
-  onImported: (deed: DeedComplete) => void;
+  onImported: (deed: DeedWithStakedAssets) => void;
 };
 
 const HELP_IMG_URL =

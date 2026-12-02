@@ -56,6 +56,7 @@ const completeDeedFixture1: DeedComplete = {
   time_crystal_value: 1000,
   rarity_sort_value: 2,
   is_construction: false,
+  buildingDetail: null,
   worksiteDetail: {
     id: 256874,
     project_type: "worksite_grain",
@@ -568,5 +569,28 @@ export const Default: Story = {
         />
       </Box>
     );
+  },
+};
+
+export const BuildingWithFiftyWorkers: Story = {
+  render: () => {
+    const assets = completeDeedFixture1.stakedAssets!;
+    const workers = assets.cards.filter(
+      (card) =>
+        cardDetails.find((detail) => detail.id === card.card_detail_id)
+          ?.name !== "Runi"
+    );
+    const deed: DeedComplete = {
+      ...completeDeedFixture1,
+      building_type: "mill",
+      stakedAssets: {
+        ...assets,
+        cards: Array.from({ length: 50 }, (_, index) => ({
+          ...workers[index % workers.length],
+          uid: `worker-${index}`,
+        })),
+      },
+    };
+    return <LandDeedCard deed={deed} cardDetails={cardDetails} />;
   },
 };
