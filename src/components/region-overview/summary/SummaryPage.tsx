@@ -45,6 +45,7 @@ export default function SummaryPage() {
               totalDecNeeded={summary.totalDecNeeded}
               totalDecInUse={summary.totalDecInUse}
               totalDecStaked={summary.totalDecStaked}
+              totalBuildingDecStaked={summary.totalBuildingDecStaked}
               totalDecSaved={summary.totalDecSaved}
               runiCount={summary.runiCount}
             />

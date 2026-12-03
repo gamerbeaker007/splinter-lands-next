@@ -20,10 +20,8 @@ export interface RegionStakedDEC {
   /** Per-region rows for the selected scope, sorted by region number. */
   regions: RegionDECInfo[];
   /**
-   * Account-wide DEC currently staked (the global `dark_energy` pool). This is
-   * the source of truth for whether enough DEC is staked overall — a region's
-   * `dec_stake_in_use` can temporarily read 0 while a building is in progress,
-   * even though that DEC is still staked in the global pool.
+   * Worksite DEC in the global pool (or selected regional pools). Building DEC
+   * is locked separately and is already covered, so it is not actionable here.
    */
   totalStaked: number;
   /** Sum of `dark_energy_required` across ALL of the player's regions. */
@@ -56,7 +54,8 @@ export interface DecPowerPlan {
  */
 export function regionStakedDecFrom(
   regions: SplProductionOverviewRegion[],
-  regionNumbers?: number[] | null
+  regionNumbers?: number[] | null,
+  globalWorksiteStake?: number
 ): RegionStakedDEC {
   const regionSet = Array.isArray(regionNumbers)
     ? new Set(regionNumbers)
@@ -84,7 +83,9 @@ export function regionStakedDecFrom(
 
   return {
     regions: selectedRegions,
-    totalStaked: totalDECStaked,
+    totalStaked: regionSet
+      ? totalDECStaked
+      : (globalWorksiteStake ?? totalDECStaked),
     totalRequired: totalDECRequired,
   };
 }

@@ -90,7 +90,6 @@ export function filterDeeds<T extends DeedComplete>(
     if (!isInFilter(resourceFilters, effectiveResource)) return false;
 
     const worksiteType = getDeedWorksiteType(deed);
-    console.log("worksite_filter:", filters.filter_worksites, worksiteType);
     if (!isInFilter(filters.filter_worksites, worksiteType)) return false;
     if (!isInFilter(filters.filter_buildings, deed.building_type)) return false;
     if (!isInFilter(filters.filter_deed_type, deed.deed_type)) return false;

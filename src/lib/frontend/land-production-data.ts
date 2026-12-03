@@ -535,8 +535,10 @@ export async function getAvailableRunis(deedUid: string): Promise<{
 // ── DEC power (JWT production overview) ───────────────────────────────────
 
 /** In-flight-only: the region-data hook and Configure panel ask together. */
-const productionRegionsCache =
-  createBrowserCache<SplProductionOverviewRegion[]>(0);
+const productionRegionsCache = createBrowserCache<{
+  regions: SplProductionOverviewRegion[];
+  totalDecStaked: number;
+}>(0);
 
 /**
  * Per-region DEC rows (all regions, or `regionNumbers` when given) from the
@@ -550,17 +552,15 @@ export async function getRegionStakedDEC(
   if (Array.isArray(regionNumbers) && regionNumbers.length === 0) {
     return EMPTY_STAKED_DEC;
   }
-  const regions = await productionRegionsCache(
+  const overview = await productionRegionsCache(
     `${session.username}:production-overview|`,
-    async () =>
-      (
-        await splBrowser.fetchProductionOverview(
-          session.username,
-          session.token
-        )
-      ).regions
+    () => splBrowser.fetchProductionOverview(session.username, session.token)
   );
-  return regionStakedDecFrom(regions, regionNumbers);
+  return regionStakedDecFrom(
+    overview.regions,
+    regionNumbers,
+    overview.totalDecStaked
+  );
 }
 
 /** How much DEC to power up/down, and where (see `buildDecPowerPlan`). */

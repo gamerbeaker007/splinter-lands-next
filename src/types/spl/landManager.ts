@@ -81,6 +81,7 @@ export interface SplProductionOverviewRegionV2 {
  * pool figure (`data.dark_energy.total_dec_staked`) and is the source of truth
  * for whether enough DEC is staked overall — per-region `dark_energy_staked`
  * can temporarily read 0 while a building is in progress.
+ * The global pool excludes DEC locked separately in buildings.
  */
 export interface SplProductionOverview {
   regions: SplProductionOverviewRegion[];

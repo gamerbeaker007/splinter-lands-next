@@ -23,6 +23,15 @@ import { SplTaxes } from "@/types/splTaxes";
 /** Tax vault of one Keep/Castle deed (`/land/resources/taxes/<uid>`). */
 export type GetDeedTaxes = (deedUid: string) => Promise<SplTaxes>;
 
+/** Building DEC is locked per plot, separately from the regional worksite pool. */
+export function buildingDecStaked(deed: DeedComplete): number {
+  return (
+    deed.stakingDetail?.building_dec_staked ??
+    deed.buildingDetail?.building_dec_staked ??
+    0
+  );
+}
+
 export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   // Initialize all count buckets
   const worksiteCounts: Record<string, number> = {};
@@ -42,6 +51,7 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   let totalDecNeeded = 0;
   let totalDecInUse = 0;
   let totalDecStaked = 0;
+  let totalBuildingDecStaked = 0;
   let totalDecSaved = 0;
   let totalDeeds = 0;
   let totalRawPP = 0;
@@ -85,6 +95,19 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
     plotStatusCounts[plotStatus] = (plotStatusCounts[plotStatus] ?? 0) + 1;
 
     const staking = deed.stakingDetail;
+    const buildingStake = buildingDecStaked(deed);
+    totalBuildingDecStaked += buildingStake;
+    totalDecNeeded += buildingStake;
+    totalDecInUse += buildingStake;
+    totalDecStaked += buildingStake;
+    if (
+      (deed.buildingDetail &&
+        (staking?.building_dec_staked != null ||
+          deed.buildingDetail.building_dec_staked != null)) ||
+      buildingStake > 0
+    ) {
+      totalDecSaved += Math.max(0, 50_000 - buildingStake);
+    }
     if (staking) {
       const runiBoost = staking.runi_boost ?? 0;
       runiBoostCounts[runiBoost] = (runiBoostCounts[runiBoost] ?? 0) + 1;
@@ -181,6 +204,7 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
     totalDecNeeded: totalDecNeeded,
     totalDecInUse: totalDecInUse,
     totalDecStaked: totalDecStaked,
+    totalBuildingDecStaked,
     totalDecSaved: totalDecSaved,
     deedsCount: totalDeeds,
     totalBasePP: totalRawPP,

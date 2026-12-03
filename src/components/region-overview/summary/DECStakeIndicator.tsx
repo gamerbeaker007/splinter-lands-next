@@ -7,12 +7,15 @@ type Props = {
 
   /**
    * Theoretical maximum DEC requirement.
-   * E.g. max worker slots * 10K DEC.
+   * E.g. 50K DEC per plot, for a worksite or a building.
    */
   maxPossibleStakedDec: number;
 
   /** DEC actually staked by the player. */
   totalDecStaked: number;
+
+  /** DEC locked in buildings, included in the staked and required totals. */
+  totalBuildingDecStaked?: number;
 
   /**
    * Actual DEC requirement after discounts and Runi reductions.
@@ -26,11 +29,11 @@ type Props = {
   runiStakedDEC?: number;
 };
 
-const REQUIRED_COLOR = "primary.main";
+const WORKSITE_COLOR = "#7FD6AD";
+const BUILDING_COLOR = "#A46FB6";
 const SAVED_COLOR = "warning.main";
-const RUNI_COLOR = "secondary.main";
+const RUNI_COLOR = "primary.main";
 const UNUSED_COLOR = "action.hover";
-const STAKED_COLOR = "primary.main";
 
 const TRACK_HEIGHT = 12;
 
@@ -38,6 +41,7 @@ const DecStakeIndicator: React.FC<Props> = ({
   title,
   maxPossibleStakedDec,
   totalDecStaked,
+  totalBuildingDecStaked = 0,
   totalDecNeeded,
   totalDecSaved,
   runiStakedDEC = 0,
@@ -54,20 +58,20 @@ const DecStakeIndicator: React.FC<Props> = ({
    *
    * Actual staking is deliberately NOT part of this equation.
    */
-  const grossWorkerRequirement = totalDecNeeded + totalDecSaved + runiStakedDEC;
+  const grossRequirement = totalDecNeeded + totalDecSaved + runiStakedDEC;
 
-  const unfilledCapacity = Math.max(
-    0,
-    maxPossibleStakedDec - grossWorkerRequirement
-  );
+  const unfilledCapacity = Math.max(0, maxPossibleStakedDec - grossRequirement);
 
+  const worksiteEnd = toPct(totalDecNeeded - totalBuildingDecStaked);
   const requiredEnd = toPct(totalDecNeeded);
   const savedEnd = toPct(totalDecNeeded + totalDecSaved);
-  const runiEnd = toPct(grossWorkerRequirement);
+  const runiEnd = toPct(grossRequirement);
 
   /*
    * Actual stake is a separate measurement.
    */
+  const worksiteStake = totalDecStaked - totalBuildingDecStaked;
+  const buildingStakedEnd = toPct(totalBuildingDecStaked);
   const stakedEnd = toPct(totalDecStaked);
 
   const delta = totalDecStaked - totalDecNeeded;
@@ -76,7 +80,7 @@ const DecStakeIndicator: React.FC<Props> = ({
 
   const compositionOverMax = Math.max(
     0,
-    grossWorkerRequirement - maxPossibleStakedDec
+    grossRequirement - maxPossibleStakedDec
   );
 
   return (
@@ -168,16 +172,33 @@ const DecStakeIndicator: React.FC<Props> = ({
         }}
       >
         {/* Required */}
-        {requiredEnd > 0 && (
+        {worksiteEnd > 0 && (
           <Tooltip
-            title={`${formatCompactNumber(totalDecNeeded)} DEC actually required`}
+            title={`${formatCompactNumber(totalDecNeeded - totalBuildingDecStaked)} DEC required for worksites`}
           >
             <Box
               sx={{
                 position: "absolute",
                 inset: 0,
-                width: `${requiredEnd}%`,
-                bgcolor: REQUIRED_COLOR,
+                width: `${worksiteEnd}%`,
+                bgcolor: WORKSITE_COLOR,
+              }}
+            />
+          </Tooltip>
+        )}
+
+        {requiredEnd > worksiteEnd && (
+          <Tooltip
+            title={`${formatCompactNumber(totalBuildingDecStaked)} DEC locked in buildings`}
+          >
+            <Box
+              sx={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                left: `${worksiteEnd}%`,
+                width: `${requiredEnd - worksiteEnd}%`,
+                bgcolor: BUILDING_COLOR,
               }}
             />
           </Tooltip>
@@ -224,7 +245,7 @@ const DecStakeIndicator: React.FC<Props> = ({
         )}
 
         {/*
-          Everything remaining is unused worker-slot capacity.
+          Everything remaining is unused plot capacity.
           No explicit Box is needed because the track background
           already represents UNUSED_COLOR.
         */}
@@ -239,10 +260,16 @@ const DecStakeIndicator: React.FC<Props> = ({
         mt={0.75}
       >
         <LegendItem
-          color={REQUIRED_COLOR}
-          label={`Needed ${formatCompactNumber(totalDecNeeded, { maximumFractionDigits: 2 })}`}
+          color={WORKSITE_COLOR}
+          label={`Worksites ${formatCompactNumber(totalDecNeeded - totalBuildingDecStaked, { maximumFractionDigits: 2 })}`}
         />
 
+        {totalBuildingDecStaked > 0 && (
+          <LegendItem
+            color={BUILDING_COLOR}
+            label={`Buildings ${formatCompactNumber(totalBuildingDecStaked, { maximumFractionDigits: 2 })}`}
+          />
+        )}
         {totalDecSaved > 0 && (
           <LegendItem
             color={SAVED_COLOR}
@@ -292,9 +319,7 @@ const DecStakeIndicator: React.FC<Props> = ({
         aria-valuemin={0}
         aria-valuemax={maxPossibleStakedDec}
         aria-valuenow={Math.min(totalDecStaked, maxPossibleStakedDec)}
-        aria-valuetext={`${formatCompactNumber(
-          totalDecStaked
-        )} DEC staked; ${formatCompactNumber(totalDecNeeded)} DEC required`}
+        aria-valuetext={`${formatCompactNumber(totalDecStaked)} DEC staked: ${formatCompactNumber(worksiteStake)} in worksites and ${formatCompactNumber(totalBuildingDecStaked)} in buildings; ${formatCompactNumber(totalDecNeeded)} DEC required`}
         sx={{
           position: "relative",
           height: TRACK_HEIGHT,
@@ -303,21 +328,41 @@ const DecStakeIndicator: React.FC<Props> = ({
           overflow: "visible",
         }}
       >
-        {/* Actual stake */}
-        <Tooltip title={`${formatCompactNumber(totalDecStaked)} DEC staked`}>
-          <Box
-            sx={{
-              position: "absolute",
-              top: 0,
-              bottom: 0,
-              left: 0,
-              width: `${stakedEnd}%`,
-              minWidth: stakedEnd > 0 ? 2 : 0,
-              bgcolor: STAKED_COLOR,
-              borderRadius: 999,
-            }}
-          />
-        </Tooltip>
+        {buildingStakedEnd > 0 && (
+          <Tooltip
+            title={`${formatCompactNumber(totalBuildingDecStaked)} DEC staked in buildings`}
+          >
+            <Box
+              sx={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                left: 0,
+                width: `${buildingStakedEnd}%`,
+                bgcolor: BUILDING_COLOR,
+                borderRadius:
+                  stakedEnd > buildingStakedEnd ? "999px 0 0 999px" : 999,
+              }}
+            />
+          </Tooltip>
+        )}
+        {stakedEnd > buildingStakedEnd && (
+          <Tooltip
+            title={`${formatCompactNumber(worksiteStake)} DEC staked in worksites`}
+          >
+            <Box
+              sx={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                left: `${buildingStakedEnd}%`,
+                width: `${stakedEnd - buildingStakedEnd}%`,
+                bgcolor: WORKSITE_COLOR,
+                borderRadius: buildingStakedEnd > 0 ? "0 999px 999px 0" : 999,
+              }}
+            />
+          </Tooltip>
+        )}
 
         {/* Required target */}
         <Tooltip title={`${formatCompactNumber(totalDecNeeded)} DEC required`}>
@@ -348,6 +393,23 @@ const DecStakeIndicator: React.FC<Props> = ({
             maximumFractionDigits: 2,
           })}
         </Typography>
+      </Stack>
+
+      <Stack
+        direction="row"
+        flexWrap="wrap"
+        columnGap={1.5}
+        rowGap={0.5}
+        mt={0.5}
+      >
+        <LegendItem
+          color={BUILDING_COLOR}
+          label={`Building stake ${formatCompactNumber(totalBuildingDecStaked, { maximumFractionDigits: 2 })}`}
+        />
+        <LegendItem
+          color={WORKSITE_COLOR}
+          label={`Worksite stake ${formatCompactNumber(worksiteStake, { maximumFractionDigits: 2 })}`}
+        />
       </Stack>
 
       {/* Stake status */}

@@ -4,7 +4,7 @@ import { filterDeeds } from "@/lib/filters";
 import { DeedComplete } from "@/types/deed";
 import { mapRegionDataToDeedComplete } from "./deedMapping";
 import { createSplReads } from "./spl/splReads";
-import { enrichWithProductionInfo } from "./deedEnrichment";
+import { enrichWithProductionInfo, summarizeDeedsData } from "./deedEnrichment";
 
 const deed = (worksite: Partial<WorksiteDetail>, extra = {}) =>
   ({
@@ -173,5 +173,99 @@ describe("ore deed filter", () => {
     expect(
       filterDeeds([iron, ore, wood], { filter_resources: ["ORE"] })
     ).toEqual([iron, ore]);
+  });
+
+  describe("DEC stake summaries", () => {
+    it("counts regional worksite stake once and each discounted building stake once", () => {
+      const deeds = [
+        {
+          deed_uid: "worksite",
+          player: "player",
+          region_uid: "region",
+          stakingDetail: {
+            total_dec_staked: 100_000,
+            total_dec_stake_needed: 40_000,
+            total_dec_stake_in_use: 35_000,
+            dec_stake_needed_discount: -0.2,
+            building_dec_staked: 0,
+          },
+        },
+        {
+          deed_uid: "building",
+          player: "player",
+          region_uid: "region",
+          stakingDetail: {
+            total_dec_staked: 100_000,
+            total_dec_stake_needed: 0,
+            total_dec_stake_in_use: 0,
+            dec_stake_needed_discount: -0.1,
+            building_dec_staked: 45_000,
+          },
+          buildingDetail: { building_dec_staked: 45_000 },
+        },
+        {
+          deed_uid: "building2",
+          player: "player",
+          region_uid: "region",
+          stakingDetail: {
+            total_dec_staked: 100_000,
+            building_dec_staked: 50_000,
+          },
+          buildingDetail: { building_dec_staked: 50_000 },
+        },
+      ] as DeedComplete[];
+
+      expect(summarizeDeedsData(deeds)).toMatchObject({
+        totalDecStaked: 195_000,
+        totalBuildingDecStaked: 95_000,
+        totalDecNeeded: 135_000,
+        totalDecInUse: 130_000,
+        totalDecSaved: 15_000,
+      });
+    });
+
+    it("uses the building detail when staking details are absent", () => {
+      const deeds = [
+        {
+          deed_uid: "building",
+          player: "player",
+          region_uid: "region",
+          stakingDetail: null,
+          buildingDetail: { building_dec_staked: 45_000 },
+        },
+        {
+          deed_uid: "worksite",
+          player: "player",
+          region_uid: "region",
+          stakingDetail: { total_dec_staked: 10_000 },
+        },
+      ] as DeedComplete[];
+      expect(summarizeDeedsData(deeds)).toMatchObject({
+        totalDecStaked: 55_000,
+        totalDecNeeded: 45_000,
+        totalDecInUse: 45_000,
+        totalDecSaved: 5_000,
+      });
+    });
+
+    it("distinguishes a free building from an unknown building stake", () => {
+      const deeds = [
+        {
+          deed_uid: "free",
+          player: "player",
+          region_uid: "region",
+          stakingDetail: { building_dec_staked: 0 },
+          buildingDetail: { building_dec_staked: 0 },
+        },
+        {
+          deed_uid: "unknown",
+          player: "player",
+          region_uid: "region",
+          stakingDetail: null,
+          buildingDetail: { building_dec_staked: null },
+        },
+      ] as DeedComplete[];
+      expect(summarizeDeedsData(deeds).totalDecSaved).toBe(50_000);
+    });
   });
 });

@@ -15,6 +15,7 @@ export async function getRegionSummary(
 
 export interface LandDecStakeSummary {
   totalDecStaked: number;
+  totalBuildingDecStaked: number;
   totalDecNeeded: number;
   totalDecInUse: number;
   totalDecSaved: number;
@@ -30,6 +31,7 @@ export async function getLandDecStakeSummary(): Promise<LandDecStakeSummary | nu
   if (!summary) return null;
   return {
     totalDecStaked: summary.totalDecStaked,
+    totalBuildingDecStaked: summary.totalBuildingDecStaked,
     totalDecNeeded: summary.totalDecNeeded,
     totalDecInUse: summary.totalDecInUse,
     totalDecSaved: summary.totalDecSaved,

@@ -42,6 +42,12 @@ existing resource overview still covers only the legacy resource set. AURA is pr
 an absent or empty pool has no usable price. Apply pending Prisma
 migrations before starting the updated worker.
 
+Land DEC summaries include both the regional worksite pool and DEC locked in
+buildings, with a theoretical maximum of 50,000 DEC per plot. Building stake is
+already covered and is not included in the Land Manager's worksite stake and
+unstake actions. Region and player summaries use the deed snapshot, so filtered
+views still include the full worksite pool for each represented player/region.
+
 Resource supply snapshots use the aggregate SPL supply endpoint: `in_region`
 and `in_lp` are stored separately and `total_supply` is their sum, including
 fractional units. Older snapshots retain their original regional-only

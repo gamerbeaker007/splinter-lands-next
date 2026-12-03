@@ -124,6 +124,9 @@ export default function PlayerDashboardPage() {
                     totalDecStaked={
                       playerOverview.summarizedRegionInfo.totalDecStaked
                     }
+                    totalBuildingDecStaked={
+                      playerOverview.summarizedRegionInfo.totalBuildingDecStaked
+                    }
                     totalDecNeeded={
                       playerOverview.summarizedRegionInfo.totalDecNeeded
                     }

@@ -15,6 +15,7 @@ export type RegionSummary = {
   totalDecNeeded: number;
   totalDecInUse: number;
   totalDecStaked: number;
+  totalBuildingDecStaked: number;
   totalDecSaved: number;
   totalBuildingInBox: number;
   totalUnstableTotems: number;

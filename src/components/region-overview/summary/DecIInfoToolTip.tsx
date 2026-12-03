@@ -4,6 +4,7 @@ import { IconButton, Tooltip, Typography } from "@mui/material";
 
 type Props = {
   totalDecStaked: number;
+  totalBuildingDecStaked: number;
   totalDecNeeded: number;
   totalDecInUse: number;
   totalDecSaved: number;
@@ -13,6 +14,7 @@ type Props = {
 
 const DecInfoTooltip = ({
   totalDecStaked,
+  totalBuildingDecStaked,
   totalDecNeeded,
   totalDecInUse,
   totalDecSaved,
@@ -29,6 +31,12 @@ const DecInfoTooltip = ({
           <Typography variant="body2">
             • Total Staked:{" "}
             {formatCompactNumber(totalDecStaked, { maximumFractionDigits: 2 })}
+          </Typography>
+          <Typography variant="body2">
+            • Building stake (included):{" "}
+            {formatCompactNumber(totalBuildingDecStaked, {
+              maximumFractionDigits: 2,
+            })}
           </Typography>
           <Typography variant="body2">
             • Total Needed:{" "}

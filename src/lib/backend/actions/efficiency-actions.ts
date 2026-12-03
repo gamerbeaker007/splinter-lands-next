@@ -9,6 +9,7 @@ import {
 } from "@/lib/backend/helpers/productionUtils";
 import { PlayerProductionSummaryEnriched } from "@/types/PlayerProductionSummaryEnriched";
 import { DeedComplete } from "@/types/deed";
+import { buildingDecStaked } from "@/lib/shared/deedEnrichment";
 
 type StakeInfo = {
   totalDecStakeNeeded: number;
@@ -28,17 +29,20 @@ function aggregateStakingInfo(
     const regionUid = deed.region_uid!;
     const key = `${regionUid}-${player}`;
 
-    const totalDecStakeNeeded = deed.stakingDetail?.total_dec_stake_needed ?? 0;
-    const totalDecStakeInUse = deed.stakingDetail?.total_dec_stake_in_use ?? 0;
+    const buildingStake = buildingDecStaked(deed);
+    const totalDecStakeNeeded =
+      (deed.stakingDetail?.total_dec_stake_needed ?? 0) + buildingStake;
+    const totalDecStakeInUse =
+      (deed.stakingDetail?.total_dec_stake_in_use ?? 0) + buildingStake;
     const totalBasePPInclEfficiency =
       (deed.stakingDetail?.total_base_pp_after_cap ?? 0) *
       (deed.worksiteDetail?.site_efficiency ?? 0);
 
     //staked DEC is based on region only add it one per region-player combination
-    const totalDecStaked = !seenPairs.has(key)
-      ? (deed.stakingDetail?.total_dec_staked ?? 0)
-      : 0;
-    seenPairs.add(key);
+    const totalDecStaked =
+      buildingStake +
+      (!seenPairs.has(key) ? (deed.stakingDetail?.total_dec_staked ?? 0) : 0);
+    if (deed.stakingDetail) seenPairs.add(key);
 
     const current = stakeMap.get(player) || {
       totalDecStakeNeeded: 0,
