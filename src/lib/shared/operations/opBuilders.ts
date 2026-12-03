@@ -237,6 +237,86 @@ export function buildSetAuthorityOp(
   ];
 }
 
+export interface BuildingPropsInput {
+  plotIds: number[];
+  isRentable: boolean;
+  /** Fraction of the output kept as rent, e.g. 0.08 = 8%. */
+  rentPercent: number;
+  minItemsInWorkOrder: number;
+  maxItemsInWorkOrder: number;
+  maxWorkOrderHours: number;
+}
+
+/**
+ * `sm_set_building_props` (posting key): rental settings and work-order limits
+ * of one or more of the player's building plots.
+ */
+export function buildSetBuildingPropsOp(
+  username: string,
+  input: BuildingPropsInput
+): [string, object] {
+  return [
+    "custom_json",
+    {
+      required_auths: [],
+      required_posting_auths: [username],
+      id: "sm_set_building_props",
+      json: JSON.stringify({
+        plot_ids: input.plotIds,
+        is_rentable: input.isRentable,
+        rent_percent: input.rentPercent.toFixed(3),
+        max_items_in_work_order: input.maxItemsInWorkOrder,
+        min_items_in_work_order: input.minItemsInWorkOrder,
+        max_work_order_hours: input.maxWorkOrderHours,
+        app: APP,
+        n: generateNonce(),
+      }),
+    },
+  ];
+}
+
+export interface PlaceWorkOrderInput {
+  plotId: number;
+  symbol: string;
+  qty: number;
+  timeCrystals: number;
+  /** Region the inputs and food are paid from. */
+  sourceRegionUid: string;
+  /** Region the output is delivered to (5% transport fee when it differs from the building's). */
+  destRegionUid: string;
+  /** Latest end the order may be given; SPL rejects the order when the building would finish later. */
+  maxEndDate: Date;
+}
+
+/**
+ * `sm_place_work_order` (active key): queues `qty` of `symbol` in a building.
+ * Inputs, food and Time Crystals are paid up front.
+ */
+export function buildPlaceWorkOrderOp(
+  username: string,
+  input: PlaceWorkOrderInput
+): [string, object] {
+  return [
+    "custom_json",
+    {
+      required_auths: [username],
+      required_posting_auths: [],
+      id: "sm_place_work_order",
+      json: JSON.stringify({
+        plot_id: input.plotId,
+        time_crystals: input.timeCrystals,
+        symbol: input.symbol,
+        qty: input.qty,
+        source_region_uid: input.sourceRegionUid,
+        dest_region_uid: input.destRegionUid,
+        max_end_date: input.maxEndDate.toISOString(),
+        app: APP,
+        n: generateNonce(),
+      }),
+    },
+  ];
+}
+
 export const STAKE_TYPE_UID_LAND_WORKER = "STK-LND-WKR";
 
 export interface StakeWorkerCard {

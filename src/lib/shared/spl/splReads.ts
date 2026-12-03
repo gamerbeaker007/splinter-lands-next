@@ -18,6 +18,7 @@ import type {
   SplRegionOverviewData,
   SplRegionOverviewResponse,
 } from "@/types/spl/landManager";
+import type { SplBuildingWorkOrders } from "@/types/spl/buildingWorkOrders";
 import type { SplLandPool, SplPlayerPoolPosition } from "@/types/spl/landPools";
 import type { SplMarketListing } from "@/types/spl/marketListing";
 import type { SplPlayerAuthorities } from "@/types/spl/playerAuthorities";
@@ -386,6 +387,25 @@ export function createSplReads(get: SplGet) {
       building_details: data.building_details ?? [],
       worksite_details: data.worksite_details,
       staking_details: data.staking_details,
+    };
+  }
+
+  async function fetchBuildingWorkOrders(
+    player: string
+  ): Promise<SplBuildingWorkOrders> {
+    const data = vapiData(
+      await get("vapi", SPL_VAPI.LAND_BUILDING_WORK_ORDERS_LIVE, {
+        params: { player },
+      })
+    ) as Partial<SplBuildingWorkOrders> | undefined;
+    if (!data) throw new Error(INVALID);
+    return {
+      completed_count: data.completed_count ?? 0,
+      active_count: data.active_count ?? 0,
+      pending_count: data.pending_count ?? 0,
+      total_count: data.total_count ?? 0,
+      time_crystal_value: data.time_crystal_value ?? 0,
+      orders: Array.isArray(data.orders) ? data.orders : [],
     };
   }
 
@@ -780,6 +800,7 @@ export function createSplReads(get: SplGet) {
     fetchTransactionLookup,
     fetchLastBlock,
     fetchRegionDataPlayer,
+    fetchBuildingWorkOrders,
     fetchStakedAssets,
     fetchTaxes,
     fetchAllDeedProjects,

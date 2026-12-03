@@ -133,11 +133,14 @@ function chunk<T>(arr: T[], size: number): T[][] {
  *
  * `keyType` selects which Hive key Keychain prompts for. Defaults to posting
  * for sm_land_operation flows; pass active for sm_token_transfer (SPS deposit).
+ * `onTxSent` is called with each Hive tx id as soon as Keychain returns it,
+ * before inclusion and SPL's verdict are awaited.
  */
 export async function broadcastOperations(
   username: string,
   operations: [string, object][],
-  keyType: KeychainKeyTypes = KeychainKeyTypes.posting
+  keyType: KeychainKeyTypes = KeychainKeyTypes.posting,
+  onTxSent?: (txId: string) => void
 ): Promise<BroadcastResult> {
   const keychain = getKeychain();
   const batches = chunk(applyDevPrefixToOps(operations), MAX_OPS_PER_BROADCAST);
@@ -159,6 +162,7 @@ export async function broadcastOperations(
         "Keychain did not return a transaction id — the network may still have accepted it"
       );
     }
+    onTxSent?.(txId);
     return txId;
   };
 

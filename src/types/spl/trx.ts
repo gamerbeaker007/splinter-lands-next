@@ -335,7 +335,14 @@ export type SplTrxResult =
   | { op: "cancel_construction"; result: CancelConstructionTrxData }
   | { op: "update_worksite"; result: UpdateWorksiteTrxData }
   | { op: "set_authority"; result: SetAuthorityTrxData }
-  | { op: "token_transfer"; result: TokenTransferTrxData };
+  | { op: "token_transfer"; result: TokenTransferTrxData }
+  | { op: "set_building_props"; result: BuildingOpTrxData }
+  | { op: "place_work_order"; result: BuildingOpTrxData };
+
+/** Building ops: only the success is used, the payload is kept as-is. */
+export interface BuildingOpTrxData {
+  data: Record<string, unknown>;
+}
 
 /**
  * Outcome of a single transaction lookup.

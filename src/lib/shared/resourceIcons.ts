@@ -13,6 +13,10 @@ import { land_hammer_icon_url } from "@/lib/shared/statics_icon_urls";
  */
 export function resourceIconSrc(symbol: string): string | undefined {
   if (RESOURCE_ICON_MAP[symbol]) return RESOURCE_ICON_MAP[symbol];
+  const blueprintLevel = /\.L(\d+)$/.exec(symbol)?.[1];
+  if (blueprintLevel) {
+    return `https://d36mxiodymuqjm.cloudfront.net/website/icons/img_blueprint_lvl-${blueprintLevel}_250.webp`;
+  }
   const name = splSymbolNames[symbol];
   const image = name ? (productionImages[name] ?? resourceImages[name]) : null;
   return image ? buildingImageSrc(image) : undefined;

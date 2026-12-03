@@ -356,6 +356,16 @@ const PARSERS: Record<
     parseUpdateWorksite,
     "Feed workers failed"
   ),
+  set_building_props: nested(
+    "set_building_props",
+    (data) => ({ data }),
+    "Building settings failed"
+  ),
+  place_work_order: nested(
+    "place_work_order",
+    (data) => ({ data }),
+    "Work order failed"
+  ),
   // top-level ops (direct)
   market_rent: direct(
     "market_rent",

@@ -18,6 +18,7 @@ The data type decides the path, never the call site. Pick the row for any new SP
 | Card market listings `market_query_by_card` (rental/buy planning) | Browser (live) | `land-production-data.ts` |
 | Land pools `/land/liquidity/landpools` (action planning) | Browser (live) | `land-data.ts` `getLandPools` |
 | Deed history (projects / reward actions) | Browser | `loadDeedHistory` |
+| Building work orders `/land/buildings/wo/live` (open orders, Time Crystal PP; no token) | Browser (15 s memo) | `getBuildingsPageData` (`lib/frontend/land-buildings-data.ts`) |
 | Tx lookup (polling after broadcast, Today panel, authority polling) | Browser, settled ids recorded per tab | `waitForTransactions` / `lookupTxOutcome` (`settledTxOutcomes.ts`) |
 | Chain status: Hive head + SPL `/last_block` (broadcast sequencing, lag warning) | Server cache (5 s, shared by every visitor) | `getChainStatusAction` (`chainStatusService`) |
 | Hive tx inclusion `find_transaction` (between broadcast batches) | Browser (Hive nodes, already in CSP) | `findHiveTransaction` (`lib/frontend/hive-browser-api.ts`) |

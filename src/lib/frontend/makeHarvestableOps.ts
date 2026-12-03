@@ -583,6 +583,12 @@ export interface BuildMakeHarvestableOptions {
    * and the margin falls back to DEFICIT_BUFFER / MIN_TOPUP_MARGIN.
    */
   overviews?: Record<string, SplRegionOverviewData>;
+  /**
+   * region_uid → costs that replace the harvest costs of that region (any
+   * regional symbol, not only GRAIN/WOOD/STONE/IRON). Used by the work-order
+   * flow, whose needs are fixed amounts of whatever its recipe consumes.
+   */
+  costOverrides?: Record<string, CostEntry[]>;
 }
 
 export function buildMakeHarvestableOps(
@@ -595,7 +601,7 @@ export function buildMakeHarvestableOps(
   pools: SplLandPool[],
   options: BuildMakeHarvestableOptions = {}
 ): { ops: [string, object][]; log: string[]; actions: ActionSummary[] } {
-  const { onlyRegionUids, overviews } = options;
+  const { onlyRegionUids, overviews, costOverrides } = options;
   const ctx: Ctx = {
     username,
     pools,
@@ -603,7 +609,8 @@ export function buildMakeHarvestableOps(
     costsMap: Object.fromEntries(
       visibleRegions.map((r) => [
         r.region_uid,
-        aggregateCosts(harvestableMap[r.region_uid] ?? []),
+        costOverrides?.[r.region_uid] ??
+          aggregateCosts(harvestableMap[r.region_uid] ?? []),
       ])
     ),
     working: Object.fromEntries(

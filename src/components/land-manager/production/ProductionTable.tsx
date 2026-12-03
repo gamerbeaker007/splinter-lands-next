@@ -549,7 +549,18 @@ export default function ProductionTable({
               <Fragment key={r.deedUid}>
                 <TableRow
                   hover
+                  onClick={(event) => {
+                    if (r.listed) return;
+                    if (
+                      (event.target as HTMLElement).closest(
+                        "button, a, input, [role=button]"
+                      )
+                    )
+                      return;
+                    onToggleConfigure(r.deedUid);
+                  }}
                   sx={(theme) => ({
+                    cursor: r.listed ? undefined : "pointer",
                     backgroundColor:
                       i % 2 === 1
                         ? alpha(theme.palette.primary.main, 0.08)

@@ -7,7 +7,7 @@ import { Box, IconButton, Paper, Tooltip, Typography } from "@mui/material";
 import Image from "next/image";
 import { SpotCardVM, SpotItemVM } from "./productionConfigTypes";
 
-const SPOT_WIDTH = 95;
+export const SPOT_WIDTH = 95;
 
 function SpotLabel({ label }: { label: string }) {
   return (

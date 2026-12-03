@@ -80,6 +80,9 @@ export const SPL_VAPI = {
 
   // Static game data
   LAND_BUILDINGS_STATIC: "/land/buildings/static",
+
+  // Building work orders (queue of a player's own and placed orders)
+  LAND_BUILDING_WORK_ORDERS_LIVE: "/land/buildings/wo/live",
 } as const;
 
 /** prices.splinterlands.com. */

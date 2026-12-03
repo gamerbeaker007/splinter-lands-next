@@ -12,6 +12,19 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+### Added
+
+- Buildings **Place work order**: disabled while the region lacks the required
+  resources; a **Get resources** button plans and (after confirmation) moves only
+  the missing resources into the region with the configured strategies.
+- Land Manager **Buildings** tab: building-type multi-select filter, table with
+  level, work-order queue and time until finished, a Place work order dialog
+  (item, quantity, Time Crystals, time and tax estimate, region resource check)
+  and bulk building settings (`sm_set_building_props`) for the filtered buildings.
+  Rows open the Configure panel (workers, power core, PP/DEC only) on click;
+  broadcasts show the Hive transaction with a hivehub.dev link. Production rows
+  now also open Configure on click.
+
 ### Changed
 
 - Replace verified building and resource images with Splinterlands CDN URLs.

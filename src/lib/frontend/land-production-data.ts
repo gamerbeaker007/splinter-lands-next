@@ -110,7 +110,7 @@ const DEEDS_TTL_MS = 15_000;
 const deedsCache = createBrowserCache<RawRegionDataResponse>(DEEDS_TTL_MS);
 
 /** The logged-in player's raw deed data (`/land/deeds?player=`). */
-function loadPlayerDeeds(
+export function loadPlayerDeeds(
   player: string,
   fresh = false
 ): Promise<RawRegionDataResponse> {

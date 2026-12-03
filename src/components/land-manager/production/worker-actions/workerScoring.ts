@@ -187,6 +187,26 @@ export function projectPlot(
   };
 }
 
+/** Buildings have no worksite output: only the PP is projected. */
+export function projectBuildingPlot(
+  deed: DeedComplete,
+  workers: SlotCardLike[],
+  overrides?: PlotBoostOverrides
+): PlotProjection {
+  const slots = workers.map((w, i) => spotCardToSlotInput(w, i));
+  const plot = deedToPlotPlannerData(deed, slots, overrides);
+  const { totalBasePP, totalBoostedPP } = calcTotalPP(plot);
+  return {
+    basePP: totalBasePP,
+    boostedPP: totalBoostedPP,
+    produce: [],
+    consume: [],
+    netDEC: null,
+    rationingLite: false,
+    captureRate: null,
+  };
+}
+
 export interface WorkerPlanPlotProjection {
   current: PlotProjection;
   next: PlotProjection;
