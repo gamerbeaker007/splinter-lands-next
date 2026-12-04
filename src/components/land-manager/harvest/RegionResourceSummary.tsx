@@ -4,10 +4,14 @@ import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { renderResourceChip } from "@/components/ui/resource/Resource";
 import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
-import { getBulkRegionData, getDecBalance } from "@/lib/frontend/land-data";
+import {
+  getBulkRegionData,
+  getWalletTokenBalances,
+} from "@/lib/frontend/land-data";
 import { saveLandManagerConfig } from "@/lib/backend/actions/land-manager/config-actions";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
 import { formatCompactNumber } from "@/lib/formatters";
+import { resourceRank } from "@/lib/shared/resourceGroups";
 import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import {
@@ -35,10 +39,29 @@ interface Props {
 }
 
 // SPS is produced but never held as a regional balance, so it has nothing to
-// sum here. DEC is the opposite: a single wallet-level number with no regional
-// breakdown at all.
-const SUMMARY_RESOURCES = REGIONAL_RESOURCES;
+// sum here. DEC and Cinder are wallet-level balances with no regional
+// breakdown. RESEARCH is a region's progress, not a resource.
+const NOT_SUMMED = new Set(["SPS", "DEC", "CINDER", "RESEARCH"]);
 const DEC_SYMBOL = "DEC";
+const CINDER_SYMBOL = "CINDER";
+
+/**
+ * Every resource to sum: the produced ones always (0 included), plus anything
+ * else a selected region holds (bars, planks, foods, stones, AURA, …), in
+ * the supply page's group order.
+ */
+function summaryResources(
+  balances: Record<string, Record<string, number>>
+): string[] {
+  const held = Object.values(balances).flatMap((balance) =>
+    Object.entries(balance)
+      .filter(([, amount]) => amount > 0)
+      .map(([symbol]) => symbol)
+  );
+  return [...new Set([...REGIONAL_RESOURCES, ...held])]
+    .filter((symbol) => !NOT_SUMMED.has(symbol))
+    .sort((a, b) => resourceRank(a) - resourceRank(b));
+}
 
 /** Slow enough that the Save / Reset buttons visibly ease in. */
 const DIRTY_ANIMATION_MS = 600;
@@ -77,21 +100,33 @@ export default function RegionResourceSummary({
   const visibleUidKey = visibleRegions.map((r) => r.region_uid).join(",");
 
   // Previous balances stay on screen while a refresh loads.
-  const { data, loading } = useAsyncData(
+  const {
+    data,
+    loading,
+    error: balanceError,
+  } = useAsyncData(
     `${refreshKey}|${username}|${visibleUidKey}`,
     async () => {
-      const [bulk, decBalance] = await Promise.all([
+      const [bulk, walletBalances] = await Promise.all([
         visibleUidKey
           ? getBulkRegionData(visibleUidKey.split(","))
           : Promise.resolve({ balances: {} }),
-        username ? getDecBalance(username) : Promise.resolve(0),
+        username
+          ? getWalletTokenBalances(username, ["DEC", "CINDER"])
+          : Promise.resolve({ DEC: 0, CINDER: 0 }),
       ]);
-      return { balances: bulk.balances ?? {}, dec: decBalance };
+      return {
+        balances: bulk.balances ?? {},
+        dec: walletBalances.DEC ?? 0,
+        cinder: walletBalances.CINDER ?? 0,
+      };
     },
-    { errorMessage: "Failed to load region balances" }
+    { errorMessage: "Failed to load harvest balances" }
   );
   const balances: Record<string, Record<string, number>> = data?.balances ?? {};
   const dec = data?.dec ?? null;
+  const cinder = data?.cinder ?? null;
+  const summarySymbols = summaryResources(balances);
 
   const breakdownFor = (symbol: string): RegionAmount[] =>
     visibleRegions.map((region) => ({
@@ -276,6 +311,12 @@ export default function RegionResourceSummary({
         </Stack>
       </Grow>
 
+      {balanceError && (
+        <Alert severity="error" sx={{ mb: 1 }}>
+          {balanceError}
+        </Alert>
+      )}
+
       <Stack direction="row" gap={1} flexWrap="wrap">
         {loading ? (
           <Stack direction="row" alignItems="center" gap={1} sx={{ py: 1 }}>
@@ -284,9 +325,9 @@ export default function RegionResourceSummary({
               Loading balances…
             </Typography>
           </Stack>
-        ) : (
+        ) : data ? (
           <>
-            {SUMMARY_RESOURCES.map((symbol) => (
+            {summarySymbols.map((symbol) => (
               <ResourceSummaryCard
                 key={symbol}
                 symbol={symbol}
@@ -295,8 +336,9 @@ export default function RegionResourceSummary({
               />
             ))}
             <ResourceSummaryCard symbol={DEC_SYMBOL} total={dec ?? 0} />
+            <ResourceSummaryCard symbol={CINDER_SYMBOL} total={cinder ?? 0} />
           </>
-        )}
+        ) : null}
       </Stack>
     </Paper>
   );

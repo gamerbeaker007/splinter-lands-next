@@ -9,7 +9,11 @@ import { titleIconMap, totemIconMap } from "@/lib/shared/statics";
 import { land_runi_power_core_icon_url } from "@/lib/shared/statics_icon_urls";
 import { TAX_ESTIMATE_NOTE } from "@/lib/shared/taxProduction";
 import { BiomeModifiers } from "@/lib/utils/cardUtil";
-import { getDeedRarityIcon, getPlotStatusIcon } from "@/lib/utils/deedUtil";
+import {
+  getDeedGeographyImg,
+  getDeedRarityIcon,
+  getPlotStatusIcon,
+} from "@/lib/utils/deedUtil";
 import {
   titleModifiers,
   TitleTier,
@@ -69,6 +73,7 @@ type ColumnId =
   | "actions"
   | "plot"
   | "rarity"
+  | "terrain"
   | "plotStatus"
   | "region"
   | "worksite"
@@ -123,6 +128,14 @@ const HEAD_CELLS: HeadCell[] = [
     sortable: true,
   },
   {
+    id: "terrain",
+    sortKey: "deedType",
+    label: "Terrain",
+    shortLabel: "T",
+    numeric: false,
+    sortable: true,
+  },
+  {
     id: "plotStatus",
     sortKey: "plotStatus",
     label: "Status",
@@ -143,7 +156,7 @@ const HEAD_CELLS: HeadCell[] = [
   {
     id: "worksite",
     sortKey: "worksiteType",
-    label: "Worksite",
+    label: "Worksite / Building",
     numeric: false,
     sortable: true,
     minWidth: 84,
@@ -171,6 +184,8 @@ const HEAD_CELLS: HeadCell[] = [
     sortKey: "basePP",
     label: "Base PP",
     shortLabel: "BaPP",
+    tooltip:
+      "Base PP of the workers after the cap: 100,000 on a worksite; on a building the lower of its level and foreman cap.",
     numeric: true,
     sortable: true,
     minWidth: 72,
@@ -180,6 +195,8 @@ const HEAD_CELLS: HeadCell[] = [
     sortKey: "boostedPP",
     label: "Boosted PP",
     shortLabel: "BoPP",
+    tooltip:
+      "PP with all boosts: the harvest PP on a worksite, the work order PP per hour on a building.",
     numeric: true,
     sortable: true,
     minWidth: 84,
@@ -276,6 +293,22 @@ function cellProps(id: ColumnId): {
  * rather than a viewport one, so docking the filter panel switches them too.
  */
 const FULL_LABEL_QUERY = "@container production-table (min-width: 1280px)";
+
+/** The plot's terrain emblem (River, Desert, …); "—" when unsurveyed. */
+function TerrainIcon({ deedType }: { deedType: string }) {
+  const src = deedType ? getDeedGeographyImg(deedType) : null;
+  if (!src) return <>—</>;
+  return (
+    <Tooltip title={deedType} placement="top" followCursor>
+      <Box
+        component="img"
+        src={src}
+        alt={deedType}
+        sx={{ width: 18, height: 18, display: "block" }}
+      />
+    </Tooltip>
+  );
+}
 
 function HeaderLabel({ cell }: { cell: HeadCell }) {
   if (!cell.shortLabel) return <>{cell.label}</>;
@@ -627,6 +660,9 @@ export default function ProductionTable({
                       </span>
                     </Tooltip>
                   </TableCell>
+                  <TableCell {...cellProps("terrain")}>
+                    <TerrainIcon deedType={r.deedType} />
+                  </TableCell>
                   <TableCell {...cellProps("plotStatus")}>
                     <Stack direction="row" spacing={0.25} alignItems="center">
                       <Tooltip
@@ -723,7 +759,15 @@ export default function ProductionTable({
                     </Stack>
                   </TableCell>
                   <TableCell {...cellProps("basePP")}>
-                    {formatInt(r.basePP)}
+                    {r.buildingBasePpCap !== null ? (
+                      <Tooltip
+                        title={`Building cap ${formatInt(r.buildingBasePpCap)} (the lower of its level and foreman cap)`}
+                      >
+                        <span>{formatInt(r.basePP)}</span>
+                      </Tooltip>
+                    ) : (
+                      formatInt(r.basePP)
+                    )}
                   </TableCell>
                   <TableCell {...cellProps("boostedPP")}>
                     {formatInt(r.boostedPP)}

@@ -9,15 +9,30 @@ import { SpotCardVM, SpotItemVM } from "./productionConfigTypes";
 
 export const SPOT_WIDTH = 95;
 
-function SpotLabel({ label }: { label: string }) {
+function SpotLabel({
+  label,
+  color = "text.secondary",
+  tooltip,
+}: {
+  label: string;
+  color?: string;
+  tooltip?: string;
+}) {
   return (
-    <Typography
-      variant="caption"
-      color="text.secondary"
-      sx={{ display: "block", textAlign: "center", mb: 0.25 }}
-    >
-      {label}
-    </Typography>
+    <Tooltip title={tooltip ?? ""}>
+      <Typography
+        variant="caption"
+        color={color}
+        sx={{
+          display: "block",
+          textAlign: "center",
+          mb: 0.25,
+          fontWeight: color === "text.secondary" ? undefined : 600,
+        }}
+      >
+        {label}
+      </Typography>
+    </Tooltip>
   );
 }
 
@@ -99,15 +114,20 @@ export function FilledCardSpot({
   card,
   onClear,
   disabled,
+  labelColor,
+  labelTooltip,
 }: {
   label: string;
   card: SpotCardVM;
   onClear: () => void;
   disabled?: boolean;
+  /** Highlights the label (e.g. the building's foreman, a card SPL refuses). */
+  labelColor?: string;
+  labelTooltip?: string;
 }) {
   return (
     <Box sx={{ width: SPOT_WIDTH }}>
-      <SpotLabel label={label} />
+      <SpotLabel label={label} color={labelColor} tooltip={labelTooltip} />
       <Box
         sx={{ position: "relative", display: "flex", justifyContent: "center" }}
       >

@@ -318,6 +318,7 @@ function toConfigureAssetsInput(assets: StakedAssets): ConfigureAssetsInput {
       base_pp_after_cap: c.base_pp_after_cap,
       total_harvest_pp: c.total_harvest_pp,
       terrain_boost: c.terrain_boost,
+      player: c.player,
     })),
     items: (assets.items ?? []).map((i) => ({
       uid: i.uid,

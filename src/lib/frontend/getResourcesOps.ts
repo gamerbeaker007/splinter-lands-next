@@ -1,5 +1,9 @@
 import { Resource } from "@/constants/resource/resource";
-import { effectiveBalance, EMPTY_BALANCE } from "@/lib/shared/landManagerUtils";
+import {
+  effectiveBalance,
+  EMPTY_BALANCE,
+  pooledResources,
+} from "@/lib/shared/landManagerUtils";
 import { PoolHolding } from "@/lib/shared/poolPositionUtils";
 import { ActionSummary, MakeHarvestableStrategy } from "@/types/landManager";
 import {
@@ -26,6 +30,61 @@ export interface GetResourcesResult {
   /** Amount still missing after the plan runs. */
   shortfall: ResourceNeed[];
   resolved: boolean;
+}
+
+/**
+ * A region the player holds resources in but produces nothing in (no plots):
+ * not in the production overview, yet a valid work order input region. As a
+ * Get resources target it only receives; it has nothing ready to harvest.
+ */
+export function regionWithoutProduction(region: {
+  player: string;
+  uid: string;
+  name: string;
+  number: number;
+}): SplProductionOverviewRegion {
+  return {
+    player: region.player,
+    region_uid: region.uid,
+    name: region.name || region.uid,
+    region_number: region.number,
+    plots_owned: 0,
+    dark_energy_required: 0,
+    active_worksites: 0,
+    wood_per_hr: 0,
+    wood_pp: 0,
+    wood_worksites: 0,
+    wood_ready: 0,
+    stone_per_hr: 0,
+    stone_pp: 0,
+    stone_worksites: 0,
+    stone_ready: 0,
+    iron_per_hr: 0,
+    iron_pp: 0,
+    iron_worksites: 0,
+    iron_ready: 0,
+    sps_per_hr: 0,
+    sps_pp: 0,
+    sps_worksites: 0,
+    sps_ready: 0,
+    grain_per_hr: 0,
+    grain_pp: 0,
+    grain_worksites: 0,
+    grain_ready: 0,
+    research_per_hr: 0,
+    research_pp: 0,
+    research_worksites: 0,
+    research_ready: 0,
+    aura_per_hr: 0,
+    aura_pp: 0,
+    aura_worksites: 0,
+    aura_ready: 0,
+    dark_energy_staked: 0,
+    plots_ready_to_harvest: 0,
+    last_claimed: "",
+    grain_required: 0,
+    grain_req_per_hour: 0,
+  };
 }
 
 /**
@@ -91,6 +150,11 @@ export function buildGetResourcesOps(params: {
           amount: n.amount,
         })),
       },
+      // Any pooled resource may be swapped in (GRAIN → RBAR), except the
+      // ones this order needs itself.
+      swapDonors: pooledResources(params.pools).filter(
+        (symbol) => !needs.some((n) => n.symbol === symbol)
+      ),
     }
   );
 

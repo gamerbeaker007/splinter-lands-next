@@ -3,6 +3,7 @@ import {
   BiomeModifiers,
   getBiomeModifiersFromStakingDetail,
 } from "@/lib/utils/cardUtil";
+import { buildingDefinitions } from "@/lib/shared/buildings/building-data";
 import { DeedComplete } from "@/types/deed";
 import { WorksiteType } from "@/types/planner";
 
@@ -13,14 +14,21 @@ export interface ProductionRow {
   regionNumber: number;
   regionName: string;
   rarity: string;
+  /** Terrain (deed type), e.g. "River"; "" when unsurveyed or unknown. */
+  deedType: string;
   plotStatus: string;
   magicType: string;
   tractNumber: number;
   plotNumber: number;
   /** P-{region}-{tract}-{plot}. */
   label: string;
-  /** Worksite type, "" when undeveloped. */
+  /** Worksite type or, on a building plot, the building's name; "" when undeveloped. */
   worksiteType: string;
+  /**
+   * Building plots only: the base PP the building may use (the lower of its
+   * level and foreman cap); `basePP` is already capped by it. Null on a worksite.
+   */
+  buildingBasePpCap: number | null;
   /** Produced resource symbol (e.g. GRAIN, TAX). */
   tokenSymbol: string;
   rewardsPerHour: number;
@@ -76,6 +84,7 @@ export interface RowConstruction {
 export type ProductionSortKey =
   | "label"
   | "rarity"
+  | "deedType"
   | "plotStatus"
   | "regionNumber"
   | "worksiteType"
@@ -94,6 +103,17 @@ export function worksiteLabel(worksiteType: string): string {
   return worksiteType && worksiteType.trim() !== ""
     ? worksiteType
     : "Undeveloped";
+}
+
+/** A building plot's building name ("Mill"); null on a worksite plot. */
+function buildingName(deed: DeedComplete): string | null {
+  const type = deed.buildingDetail?.building_type;
+  if (!type) return null;
+  return (
+    buildingDefinitions.find((b) => b.shorthand === type)?.name ??
+    deed.structure_type ??
+    type
+  );
 }
 
 /**
@@ -126,13 +146,18 @@ export function toProductionRow(
     regionNumber: deed.region_number,
     regionName: deed.region_name ?? "",
     rarity: (deed.rarity ?? "common").toLowerCase(),
+    deedType: deed.deed_type ?? "",
     plotStatus: deed.plot_status ?? "",
     magicType: deed.magic_type ?? "",
     tractNumber: deed.tract_number,
     plotNumber: deed.plot_number,
     label: `P-${deed.region_number}-${deed.tract_number}-${deed.plot_number}`,
     biomeModifiers: getBiomeModifiersFromStakingDetail(deed.stakingDetail),
-    worksiteType: deed.worksite_type ?? "",
+    // A building plot has no worksite record: show the building instead.
+    worksiteType: buildingName(deed) ?? deed.worksite_type ?? "",
+    buildingBasePpCap: deed.buildingDetail?.building_type
+      ? (st?.total_base_pp_cap ?? null)
+      : null,
     tokenSymbol: ws?.token_symbol ?? "",
     rewardsPerHour: ws?.rewards_per_hour ?? 0,
     netDEC: deed.productionInfo?.netDEC ?? 0,
@@ -209,6 +234,9 @@ export function sortRows(
         break;
       case "rarity":
         cmp = rarityRank(a.rarity) - rarityRank(b.rarity);
+        break;
+      case "deedType":
+        cmp = a.deedType.localeCompare(b.deedType);
         break;
       case "plotStatus":
         cmp = plotStatusRank(a.plotStatus) - plotStatusRank(b.plotStatus);

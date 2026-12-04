@@ -278,18 +278,28 @@ export function buildSetBuildingPropsOp(
 export interface PlaceWorkOrderInput {
   plotId: number;
   symbol: string;
+  /** Fractional, sent with 3 decimals. */
   qty: number;
   timeCrystals: number;
   /** Region the inputs and food are paid from. */
   sourceRegionUid: string;
-  /** Region the output is delivered to (5% transport fee when it differs from the building's). */
-  destRegionUid: string;
+  /**
+   * Region an LR output is delivered to (5% transport fee when it differs
+   * from the building's); omitted for PB items, which go to the balance.
+   */
+  destRegionUid?: string;
   /** Latest end the order may be given; SPL rejects the order when the building would finish later. */
   maxEndDate: Date;
+  /**
+   * On another player's building: the rent agreed to, in per-mille
+   * (`rent_percent × 1000`); SPL refuses the order if the owner raised it.
+   */
+  maxRentInt?: number;
 }
 
 /**
- * `sm_place_work_order` (active key): queues `qty` of `symbol` in a building.
+ * `sm_place_work_order` (active key): queues `qty` of `symbol` in a building,
+ * with the fields SPL's own Work Orders screen sends (QA fractional release).
  * Inputs, food and Time Crystals are paid up front.
  */
 export function buildPlaceWorkOrderOp(
@@ -306,10 +316,65 @@ export function buildPlaceWorkOrderOp(
         plot_id: input.plotId,
         time_crystals: input.timeCrystals,
         symbol: input.symbol,
-        qty: input.qty,
+        qty: Number(input.qty.toFixed(3)),
         source_region_uid: input.sourceRegionUid,
-        dest_region_uid: input.destRegionUid,
+        ...(input.destRegionUid
+          ? { dest_region_uid: input.destRegionUid }
+          : {}),
         max_end_date: input.maxEndDate.toISOString(),
+        ...(input.maxRentInt !== undefined
+          ? { max_rent_int: input.maxRentInt }
+          : {}),
+        app: APP,
+        n: generateNonce(),
+      }),
+    },
+  ];
+}
+
+/**
+ * `sm_speed_up_work_order` (active key, it spends Time Crystals): pays part
+ * or all of one of the player's own unfinished orders. It still can't end
+ * before the order ahead of it.
+ */
+export function buildSpeedUpWorkOrderOp(
+  username: string,
+  input: { workOrderId: number; timeCrystals: number }
+): [string, object] {
+  return [
+    "custom_json",
+    {
+      required_auths: [username],
+      required_posting_auths: [],
+      id: "sm_speed_up_work_order",
+      json: JSON.stringify({
+        work_order_id: input.workOrderId,
+        time_crystals: input.timeCrystals,
+        app: APP,
+        n: generateNonce(),
+      }),
+    },
+  ];
+}
+
+/**
+ * `sm_claim_work_orders` (posting key; orders can't be claimed one by one).
+ * Default: claims every finished order the player placed, on any building.
+ * `buildingMode`: settles every finished order on the player's own buildings,
+ * whoever placed it (frees the queue of renters' orders).
+ */
+export function buildClaimWorkOrdersOp(
+  username: string,
+  { buildingMode = false }: { buildingMode?: boolean } = {}
+): [string, object] {
+  return [
+    "custom_json",
+    {
+      required_auths: [],
+      required_posting_auths: [username],
+      id: "sm_claim_work_orders",
+      json: JSON.stringify({
+        ...(buildingMode ? { bldg_mode: 1 } : {}),
         app: APP,
         n: generateNonce(),
       }),

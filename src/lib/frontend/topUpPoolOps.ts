@@ -5,7 +5,7 @@ import {
   computeResourceToDec,
   computeResourceToResource,
   computeSwapAmounts,
-  poolFor,
+  decPerResource,
 } from "@/lib/shared/landManagerUtils";
 import {
   buildAddLiquidityOp,
@@ -185,15 +185,6 @@ interface StrategyOutcome {
 type StrategyResult = StrategyOutcome | string;
 
 // ── shared helpers ───────────────────────────────────────────────────────────
-
-/** Spot DEC-per-resource ratio — the "equal value" rate for a deposit. */
-function decPerResource(pools: SplLandPool[], symbol: string): number {
-  const pool = poolFor(pools, symbol);
-  if (!pool) return 0;
-  const resourceQty = Number.parseFloat(pool.resource_quantity);
-  if (resourceQty <= 0) return 0;
-  return Number.parseFloat(pool.dec_quantity) / resourceQty;
-}
 
 function storedIn(
   projection: Projection,

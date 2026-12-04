@@ -2,6 +2,7 @@ import {
   computeDecNeededForAddLiquidity,
   computeDecNeededForResource,
   computeSwapAmounts,
+  pooledResources,
 } from "@/lib/shared/landManagerUtils";
 import {
   computePoolHolding,
@@ -9,7 +10,6 @@ import {
   MIN_SHARES_OUT,
   sharesFractionForResource,
 } from "@/lib/shared/poolPositionUtils";
-import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import {
   CustomPlanRowDraft,
   CustomPlanRowValidation,
@@ -26,7 +26,8 @@ interface PoolLedgerEntry {
   usedFraction: number;
 }
 
-const MIN_EXECUTABLE_ACTION_AMOUNT = 10;
+/** Smallest transfer, pool or swap SPL accepts; smaller amounts are skipped. */
+const MIN_EXECUTABLE_ACTION_AMOUNT = 1;
 
 function emptyRowValidation(
   error: string | null = null
@@ -73,11 +74,8 @@ export function buildLedger(
 ): RegionBalanceLedger {
   const ledger: RegionBalanceLedger = new Map();
   for (const [regionUid, symbolMap] of Object.entries(balances)) {
-    const inner = new Map<string, number>();
-    for (const sym of REGIONAL_RESOURCES) {
-      inner.set(sym, symbolMap[sym] ?? 0);
-    }
-    ledger.set(regionUid, inner);
+    // Every symbol the region holds: anything with a pool can be moved.
+    ledger.set(regionUid, new Map(Object.entries(symbolMap)));
   }
   return ledger;
 }
@@ -100,7 +98,6 @@ function ledgerCredit(
   let inner = ledger.get(regionUid);
   if (!inner) {
     inner = new Map<string, number>();
-    for (const sym of REGIONAL_RESOURCES) inner.set(sym, 0);
     ledger.set(regionUid, inner);
   }
   const current = inner.get(symbol) ?? 0;
@@ -227,7 +224,11 @@ function initPoolLedger(
   poolPositions: Record<string, SplPlayerPoolPosition>
 ): Map<string, PoolLedgerEntry> {
   const map = new Map<string, PoolLedgerEntry>();
-  for (const symbol of REGIONAL_RESOURCES) {
+  const symbols = new Set([
+    ...pooledResources(pools),
+    ...Object.keys(poolPositions),
+  ]);
+  for (const symbol of symbols) {
     const holding = computePoolHolding(poolPositions[symbol], pools);
     map.set(symbol, {
       unlockedResource: holding.unlockedResource,

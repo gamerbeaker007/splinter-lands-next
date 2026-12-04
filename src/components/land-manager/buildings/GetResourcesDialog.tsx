@@ -7,8 +7,10 @@ import { formatInt } from "@/lib/formatters";
 import {
   buildGetResourcesOps,
   type GetResourcesResult,
+  regionWithoutProduction,
   type ResourceNeed,
 } from "@/lib/frontend/getResourcesOps";
+import { getOwnedResources } from "@/lib/frontend/land-buildings-data";
 import {
   getBulkRegionData,
   getDecBalance,
@@ -17,7 +19,6 @@ import {
   getProductionOverview,
   invalidatePlayerRegionCaches,
 } from "@/lib/frontend/land-data";
-import { KeychainKeyTypes } from "@/lib/frontend/splBroadcast";
 import { computePoolHolding } from "@/lib/shared/poolPositionUtils";
 import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import type { MakeHarvestableStrategy } from "@/types/landManager";
@@ -62,16 +63,20 @@ export default function GetResourcesDialog({
   const plan = useAsyncData(
     `get-resources|${regionUid}|${needKey}|${strategies.join(",")}`,
     async () => {
-      const { regions, error } = await getProductionOverview();
-      if (error) throw new Error(error);
-      if (!regions.some((r) => r.region_uid === regionUid)) {
-        throw new Error("Could not load the region of this building.");
-      }
-      const uids = regions.map((r) => r.region_uid);
+      const overview = await getProductionOverview();
+      if (overview.error) throw new Error(overview.error);
+      // The production regions are the donors; a target region the player
+      // only holds resources in (no plots) is added as a receiver, its
+      // balance read from the owned-resources call.
+      const uids = overview.regions.map((r) => r.region_uid);
+      const isProductionRegion = uids.includes(regionUid);
       const usesPool = strategies.includes("pool");
-      const [{ harvestable, balances }, dec, { pools }, positions] =
+      const [{ harvestable, balances }, owned, dec, { pools }, positions] =
         await Promise.all([
           getBulkRegionData(uids, true),
+          isProductionRegion
+            ? null
+            : getOwnedResources([...new Set(needs.map((n) => n.symbol))], true),
           getDecBalance(username),
           getLandPools(),
           usesPool
@@ -87,6 +92,23 @@ export default function GetResourcesDialog({
               )
             : Promise.resolve({}),
         ]);
+      const regions = owned
+        ? [
+            ...overview.regions,
+            regionWithoutProduction({
+              player: username,
+              uid: regionUid,
+              name:
+                owned.regions.find((r) => r.uid === regionUid)?.name ??
+                regionUid,
+              number:
+                owned.regions.find((r) => r.uid === regionUid)?.number ?? 0,
+            }),
+          ]
+        : overview.regions;
+      const storedBalances = owned
+        ? { ...balances, [regionUid]: owned.balances[regionUid] ?? {} }
+        : balances;
       const poolHoldings = Object.fromEntries(
         Object.entries(positions).map(([symbol, position]) => [
           symbol,
@@ -102,7 +124,7 @@ export default function GetResourcesDialog({
         needs,
         regions,
         harvestableMap: harvestable,
-        storedBalances: balances,
+        storedBalances,
         strategies,
         decBalance: dec,
         pools,
@@ -114,7 +136,7 @@ export default function GetResourcesDialog({
   const result = plan.data;
   const planRef = useRef<GetResourcesResult | null>(null);
 
-  const tx = useTxBroadcast(username, KeychainKeyTypes.active, (opTxIds) => {
+  const tx = useTxBroadcast(username, (opTxIds) => {
     const current = planRef.current;
     if (current) {
       void recordMakeHarvestableLog(username, current.actions, opTxIds).catch(

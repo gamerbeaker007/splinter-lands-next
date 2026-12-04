@@ -38,6 +38,8 @@ export type PlayerLandCard = {
   onLand: boolean;
   /** Owned by the player (not delegated in from another account). */
   owned: boolean;
+  /** The account that owns the card (`player`); differs when delegated in or rented. */
+  owner: string;
   /** is listed on the market */
   isListed: boolean;
   /** Delegated out to another account. */

@@ -366,6 +366,16 @@ const PARSERS: Record<
     (data) => ({ data }),
     "Work order failed"
   ),
+  speed_up_work_order: nested(
+    "speed_up_work_order",
+    (data) => ({ data }),
+    "Speed up failed"
+  ),
+  claim_work_orders: nested(
+    "claim_work_orders",
+    (data) => ({ data }),
+    "Claim work orders failed"
+  ),
   // top-level ops (direct)
   market_rent: direct(
     "market_rent",

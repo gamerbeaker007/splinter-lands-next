@@ -15,6 +15,7 @@ import {
   computeInputForDesiredOutput,
   computeSwapAmounts,
   CostEntry,
+  decPerResource,
   EMPTY_BALANCE,
   poolFor,
 } from "@/lib/shared/landManagerUtils";
@@ -76,6 +77,10 @@ const floor3 = (value: number): number => Math.floor(value * 1000) / 1000;
  */
 const MIN_POOL_WITHDRAWAL = 1;
 
+// Conservative floor for resource-to-resource swaps: SPL rejected a 0.001
+// input as too small. Do not round up valuable donors just to reach the floor.
+const MIN_RESOURCE_SWAP_INPUT = 1;
+
 interface Ctx {
   username: string;
   pools: SplLandPool[];
@@ -101,6 +106,8 @@ interface Ctx {
   // (consumption minus own production). Empty when no overviews were supplied,
   // in which case the margin falls back to DEFICIT_BUFFER / MIN_TOPUP_MARGIN.
   driftPerHour: Record<string, Record<string, number>>;
+  /** See `BuildMakeHarvestableOptions.swapDonors`; null = produced resources by units. */
+  swapDonors: string[] | null;
 }
 
 /**
@@ -396,10 +403,18 @@ function trySwap(
 ): boolean {
   let bestSource: SplProductionOverviewRegion | null = null;
   let bestSymbol = "";
-  let bestSurplus = 0;
+  let bestInput = 0;
+  let bestScore = 0;
+  let tooSmall = false;
+  const donors = ctx.swapDonors ?? REGIONAL_RESOURCES;
+  // Units when only produced resources may be spent (unchanged harvest
+  // behaviour); DEC value when any pooled resource may, so 50 bars never lose
+  // to 60 GRAIN.
+  const score = (symbol: string, surplus: number): number =>
+    ctx.swapDonors ? surplus * decPerResource(ctx.pools, symbol) : surplus;
 
   for (const source of ctx.regions) {
-    for (const sym of REGIONAL_RESOURCES) {
+    for (const sym of donors) {
       if (sym === cost.symbol) continue;
       if (!poolFor(ctx.pools, sym) || !poolFor(ctx.pools, cost.symbol))
         continue;
@@ -412,28 +427,43 @@ function trySwap(
         (ctx.working[source.region_uid][sym] ?? 0) - srcCost;
       const stored = ctx.stored[source.region_uid][sym] ?? 0;
       const surplus = Math.min(stored, effectiveSurplus);
-      if (surplus > bestSurplus) {
+      if (surplus <= 0) continue;
+      const neededIn = computeInputForDesiredOutput(
+        ctx.pools,
+        sym,
+        cost.symbol,
+        deficit * SLIPPAGE_HEADROOM
+      );
+      // Round up the required input and down the available balance.
+      const inAmount = Math.min(ceil3(neededIn), floor3(surplus));
+      if (!Number.isFinite(inAmount)) {
+        ctx.log.push(`  - Swap: invalid ${sym} quote or surplus`);
+        continue;
+      }
+      if (inAmount < MIN_RESOURCE_SWAP_INPUT) {
+        tooSmall = true;
+        continue;
+      }
+      const value = score(sym, surplus);
+      if (value > bestScore) {
         bestSource = source;
         bestSymbol = sym;
-        bestSurplus = surplus;
+        bestInput = inAmount;
+        bestScore = value;
       }
     }
   }
 
-  if (!bestSource || !bestSymbol || bestSurplus <= 0) {
-    ctx.log.push(`  - Swap: no surplus resource found`);
+  if (!bestSource || !bestSymbol) {
+    ctx.log.push(
+      tooSmall
+        ? `  - Swap: no suitable surplus with a swap input of at least ${MIN_RESOURCE_SWAP_INPUT} unit`
+        : `  - Swap: no surplus resource found`
+    );
     return false;
   }
 
-  const neededIn = computeInputForDesiredOutput(
-    ctx.pools,
-    bestSymbol,
-    cost.symbol,
-    deficit * SLIPPAGE_HEADROOM
-  );
-  // Round the input UP: rounding to nearest can shave the margin back off on
-  // small trades, which is exactly the case that was landing short.
-  const inAmount = Math.min(ceil3(neededIn), floor3(bestSurplus));
+  const inAmount = bestInput;
   const received = commitSwap(
     ctx,
     bestSource.region_uid,
@@ -589,6 +619,14 @@ export interface BuildMakeHarvestableOptions {
    * flow, whose needs are fixed amounts of whatever its recipe consumes.
    */
   costOverrides?: Record<string, CostEntry[]>;
+  /**
+   * The resources a swap may spend, best DEC value first. Omitted (harvest
+   * top-ups), only the produced resources may be spent, largest surplus in
+   * units first, so a top-up never trades away crafted resources (bars,
+   * planks, foods) meant for work orders. The work-order flow passes every
+   * pooled resource (`pooledResources`).
+   */
+  swapDonors?: string[];
 }
 
 export function buildMakeHarvestableOps(
@@ -601,7 +639,7 @@ export function buildMakeHarvestableOps(
   pools: SplLandPool[],
   options: BuildMakeHarvestableOptions = {}
 ): { ops: [string, object][]; log: string[]; actions: ActionSummary[] } {
-  const { onlyRegionUids, overviews, costOverrides } = options;
+  const { onlyRegionUids, overviews, costOverrides, swapDonors } = options;
   const ctx: Ctx = {
     username,
     pools,
@@ -631,6 +669,7 @@ export function buildMakeHarvestableOps(
     actions: [],
     holdings: balances.poolHoldings ?? {},
     usedPoolFraction: {},
+    swapDonors: swapDonors ?? null,
     driftPerHour: Object.fromEntries(
       visibleRegions.map((r) => [
         r.region_uid,

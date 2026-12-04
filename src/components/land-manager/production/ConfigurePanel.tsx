@@ -19,6 +19,15 @@ import {
   determineProductionBoost,
 } from "@/lib/frontend/utils/plannerCalcs";
 import { CalculationUnavailableError } from "@/lib/shared/costCalc";
+import { checkBuildingBasePp } from "@/lib/shared/buildings/foreman";
+import {
+  buildingRulesApply,
+  buildingStakeIssues,
+  effectiveBuildingPp,
+  isBorrowedCard,
+  projectWorkOrderPp,
+} from "@/lib/shared/buildings/building-staking-rules";
+import { getDecBalance } from "@/lib/frontend/land-data";
 import { DeedComplete } from "@/types/deed";
 import {
   cardFoilOptions,
@@ -235,6 +244,13 @@ interface Props {
   building?: boolean;
   /** Worker slots to offer (from the building level); shown 5 per row. */
   maxWorkers?: number;
+  /** Base PP the building level can use; enables the foreman check. */
+  basePpCap?: number;
+  /**
+   * The building's production now (`work_order_pp`) and the lowest it may
+   * drop to for other players' queued orders (0 when there are none).
+   */
+  workOrderPp?: { current: number; minAllowed: number };
 }
 
 export default function ConfigurePanel({
@@ -246,8 +262,12 @@ export default function ConfigurePanel({
   onSaved,
   building: buildingProp = false,
   maxWorkers,
+  basePpCap,
+  workOrderPp,
 }: Props) {
   const building = buildingProp || isFinishedBuilding(deed);
+  // Also while a building is constructed or removed again (SPL's rules).
+  const buildingRules = building || buildingRulesApply(deed);
   // Buildings offer every slot the API allows (up to 50), shown 5 per row.
   const slotCount = building
     ? Math.max(
@@ -263,14 +283,19 @@ export default function ConfigurePanel({
     loading,
     error,
   } = useAsyncData(
-    `${deed.deed_uid}|${deed.region_number}|${reloadKey}`,
+    `${deed.deed_uid}|${deed.region_number}|${reloadKey}|${buildingRules}`,
     async () => {
-      const [plotData, regionData] = await Promise.all([
+      const [plotData, regionData, decBalance] = await Promise.all([
         getPlotConfigureData(deed.deed_uid),
         getRegionStakedDEC().catch(() => null),
+        // A building plot stakes extra DEC from the balance (or SPL refuses).
+        buildingRules
+          ? getDecBalance(username).catch(() => null)
+          : Promise.resolve(null),
       ]);
       return {
         plotData,
+        decBalance,
         regionDEC:
           regionData?.regions.find(
             (r) => r.region_number === deed.region_number
@@ -427,6 +452,15 @@ export default function ConfigurePanel({
     ...workerSlots.filter(Boolean).map((w) => (w as SpotCardVM).uid),
     ...(staged.runi ? [staged.runi.uid] : []),
   ];
+  // Buildings use base PP only up to the lower of the level's and the
+  // foreman's cap, and nothing at all without a foreman.
+  const basePpCheck =
+    building && basePpCap !== undefined
+      ? checkBuildingBasePp(
+          workerSlots.filter((w): w is SpotCardVM => w !== null),
+          basePpCap
+        )
+      : null;
   const changeInput = diffStagedConfig(data, staged);
   const hasChanges = stagedHasChanges(changeInput);
   const busy = actions.busy;
@@ -617,6 +651,33 @@ export default function ConfigurePanel({
           )} DEC.`
       : null;
 
+  // SPL's building staking rules (`building-staking-rules.ts`): what it would
+  // refuse is shown and blocks Save.
+  const currentBasePpCheck =
+    building && basePpCap !== undefined
+      ? checkBuildingBasePp(data.workers, basePpCap)
+      : null;
+  const nextWorkOrderPp =
+    workOrderPp && projection && basePpCheck && currentBasePpCheck
+      ? projectWorkOrderPp(
+          workOrderPp.current,
+          effectiveBuildingPp(projection.current.boostedPP, currentBasePpCheck),
+          effectiveBuildingPp(projection.next.boostedPP, basePpCheck)
+        )
+      : null;
+  const stakeIssues = buildingRules
+    ? buildingStakeIssues({
+        player: username,
+        cards: workerSlots.filter((w): w is SpotCardVM => w !== null),
+        hasRuni: !!staged.runi,
+        minAllowedPp: workOrderPp?.minAllowed ?? 0,
+        currentPp: workOrderPp?.current ?? null,
+        nextPp: nextWorkOrderPp,
+        extraDecNeeded: Math.max(0, decStakeNeededDelta),
+        decBalance: loaded?.decBalance ?? null,
+      })
+    : [];
+
   const showRationLitWarning =
     projection?.next.rationingLite && (projection?.next.basePP ?? 0) > 20_000
       ? `Warning: Your base PP will exceed 20,000 with Rationing Lite.
@@ -642,11 +703,36 @@ export default function ConfigurePanel({
       })()
     : [];
 
+  // On a building, the card that sets the base PP cap is the foreman; a
+  // delegated or rented card is flagged (SPL refuses it there).
+  const borrowedHere = (w: SpotCardVM) =>
+    buildingRules && isBorrowedCard(w, username);
+  const workerLabel = (w: SpotCardVM, i: number) =>
+    borrowedHere(w)
+      ? "Not allowed"
+      : basePpCheck?.foreman === w
+        ? "Foreman"
+        : `Worker ${i + 1}`;
+  const workerLabelColor = (w: SpotCardVM) =>
+    borrowedHere(w)
+      ? "error.main"
+      : basePpCheck?.foreman === w
+        ? "primary.main"
+        : undefined;
+  const workerLabelTooltip = (w: SpotCardVM) =>
+    borrowedHere(w)
+      ? `Delegated or rented (owner ${w.owner}): can't be used on a building plot.`
+      : basePpCheck?.foreman === w
+        ? `Foreman: lets the building use up to ${formatInt(basePpCheck.foremanCap)} base PP.`
+        : undefined;
+
   const renderWorker = (w: (typeof workerSlots)[number], i: number) => (
     <Stack key={`worker-${i}`} spacing={0.35} alignItems="center">
       {w ? (
         <FilledCardSpot
-          label={`Worker ${i + 1}`}
+          label={workerLabel(w, i)}
+          labelColor={workerLabelColor(w)}
+          labelTooltip={workerLabelTooltip(w)}
           card={w}
           disabled={busy}
           onClear={() => clearWorker(i)}
@@ -724,8 +810,8 @@ export default function ConfigurePanel({
           )}
         </Stack>
 
-        {/* Runi */}
-        {!building && (
+        {/* Runi (on a building only to remove one: SPL refuses it there) */}
+        {(!building || staged.runi) && (
           <Stack spacing={0.35} alignItems="center">
             {staged.runi ? (
               <FilledCardSpot
@@ -861,12 +947,33 @@ export default function ConfigurePanel({
         )
       )}
 
+      {basePpCheck && basePpCheck.basePp > 0 && (
+        <Alert
+          severity={
+            basePpCheck.foremanCap === 0
+              ? "error"
+              : basePpCheck.wasted > 0
+                ? "warning"
+                : "info"
+          }
+          sx={{ mb: 1.5 }}
+        >
+          {basePpCheck.foremanCap === 0
+            ? "No foreman: a building without a card with Land abilities produces 0 PP."
+            : `Base PP ${formatInt(basePpCheck.basePp)} / cap ${formatInt(basePpCheck.cap)} ` +
+              `(level ${formatInt(basePpCheck.levelCap)}, foreman ${basePpCheck.foreman?.name} ${formatInt(basePpCheck.foremanCap)}).` +
+              (basePpCheck.wasted > 0
+                ? ` ${formatInt(basePpCheck.wasted)} base PP is above the cap and not used.`
+                : "")}
+        </Alert>
+      )}
+
       <Stack direction="row" gap={1} alignItems="center">
         <Button
           variant="contained"
           size="small"
           onClick={handleSave}
-          disabled={!hasChanges || busy}
+          disabled={!hasChanges || busy || stakeIssues.length > 0}
         >
           {busy ? "Saving…" : "Save"}
         </Button>
@@ -883,6 +990,17 @@ export default function ConfigurePanel({
           </Typography>
         )}
       </Stack>
+
+      {stakeIssues.length > 0 && (
+        <Alert severity="error" sx={{ mt: 0.75 }}>
+          SPL would refuse this change:
+          <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+            {stakeIssues.map((issue) => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </Box>
+        </Alert>
+      )}
 
       {shortfallWarningMessage && (
         <Alert severity="warning" sx={{ mt: 0.75 }}>
@@ -1236,6 +1354,7 @@ export default function ConfigurePanel({
           username={username}
           emptySlots={emptyWorkerSlots}
           excludeUids={excludeUids}
+          buildingRules={buildingRules}
           onClose={() => setWorkerOpen(false)}
           onConfirm={handleWorkerConfirm}
         />

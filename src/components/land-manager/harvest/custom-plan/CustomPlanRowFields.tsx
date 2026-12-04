@@ -2,7 +2,6 @@
 
 import { renderResourceIcon } from "@/components/ui/resource/Resource";
 import { Resource } from "@/constants/resource/resource";
-import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import {
   CUSTOM_PLAN_ACTION_LABELS,
   CustomPlanActionType,
@@ -192,17 +191,21 @@ function ResourceLabel({ symbol }: { symbol: string }) {
 function ResourceSelect({
   label,
   value,
+  options: all,
   exclude,
   onChange,
   disabled,
 }: {
   label: string;
   value: string;
+  options: string[];
   exclude?: string;
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
-  const options = REGIONAL_RESOURCES.filter((r) => r !== exclude);
+  const options = all.filter((r) => r !== exclude);
+  // A saved plan may name a resource whose pool isn't loaded (yet).
+  if (value && !options.includes(value)) options.push(value);
   return (
     <FormControl size="small" sx={{ minWidth: 130 }} disabled={disabled}>
       <InputLabel>{label}</InputLabel>
@@ -252,6 +255,8 @@ function AmountToggle({
 interface Props {
   draft: CustomPlanRowDraft;
   regions: SplProductionOverviewRegion[];
+  /** Every resource with a liquidity pool (`pooledResources`). */
+  resources: string[];
   onChange: (updated: Partial<CustomPlanRowDraft>) => void;
 }
 
@@ -259,6 +264,7 @@ interface Props {
 export default function CustomPlanRowFields({
   draft,
   regions,
+  resources,
   onChange,
 }: Props) {
   const actionType = draft.action_type as CustomPlanActionType | "";
@@ -318,6 +324,7 @@ export default function CustomPlanRowFields({
             key={field.key}
             label={field.label}
             value={draft[field.key]}
+            options={resources}
             exclude={
               field.excludeFromResource ? draft.from_resource : undefined
             }

@@ -73,6 +73,7 @@ export function toPlayerLandCards(
         onWagon: card.wagon_uid !== null,
         onLand: card.stake_plot != null && card.stake_end_date == null,
         owned: card.player === player,
+        owner: card.player,
         delegated: card.delegated_to != null,
         landCooldownDate: card.stake_end_date ?? null,
         survivalDate: card.survival_date ?? null,

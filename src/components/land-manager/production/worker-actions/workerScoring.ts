@@ -81,6 +81,7 @@ export function scoreLandCard(
       card.subElement
     ),
     fromChain: false,
+    owner: card.owner,
     onWagon: card.onWagon,
     inSet: card.inSet,
     isListed: card.isListed && card.owned, // only show listed if owned (not delegated)

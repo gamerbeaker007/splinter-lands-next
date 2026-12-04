@@ -24,6 +24,7 @@ import {
   Button,
   capitalize,
   Checkbox,
+  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -43,6 +44,10 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SpotCardVM } from "../productionConfigTypes";
 import { scoreLandCard } from "./workerScoring";
+import {
+  foremanCapLabel,
+  isBorrowedCard,
+} from "@/lib/shared/buildings/building-staking-rules";
 import { useAppTheme } from "@/lib/frontend/context/ThemeSetup";
 
 type WorkerSortKey =
@@ -161,6 +166,11 @@ interface Props {
   emptySlots: number;
   /** Card UIDs to exclude (already staged on this plot / staged elsewhere). */
   excludeUids: string[];
+  /**
+   * The plot has, builds or removes a building: delegated and rented cards
+   * can't be picked, and cards that can be the foreman are marked.
+   */
+  buildingRules?: boolean;
   onClose: () => void;
   onConfirm: (picks: SpotCardVM[]) => void;
 }
@@ -169,13 +179,19 @@ function isLandSelectable(
   card: SpotCardVM,
   isSelected: boolean,
   selected: number,
-  emptySlots: number
+  emptySlots: number,
+  noBorrowedFor: string | null
 ): {
   valid: boolean;
   reason: string;
 } {
   // Check if the card's set is valid for this deed.
-  if (card.inSet) {
+  if (noBorrowedFor !== null && isBorrowedCard(card, noBorrowedFor)) {
+    return {
+      valid: false,
+      reason: "Delegated or rented: can't be used on a building plot",
+    };
+  } else if (card.inSet) {
     return { valid: false, reason: "Card is part of set" };
   } else if (card.onWagon) {
     return { valid: false, reason: "Card is on wagon" };
@@ -194,6 +210,7 @@ export default function WorkerSelectDialog({
   username,
   emptySlots,
   excludeUids,
+  buildingRules = false,
   onClose,
   onConfirm,
 }: Props) {
@@ -422,7 +439,8 @@ export default function WorkerSelectDialog({
                           r,
                           isSelected,
                           selected.size,
-                          emptySlots
+                          emptySlots,
+                          buildingRules ? username : null
                         );
                         const disabled = !valid;
                         return (
@@ -454,6 +472,15 @@ export default function WorkerSelectDialog({
                               <Typography variant="body2" noWrap>
                                 {r.name}
                               </Typography>
+                              {buildingRules && foremanCapLabel(r) && (
+                                <Chip
+                                  size="small"
+                                  color="primary"
+                                  variant="outlined"
+                                  label={foremanCapLabel(r)}
+                                  sx={{ height: 18, fontSize: 10 }}
+                                />
+                              )}
                             </TableCell>
                             <TableCell sx={{ textTransform: "capitalize" }}>
                               <Avatar

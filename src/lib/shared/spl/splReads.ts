@@ -18,7 +18,13 @@ import type {
   SplRegionOverviewData,
   SplRegionOverviewResponse,
 } from "@/types/spl/landManager";
-import type { SplBuildingWorkOrders } from "@/types/spl/buildingWorkOrders";
+import type {
+  SplBuildingCandidates,
+  SplOwnedResource,
+  SplBuildingPlot,
+  SplBuildingWorkOrders,
+  SplDeedSummary,
+} from "@/types/spl/buildingWorkOrders";
 import type { SplLandPool, SplPlayerPoolPosition } from "@/types/spl/landPools";
 import type { SplMarketListing } from "@/types/spl/marketListing";
 import type { SplPlayerAuthorities } from "@/types/spl/playerAuthorities";
@@ -409,6 +415,83 @@ export function createSplReads(get: SplGet) {
     };
   }
 
+  /**
+   * One deed by plot id (the raw SPL deed; `SplDeedSummary` types the part
+   * the buildings views use). Null when SPL doesn't know the plot.
+   */
+  async function fetchDeed<T = SplDeedSummary>(
+    plotId: number
+  ): Promise<T | null> {
+    const data = vapiData(await get("vapi", SPL_VAPI.LAND_DEED(plotId)));
+    return (data as T | undefined) ?? null;
+  }
+
+  /** Every region where the player holds `resource` (amount may be 0). */
+  async function fetchOwnedResource(
+    player: string,
+    resource: string
+  ): Promise<SplOwnedResource[]> {
+    const data = vapiData(
+      await get("vapi", SPL_VAPI.LAND_RESOURCES_OWNED, {
+        params: { player, resource },
+      })
+    );
+    return Array.isArray(data) ? (data as SplOwnedResource[]) : [];
+  }
+
+  /**
+   * Buildings that can make `quantity` × `itemSymbol` for `player`, soonest
+   * done first. Booleans go as `1` (SPL ignores `true`); `affinity` is left
+   * out (unclear, it nulls the result).
+   */
+  async function fetchBuildingCandidates(query: {
+    player: string;
+    itemSymbol: string;
+    quantity: number;
+    regionUid?: string;
+    mineOnly?: boolean;
+    othersOnly?: boolean;
+  }): Promise<SplBuildingCandidates> {
+    const params: Record<string, string | number> = {
+      player: query.player,
+      item_symbol: query.itemSymbol,
+      quantity: query.quantity,
+      sort_by_soonest: 1,
+    };
+    if (query.regionUid) params.region_uid = query.regionUid;
+    if (query.mineOnly) params.is_mine_only = 1;
+    if (query.othersOnly) params.is_others_only = 1;
+    const data = vapiData(
+      await get("vapi", SPL_VAPI.LAND_BUILDING_CANDIDATES, { params })
+    ) as Partial<SplBuildingCandidates> | null | undefined;
+    // An item no building makes comes back as `data: null`.
+    return {
+      total_candidates: data?.total_candidates ?? 0,
+      time_crystal_value: data?.time_crystal_value ?? 0,
+      buildings: Array.isArray(data?.buildings) ? data.buildings : [],
+    };
+  }
+
+  async function fetchBuildingPlot(plotId: number): Promise<SplBuildingPlot> {
+    const data = vapiData(
+      await get("vapi", SPL_VAPI.LAND_BUILDING_PLOT(plotId))
+    ) as Partial<SplBuildingPlot> | undefined;
+    if (!data) throw new Error(INVALID);
+    const current = data.current_building ?? null;
+    return {
+      construction: data.construction ?? null,
+      current_building: current && {
+        ...current,
+        specializations: Array.isArray(current.specializations)
+          ? current.specializations
+          : [],
+        work_orders: Array.isArray(current.work_orders)
+          ? current.work_orders
+          : [],
+      },
+    };
+  }
+
   async function fetchStakedAssets(deedUid: string): Promise<StakedAssets> {
     const data = vapiData(
       await get("vapi", SPL_VAPI.LAND_STAKED_ASSETS(deedUid))
@@ -708,25 +791,35 @@ export function createSplReads(get: SplGet) {
   }
 
   /**
-   * The player's liquidity position in ONE resource pool. The endpoint returns
-   * two `single` entries: `DEC-<RESOURCE>` (total LP shares) and
-   * `VESTING-<RESOURCE>` (shares still inside the 30-day lock).
+   * The player's LP position in every pool, keyed by resource symbol, in one
+   * read. `positions` holds `DEC-<RESOURCE>` (total LP shares); `vestings`
+   * holds `VESTING-<RESOURCE>` (shares still inside the 30-day lock) where SPL
+   * sends it (QA does, production has no vesting yet, so 0).
    */
-  async function fetchPlayerResourcePoolPosition(
-    player: string,
-    symbol: string
-  ): Promise<SplPlayerPoolPosition> {
+  async function fetchPlayerPoolPositions(
+    player: string
+  ): Promise<Record<string, SplPlayerPoolPosition>> {
     const data = vapiData(
-      await get("vapi", SPL_VAPI.LAND_LIQUIDITY_POOL(player, symbol))
-    ) as { single?: { token: string; balance: number | string }[] } | null;
-    const single = data?.single ?? [];
-    const balanceOf = (token: string): number =>
-      Number(single.find((s) => s.token === token)?.balance ?? 0) || 0;
-    return {
-      symbol,
-      shares: balanceOf(`DEC-${symbol}`),
-      vestingShares: balanceOf(`VESTING-${symbol}`),
-    };
+      await get("vapi", SPL_VAPI.LAND_LIQUIDITY_POOLS_WITH_VESTING(player))
+    ) as {
+      all?: {
+        positions?: { token: string; balance: number | string | null }[];
+        vestings?: { token: string; balance: number | string | null }[];
+      };
+    } | null;
+    if (!data?.all) throw new Error(INVALID);
+    const out: Record<string, SplPlayerPoolPosition> = {};
+    const entry = (symbol: string) =>
+      (out[symbol] ??= { symbol, shares: 0, vestingShares: 0 });
+    for (const { token, balance } of data.all.positions ?? []) {
+      if (!token.startsWith("DEC-")) continue;
+      entry(token.slice(4)).shares = Number(balance ?? 0) || 0;
+    }
+    for (const { token, balance } of data.all.vestings ?? []) {
+      if (!token.startsWith("VESTING-")) continue;
+      entry(token.slice(8)).vestingShares = Number(balance ?? 0) || 0;
+    }
+    return out;
   }
 
   async function fetchLandResourcesPools(): Promise<SplLandPool[]> {
@@ -801,6 +894,10 @@ export function createSplReads(get: SplGet) {
     fetchLastBlock,
     fetchRegionDataPlayer,
     fetchBuildingWorkOrders,
+    fetchBuildingPlot,
+    fetchBuildingCandidates,
+    fetchOwnedResource,
+    fetchDeed,
     fetchStakedAssets,
     fetchTaxes,
     fetchAllDeedProjects,
@@ -813,7 +910,7 @@ export function createSplReads(get: SplGet) {
     fetchAvailableStakeCards,
     fetchPlayerLiquidity,
     fetchPlayerPoolInfo,
-    fetchPlayerResourcePoolPosition,
+    fetchPlayerPoolPositions,
     fetchLandResourcesPools,
     fetchProductionOverview,
     fetchSplHarvestableResources,

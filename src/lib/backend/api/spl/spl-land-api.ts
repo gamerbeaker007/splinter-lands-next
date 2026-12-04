@@ -53,13 +53,9 @@ export async function fetchRegionData(region: number) {
 }
 
 export async function fetchDeedUid(plotId: number) {
-  const url = SPL_VAPI.LAND_DEED(plotId);
-  const res = await splLandClient.get(url);
-
-  const data = res.data?.data;
-  if (!data) throw new NotFoundError(`Plot ${plotId} not found`);
-
-  return data as Deed;
+  const deed = await splServerReads.fetchDeed<Deed>(plotId);
+  if (!deed) throw new NotFoundError(`Plot ${plotId} not found`);
+  return deed;
 }
 
 export async function fetchResourceSupply(resource: string) {

@@ -3,7 +3,11 @@ import {
   calculatePriceImpact,
   calculatePriceImpactInverse,
 } from "@/lib/shared/priceUtils";
-import { TRADE_HUB_FEE, TRADE_HUB_FEE_PER_HOP } from "@/lib/shared/statics";
+import {
+  REGIONAL_RESOURCES,
+  TRADE_HUB_FEE,
+  TRADE_HUB_FEE_PER_HOP,
+} from "@/lib/shared/statics";
 import { SplHarvestableResource } from "@/types/spl/landManager";
 import { SplLandPool } from "@/types/spl/landPools";
 
@@ -84,6 +88,28 @@ export function poolFor(
   symbol: string
 ): SplLandPool | undefined {
   return pools.find((p) => p.token_symbol === symbol);
+}
+
+/** Spot DEC per unit of a resource (the pool's ratio); 0 without a usable pool. */
+export function decPerResource(pools: SplLandPool[], symbol: string): number {
+  const pool = poolFor(pools, symbol);
+  if (!pool) return 0;
+  const resourceQty = Number.parseFloat(pool.resource_quantity);
+  if (!(resourceQty > 0)) return 0;
+  return Number.parseFloat(pool.dec_quantity) / resourceQty || 0;
+}
+
+/**
+ * Every resource that has a liquidity pool, in SPL's order (GRAIN, WOOD,
+ * STONE, IRON, AURA, …, PLANK, bars, stones, foods). Read from the live pool
+ * list so a pool SPL adds can be pooled, swapped and traded without a code
+ * change; the produced resources are the fallback while pools aren't loaded.
+ */
+export function pooledResources(pools: SplLandPool[]): string[] {
+  const symbols = pools
+    .filter((p) => !p.is_external_resource)
+    .map((p) => p.token_symbol);
+  return symbols.length > 0 ? [...new Set(symbols)] : [...REGIONAL_RESOURCES];
 }
 
 // Same-resource cross-region transfer — trade hub fee only, no AMM.

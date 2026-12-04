@@ -66,7 +66,9 @@ export const affinities = [
     /** API biome names; the first is used to read this affinity's costs. */
     biomes: ["Plains", "Hills"],
     food: "Lathemeal",
+    foodSymbol: "LATHEMEAL",
     stone: "Quartz",
+    stoneSymbol: "QUARTZ",
     magicalResource: "Virtulium",
   },
   {
@@ -75,7 +77,9 @@ export const affinities = [
     terrains: "Forest, Jungle",
     biomes: ["Forest", "Jungle"],
     food: "Elana Bread",
+    foodSymbol: "BREAD",
     stone: "Limestone",
+    stoneSymbol: "LIMESTONE",
     magicalResource: "Ulana Seeds",
   },
   {
@@ -84,7 +88,9 @@ export const affinities = [
     terrains: "Mountain, Badlands",
     biomes: ["Mountain", "Badlands"],
     food: "Froxmash",
+    foodSymbol: "FROXMASH",
     stone: "Granite",
+    stoneSymbol: "GRANITE",
     magicalResource: "Sparkstone",
   },
   {
@@ -93,7 +99,9 @@ export const affinities = [
     terrains: "River, Lake",
     biomes: ["River", "Lake"],
     food: "Wrul Stew",
+    foodSymbol: "STEW",
     stone: "Sandstone",
+    stoneSymbol: "SANDSTONE",
     magicalResource: "Bottled Storms",
   },
   {
@@ -102,7 +110,9 @@ export const affinities = [
     terrains: "Swamp, Bog",
     biomes: ["Swamp", "Bog"],
     food: "Dekku Pie",
+    foodSymbol: "PIE",
     stone: "Hematite",
+    stoneSymbol: "HEMATITE",
     magicalResource: "Reclaimed Souls",
   },
   {
@@ -111,7 +121,9 @@ export const affinities = [
     terrains: "Desert, Caldera",
     biomes: ["Desert", "Caldera"],
     food: "Dreidak Bites",
+    foodSymbol: "DREIDAK",
     stone: "Obsidian",
+    stoneSymbol: "OBSIDIAN",
     magicalResource: "Heliostones",
   },
   {
@@ -120,12 +132,34 @@ export const affinities = [
     terrains: "Tundra, Canyon",
     biomes: ["Tundra", "Canyon"],
     food: "Karn Mix",
+    foodSymbol: "KARNMIX",
     stone: "Basalt",
+    stoneSymbol: "BASALT",
     magicalResource: null,
   },
 ] as const;
 
 export type AffinityId = (typeof affinities)[number]["id"];
+export type Affinity = (typeof affinities)[number];
+
+/**
+ * The affinity of a plot by its terrain (deed type, "River" → water), which
+ * decides the elemental food its work orders take (`foodSymbol`, SPL's
+ * `food_symbol` per biome) and the stone used in construction costs
+ * (`stoneSymbol`). Artifice Assembly work orders also use the affinity stone.
+ * Null when unknown.
+ */
+export function affinityOfTerrain(
+  deedType: string | null | undefined
+): Affinity | null {
+  const terrain = deedType?.trim().toLowerCase();
+  if (!terrain) return null;
+  return (
+    affinities.find((a) =>
+      a.biomes.some((biome) => biome.toLowerCase() === terrain)
+    ) ?? null
+  );
+}
 
 /**
  * SPL token symbol → display name used across the building pages (and as the

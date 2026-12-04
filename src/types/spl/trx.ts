@@ -337,7 +337,9 @@ export type SplTrxResult =
   | { op: "set_authority"; result: SetAuthorityTrxData }
   | { op: "token_transfer"; result: TokenTransferTrxData }
   | { op: "set_building_props"; result: BuildingOpTrxData }
-  | { op: "place_work_order"; result: BuildingOpTrxData };
+  | { op: "place_work_order"; result: BuildingOpTrxData }
+  | { op: "speed_up_work_order"; result: BuildingOpTrxData }
+  | { op: "claim_work_orders"; result: BuildingOpTrxData };
 
 /** Building ops: only the success is used, the payload is kept as-is. */
 export interface BuildingOpTrxData {

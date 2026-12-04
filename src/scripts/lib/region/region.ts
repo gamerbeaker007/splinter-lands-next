@@ -50,7 +50,10 @@ function rowsPerChunk<T>(items: T[], maxRows: number): number {
 async function createManyInChunks<T>(
   label: string,
   allItems: T[],
-  createManyFn: (args: { data: T[] }) => Promise<Prisma.BatchPayload>,
+  createManyFn: (args: {
+    data: T[];
+    skipDuplicates?: boolean;
+  }) => Promise<Prisma.BatchPayload>,
   maxRows = 2000
 ) {
   if (allItems.length === 0) {
@@ -70,8 +73,11 @@ async function createManyInChunks<T>(
     const chunkItems = chunks[i];
     const start = Date.now();
 
+    // The old rows are deleted in the same transaction, so a duplicate can
+    // only be a row SPL sent twice: skip it rather than fail the refresh.
     const result = await createManyFn({
       data: chunkItems,
+      skipDuplicates: true,
     });
 
     const inserted = result.count ?? 0;
@@ -87,6 +93,10 @@ async function createManyInChunks<T>(
   logger.info(
     `✅ Finished inserting ${label}. Total inserted: ${totalInserted}`
   );
+  const skipped = allItems.length - totalInserted;
+  if (skipped > 0) {
+    logger.warn(`⚠️ Skipped ${skipped} duplicate ${label} sent by SPL.`);
+  }
 }
 
 export async function fetchAndProcessRegionData() {

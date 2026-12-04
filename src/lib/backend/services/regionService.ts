@@ -24,6 +24,10 @@ import {
 import { SplTaxes } from "@/types/splTaxes";
 import { fetchTaxes } from "../api/spl/spl-land-api";
 import { cache } from "../cache/cache";
+import {
+  type RegionOption,
+  regionOptionsFromDeeds,
+} from "@/lib/shared/regions/regionOptions";
 
 /**
  * Taxes of a TAX deed, shared by every visitor of the region / tract views
@@ -319,4 +323,9 @@ export function calculateRegionTax(
   }
 
   return Object.values(result);
+}
+
+/** Every region (uid, number, name) for region pickers, from the DB deeds. */
+export async function getRegionOptions(): Promise<RegionOption[]> {
+  return regionOptionsFromDeeds(await getCachedRegionDataSSR());
 }

@@ -75,3 +75,15 @@ export function formatCompactNumber(
     minimumFractionDigits,
   }).format(value);
 }
+
+/** "2d 3h 5m" for a span in hours; "instant" for none. */
+export function formatHours(hours: number): string {
+  if (hours <= 0) return "instant";
+  const totalMinutes = Math.round(hours * 60);
+  const d = Math.floor(totalMinutes / 1440);
+  const h = Math.floor((totalMinutes % 1440) / 60);
+  const m = totalMinutes % 60;
+  return [d ? `${d}d` : "", h ? `${h}h` : "", m || (!d && !h) ? `${m}m` : ""]
+    .filter(Boolean)
+    .join(" ");
+}

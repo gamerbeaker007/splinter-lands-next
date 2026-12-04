@@ -84,6 +84,8 @@ export interface ConfigCard {
   terrainBoost: number;
   /** Worker slot (1-5); 0/undefined for runi. */
   slot: number;
+  /** The card's owner; not the player when delegated in or rented. */
+  owner: string;
   onWagon: boolean;
   inSet: boolean;
   isListed: boolean;
@@ -128,6 +130,7 @@ export type ConfigureCardInput = Pick<
   | "base_pp_after_cap"
   | "total_harvest_pp"
   | "terrain_boost"
+  | "player"
 >;
 export type ConfigureItemInput = Pick<
   Item,
@@ -178,6 +181,7 @@ function mapPlotConfigureData(
       landBoostedPP: Number(c.total_harvest_pp),
       terrainBoost: Number(c.terrain_boost),
       slot: c.slot,
+      owner: c.player,
       onWagon: false, // is on land so not on wagon
       inSet: false, // is on land so not in set
       isListed: false, // is on land so not listed for sale

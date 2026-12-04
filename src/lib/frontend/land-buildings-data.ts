@@ -1,30 +1,77 @@
 "use client";
 
 import { createBrowserCache } from "@/lib/frontend/browser-cache";
-import { getBulkRegionData } from "@/lib/frontend/land-data";
 import { loadPlayerDeeds } from "@/lib/frontend/land-production-data";
 import { splBrowser } from "@/lib/frontend/spl-browser-api";
 import { getSplSession } from "@/lib/frontend/splSession";
 import { mapRegionDataToDeedComplete } from "@/lib/shared/deedMapping";
+import type { RegionOption } from "@/lib/shared/regions/regionOptions";
 import type { DeedComplete } from "@/types/deed";
-import type { SplBuildingWorkOrders } from "@/types/spl/buildingWorkOrders";
+import type {
+  SplBuildingCandidate,
+  SplBuildingCandidates,
+  SplBuildingWorkOrders,
+  SplCurrentBuilding,
+  SplDeedSummary,
+  SplOwnedResource,
+} from "@/types/spl/buildingWorkOrders";
+import pLimit from "p-limit";
 
 /**
  * The Buildings page reads of the land manager, run in the visitor's browser:
- * the player's building plots (from the deeds read) and their open work
- * orders. Memoised per tab and dropped by `invalidatePlayerBrowserCaches`
- * after a broadcast; `fresh` reads the current state.
+ * - the player's building plots (from the deeds read),
+ * - each building's settings and full queue (`/land/buildings/plot/:id`,
+ *   renters' orders included) — for every row, whoever owns the building,
+ * - the orders the player placed anywhere (`wo/live`: claiming, running view),
+ * - SPL's candidate search for an item (`/land/buildings/candidate`),
+ * - other players' deeds the player has orders on (`/land/deeds/:plotId`),
+ * - where the player holds an order's inputs (`/land/resources/owned`).
+ * Memoised per tab and dropped by `invalidatePlayerBrowserCaches` after a
+ * broadcast; `fresh` reads the current state.
  */
 
 const WORK_ORDERS_TTL_MS = 15_000;
+/** Deeds barely change (owner, region, type). */
+const DEED_TTL_MS = 5 * 60_000;
 const workOrdersCache =
   createBrowserCache<SplBuildingWorkOrders>(WORK_ORDERS_TTL_MS);
+const buildingPlotCache = createBrowserCache<SplCurrentBuilding | null>(
+  WORK_ORDERS_TTL_MS
+);
+const candidatesCache =
+  createBrowserCache<SplBuildingCandidates>(WORK_ORDERS_TTL_MS);
+const deedCache = createBrowserCache<SplDeedSummary | null>(DEED_TTL_MS);
+/** Resources move with every harvest and order; short like the other live reads. */
+const ownedResourceCache = createBrowserCache<SplOwnedResource[]>(30_000);
+/** Plot reads in flight at once, so a large estate doesn't burst SPL. */
+const PLOT_CONCURRENCY = 5;
+
+export type BuildingPlots = Record<number, SplCurrentBuilding | null>;
 
 export interface BuildingsPageData {
   player: string | null;
   /** Finished buildings (not under construction), in deed order. */
   buildings: DeedComplete[];
+  /** Orders the player placed, on any building (`wo/live`). */
   workOrders: SplBuildingWorkOrders;
+  /** plot_id → the building's settings and queue; null when it can't be read. */
+  plots: BuildingPlots;
+  /** When the data was read (ms); queue times are relative to it. */
+  readAt: number;
+  error?: string;
+}
+
+export interface RunningOrdersData extends BuildingsPageData {
+  /** Other players' buildings the player has an order on (finished or not). */
+  otherDeeds: SplDeedSummary[];
+}
+
+export interface FindBuildingsData {
+  player: string | null;
+  candidates: SplBuildingCandidate[];
+  plots: BuildingPlots;
+  timeCrystalPp: number;
+  readAt: number;
   error?: string;
 }
 
@@ -37,6 +84,8 @@ const NO_WORK_ORDERS: SplBuildingWorkOrders = {
   orders: [],
 };
 
+const sessionPlayer = () => getSplSession()?.username?.toLowerCase() ?? null;
+
 export function isFinishedBuilding(deed: DeedComplete): boolean {
   return (
     !!deed.buildingDetail?.building_type &&
@@ -45,36 +94,201 @@ export function isFinishedBuilding(deed: DeedComplete): boolean {
   );
 }
 
+const unreadError = (plotIds: number[], plots: BuildingPlots) => {
+  const missing = plotIds.filter((id) => !plots[id]).length;
+  return missing > 0
+    ? `Could not read the queue and settings of ${missing} building${missing === 1 ? "" : "s"}.`
+    : undefined;
+};
+
+/** Settings and queue of each plot, a few reads at a time; null when unreadable. */
+async function getBuildingPlots(
+  player: string,
+  plotIds: number[]
+): Promise<BuildingPlots> {
+  const limit = pLimit(PLOT_CONCURRENCY);
+  return Object.fromEntries(
+    await Promise.all(
+      plotIds.map((plotId) =>
+        limit(async () => {
+          const building = await buildingPlotCache(
+            `${player}:building-plot|${plotId}`,
+            async () =>
+              (await splBrowser.fetchBuildingPlot(plotId)).current_building
+          ).catch(() => null);
+          return [plotId, building] as const;
+        })
+      )
+    )
+  );
+}
+
 export async function getBuildingsPageData(
   fresh = false
 ): Promise<BuildingsPageData> {
-  const player = getSplSession()?.username?.toLowerCase() ?? null;
+  const player = sessionPlayer();
   if (!player) {
     return {
       player: null,
       buildings: [],
       workOrders: NO_WORK_ORDERS,
+      plots: {},
+      readAt: Date.now(),
       error: "Not authenticated",
     };
   }
   const key = `${player}:building-work-orders|`;
-  if (fresh) workOrdersCache.invalidate(key);
+  if (fresh) {
+    workOrdersCache.invalidate(key);
+    buildingPlotCache.invalidate(`${player}:building-plot|`);
+  }
   const [raw, workOrders] = await Promise.all([
     loadPlayerDeeds(player, fresh),
     workOrdersCache(key, () => splBrowser.fetchBuildingWorkOrders(player)),
   ]);
+  const buildings = mapRegionDataToDeedComplete(raw).filter(isFinishedBuilding);
+  const plotIds = buildings.map((deed) => deed.plot_id);
+  const plots = await getBuildingPlots(player, plotIds);
   return {
     player,
-    buildings: mapRegionDataToDeedComplete(raw).filter(isFinishedBuilding),
+    buildings,
     workOrders,
+    plots,
+    readAt: Date.now(),
+    error: unreadError(plotIds, plots),
   };
 }
 
-/** Resource balances (symbol → amount) of the player's regions. */
-export async function getRegionBalances(
-  regionUids: string[],
+/**
+ * The player's queue: the own buildings, plus the other players' buildings
+ * the player has an order on, running or finished and not yet claimed
+ * (their deed and plot read).
+ */
+export async function getRunningOrdersData(
   fresh = false
-): Promise<Record<string, Record<string, number>>> {
-  const { balances } = await getBulkRegionData(regionUids, fresh);
-  return balances;
+): Promise<RunningOrdersData> {
+  const own = await getBuildingsPageData(fresh);
+  const player = own.player;
+  if (!player) return { ...own, otherDeeds: [] };
+  if (fresh) deedCache.invalidate(`${player}:building-deed|`);
+  const ownPlots = new Set(own.buildings.map((deed) => deed.plot_id));
+  const otherPlotIds = [
+    ...new Set(
+      own.workOrders.orders
+        .filter((order) => !ownPlots.has(order.plot_id))
+        .map((order) => order.plot_id)
+    ),
+  ];
+  const limit = pLimit(PLOT_CONCURRENCY);
+  const [deeds, plots] = await Promise.all([
+    Promise.all(
+      otherPlotIds.map((plotId) =>
+        limit(() =>
+          deedCache(`${player}:building-deed|${plotId}`, () =>
+            splBrowser.fetchDeed(plotId)
+          ).catch(() => null)
+        )
+      )
+    ),
+    getBuildingPlots(player, otherPlotIds),
+  ]);
+  return {
+    ...own,
+    plots: { ...own.plots, ...plots },
+    otherDeeds: deeds.filter((deed): deed is SplDeedSummary => deed !== null),
+    error: own.error ?? unreadError(otherPlotIds, plots),
+  };
+}
+
+/**
+ * Buildings (own and rentable) that can make `quantity` × `itemSymbol`,
+ * soonest done first, each with its plot read (queue and settings);
+ * `regionUid` narrows it to one region.
+ */
+export async function getFindBuildingsData(
+  query: { itemSymbol: string; quantity: number; regionUid?: string },
+  fresh = false
+): Promise<FindBuildingsData> {
+  const player = sessionPlayer();
+  if (!player) {
+    return {
+      player: null,
+      candidates: [],
+      plots: {},
+      timeCrystalPp: 0,
+      readAt: Date.now(),
+      error: "Not authenticated",
+    };
+  }
+  const key = `${player}:building-candidates|${query.itemSymbol}|${query.quantity}|${query.regionUid ?? ""}`;
+  if (fresh) {
+    candidatesCache.invalidate(key);
+    buildingPlotCache.invalidate(`${player}:building-plot|`);
+  }
+  const result = await candidatesCache(key, () =>
+    splBrowser.fetchBuildingCandidates({ player, ...query })
+  );
+  const plotIds = result.buildings.map((c) => c.plot_id);
+  const plots = await getBuildingPlots(player, plotIds);
+  return {
+    player,
+    candidates: result.buildings,
+    plots,
+    timeCrystalPp: result.time_crystal_value,
+    readAt: Date.now(),
+    error: unreadError(plotIds, plots),
+  };
+}
+
+/** One building's settings and queue, read live (right before placing). */
+export async function getLiveBuildingPlot(
+  plotId: number
+): Promise<SplCurrentBuilding | null> {
+  return (await splBrowser.fetchBuildingPlot(plotId)).current_building;
+}
+
+export interface OwnedResources {
+  /** region uid → symbol → amount, for the asked symbols; missing = 0. */
+  balances: Record<string, Record<string, number>>;
+  /** Regions holding more than 0 of any asked symbol, by region number. */
+  regions: RegionOption[];
+}
+
+/**
+ * Where the player holds each of `symbols`, across every region (not only
+ * the ones they produce in): one `/land/resources/owned` read per symbol.
+ */
+export async function getOwnedResources(
+  symbols: string[],
+  fresh = false
+): Promise<OwnedResources> {
+  const player = sessionPlayer();
+  if (!player) throw new Error("Not authenticated");
+  const rows = (
+    await Promise.all(
+      symbols.map((symbol) => {
+        const key = `${player}:owned-resource|${symbol}`;
+        if (fresh) ownedResourceCache.invalidate(key);
+        return ownedResourceCache(key, () =>
+          splBrowser.fetchOwnedResource(player, symbol)
+        );
+      })
+    )
+  ).flat();
+  const balances: OwnedResources["balances"] = {};
+  const regions = new Map<string, RegionOption>();
+  for (const row of rows) {
+    (balances[row.region_uid] ??= {})[row.resource_symbol] = row.amount;
+    if (row.amount > 0 && !regions.has(row.region_uid)) {
+      regions.set(row.region_uid, {
+        uid: row.region_uid,
+        number: row.region_number,
+        name: row.region_name,
+      });
+    }
+  }
+  return {
+    balances,
+    regions: [...regions.values()].sort((a, b) => a.number - b.number),
+  };
 }

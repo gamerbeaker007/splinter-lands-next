@@ -16,6 +16,11 @@ export interface WorkOrderInput {
 
 export interface WorkOrderRecipe {
   symbol: string;
+  /**
+   * `LR`: a land resource, lands in a region (moving it costs the transport
+   * fee); `PB`: an item for the player's balance (inventory), no region.
+   */
+  type: "LR" | "PB";
   /** Base PP per unit, before the building's level discount. */
   ppRequired: number;
   foodSymbol: string;
@@ -33,6 +38,8 @@ export interface WorkOrderLevel {
   ppDiscount: number;
   /** Worker slots at this level. */
   workerSlots: number;
+  /** Base PP the level can use; a foreman may lower it (`foreman.ts`). */
+  basePpCap: number;
 }
 
 export interface WorkOrderBuilding {
@@ -59,6 +66,7 @@ export function mapWorkOrderCatalog(
         for (const recipe of recipes) {
           list.push({
             symbol: recipe.output_symbol,
+            type: recipe.type,
             ppRequired: recipe.pp_required,
             foodSymbol: recipe.food_symbol,
             foodPerUnit: recipe.food_required,
@@ -80,6 +88,7 @@ export function mapWorkOrderCatalog(
         maxQueueSize: level.max_queue_size,
         ppDiscount: Math.abs(level.work_order_pp_discount),
         workerSlots: level.worker_slots,
+        basePpCap: level.total_base_pp_cap,
       })),
       recipesByBiome,
     };

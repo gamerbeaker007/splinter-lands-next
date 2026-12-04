@@ -7,6 +7,7 @@ import {
   isRowEmpty,
   validateCustomPlan,
 } from "@/lib/shared/customPlanValidation";
+import { pooledResources } from "@/lib/shared/landManagerUtils";
 import {
   CustomPlanItem,
   CustomPlanRowDraft,
@@ -100,6 +101,7 @@ export default function CustomPlanEditor({
   });
 
   const isDirtyRef = useRef(false);
+  const resources = useMemo(() => pooledResources(pools), [pools]);
 
   const validation: CustomPlanValidationResult = useMemo(
     () =>
@@ -298,6 +300,7 @@ export default function CustomPlanEditor({
                 draft={row}
                 validation={rowValidation}
                 regions={regions}
+                resources={resources}
                 onChange={(patch) => updateRow(index, patch)}
                 onDelete={!empty ? () => deleteRow(index) : undefined}
                 onDuplicate={!empty ? () => duplicateRow(index) : undefined}

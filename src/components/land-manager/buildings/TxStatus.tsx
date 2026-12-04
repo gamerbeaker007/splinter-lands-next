@@ -1,5 +1,7 @@
 "use client";
 
+import { useBroadcastProgress } from "@/hooks/useBroadcastProgress";
+import type { BroadcastRunState } from "@/lib/frontend/broadcastProgress";
 import { Launch as LaunchIcon } from "@mui/icons-material";
 import {
   CircularProgress,
@@ -10,7 +12,34 @@ import {
 } from "@mui/material";
 import type { TxBroadcast } from "./useTxBroadcast";
 
-/** Compact broadcast status for a dialog's button bar, with a hivehub link. */
+/** One line for the live phase of the tab's broadcast run. */
+function phaseText(run: BroadcastRunState | null): string {
+  const of =
+    run && run.totalBatches > 1
+      ? ` (${run.batch ?? 1}/${run.totalBatches})`
+      : "";
+  switch (run?.phase) {
+    case "retrying":
+      return `Hive's per-block limit was hit, sign once more${of}…`;
+    case "including":
+      return `Sent, waiting for a Hive block${of}…`;
+    case "confirming": {
+      const ops =
+        run.totalOps !== undefined && run.totalOps > 1
+          ? ` (${run.settledOps ?? 0}/${run.totalOps})`
+          : "";
+      return `Sent, waiting for Splinterlands to confirm${ops}…`;
+    }
+    default:
+      return `Waiting for Keychain${of}…`;
+  }
+}
+
+/**
+ * Compact broadcast status for a dialog's button bar, with a hivehub link.
+ * While sending it reads the shared `broadcastProgress` state (the same one
+ * `BroadcastStatusNotice` shows); afterwards the dialog's own result.
+ */
 export default function TxStatus({
   tx,
   successText,
@@ -18,7 +47,10 @@ export default function TxStatus({
   tx: TxBroadcast;
   successText: string;
 }) {
-  const txId = tx.txIds[0];
+  const progress = useBroadcastProgress();
+  const live = tx.busy ? progress : null;
+  const txId = live?.txIds[0] ?? tx.result?.txIds[0];
+
   let text: string | null = null;
   let color = "text.secondary";
   if (tx.error) {
@@ -27,10 +59,8 @@ export default function TxStatus({
   } else if (tx.confirmed) {
     text = successText;
     color = "success.main";
-  } else if (tx.signing) {
-    text = "Waiting for Keychain…";
   } else if (tx.busy) {
-    text = "Transmitted, waiting for confirmation…";
+    text = phaseText(live);
   }
   if (!text) return null;
 

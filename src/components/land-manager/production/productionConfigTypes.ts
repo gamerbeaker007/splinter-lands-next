@@ -51,6 +51,11 @@ export interface SpotCardVM {
   terrainBoost: number;
   /** True when this is the currently-staked occupant (no change needed). */
   fromChain: boolean;
+  /**
+   * The account that owns the card; another account's when it is delegated
+   * in or rented (`isBorrowedCard`). Unknown for hand-built picks.
+   */
+  owner?: string;
   onWagon: boolean;
   inSet: boolean;
   isListed: boolean;

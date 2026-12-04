@@ -217,6 +217,29 @@ export async function getDecBalance(username: string): Promise<number> {
   return splBrowser.fetchDecBalance(username);
 }
 
+/** Always live — these balances are shared by the player's wallet, not regions. */
+export async function getWalletTokenBalances(
+  username: string,
+  tokens: string[]
+): Promise<Record<string, number>> {
+  const balances = await splBrowser.fetchPlayerBalances(username, tokens);
+  return Object.fromEntries(
+    tokens.map((token) => [
+      token.toUpperCase(),
+      Number(
+        balances.find(
+          (balance) => balance.token.toUpperCase() === token.toUpperCase()
+        )?.balance ?? 0
+      ),
+    ])
+  );
+}
+
+/** Always live — work-order player-balance inputs must be checked before placing. */
+export async function getCinderBalance(username: string): Promise<number> {
+  return (await getWalletTokenBalances(username, ["CINDER"])).CINDER ?? 0;
+}
+
 // ── Land pools (global — always live, swap math needs current reserves) ───
 
 export async function getLandPools(): Promise<{
@@ -239,31 +262,27 @@ const poolPositionCache =
 
 /**
  * The player's LP position in each requested resource pool, keyed by symbol.
- * A pool the player has no position in is returned with zeroed shares rather
- * than omitted, so callers can index without null checks.
+ * One read covers every pool (`/land/liquidity/pools/<player>/all`); a pool
+ * the player has no position in is returned with zeroed shares rather than
+ * omitted, so callers can index without null checks. Positions in pools that
+ * weren't requested are included as well.
  */
 export async function getPlayerPoolPositions(
   player: string,
   symbols: string[],
   force = false
 ): Promise<Record<string, SplPlayerPoolPosition>> {
-  const key = `${player.toLowerCase()}:pool-positions:${[...symbols].sort().join(",")}|`;
-  return memo(poolPositionCache, key, force, async () => {
-    const results = await Promise.allSettled(
-      symbols.map((symbol) =>
-        splBrowser.fetchPlayerResourcePoolPosition(player, symbol)
-      )
-    );
-    const positions: Record<string, SplPlayerPoolPosition> = {};
-    symbols.forEach((symbol, i) => {
-      const r = results[i];
-      positions[symbol] =
-        r.status === "fulfilled"
-          ? r.value
-          : { symbol, shares: 0, vestingShares: 0 };
-    });
-    return positions;
-  });
+  const held = await memo(
+    poolPositionCache,
+    `${player.toLowerCase()}:pool-positions|`,
+    force,
+    () => splBrowser.fetchPlayerPoolPositions(player)
+  );
+  const positions: Record<string, SplPlayerPoolPosition> = { ...held };
+  for (const symbol of symbols) {
+    positions[symbol] ??= { symbol, shares: 0, vestingShares: 0 };
+  }
+  return positions;
 }
 
 // ── Deeds ─────────────────────────────────────────────────────────────────
