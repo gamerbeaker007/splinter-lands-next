@@ -11,6 +11,7 @@ import {
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import {
   FormControl,
+  FormHelperText,
   InputLabel,
   MenuItem,
   Select,
@@ -49,7 +50,7 @@ interface ActionSpec {
 
 // Each action's inputs in display order. Every field unlocks once the field
 // before it is set, which is the enable chain the row has always had.
-const ACTION_FIELDS: Record<CustomPlanActionType, ActionSpec> = {
+export const ACTION_FIELDS: Record<CustomPlanActionType, ActionSpec> = {
   transfer: {
     fields: [
       { kind: "region", key: "from_region_uid", label: "From" },
@@ -148,21 +149,30 @@ const ACTION_FIELDS: Record<CustomPlanActionType, ActionSpec> = {
   },
 };
 
-function RegionSelect({
+export function RegionSelect({
   label,
   value,
   regions,
   onChange,
   disabled,
+  fullWidth,
+  helperText,
 }: {
   label: string;
   value: string;
-  regions: SplProductionOverviewRegion[];
+  regions: Pick<SplProductionOverviewRegion, "region_uid" | "name">[];
   onChange: (v: string) => void;
   disabled?: boolean;
+  fullWidth?: boolean;
+  helperText?: string;
 }) {
   return (
-    <FormControl size="small" sx={{ minWidth: 140 }} disabled={disabled}>
+    <FormControl
+      size="small"
+      sx={{ minWidth: 140 }}
+      disabled={disabled}
+      fullWidth={fullWidth}
+    >
       <InputLabel>{label}</InputLabel>
       <Select
         value={value}
@@ -175,6 +185,7 @@ function RegionSelect({
           </MenuItem>
         ))}
       </Select>
+      {helperText && <FormHelperText>{helperText}</FormHelperText>}
     </FormControl>
   );
 }
@@ -188,13 +199,14 @@ function ResourceLabel({ symbol }: { symbol: string }) {
   );
 }
 
-function ResourceSelect({
+export function ResourceSelect({
   label,
   value,
   options: all,
   exclude,
   onChange,
   disabled,
+  fullWidth,
 }: {
   label: string;
   value: string;
@@ -202,12 +214,18 @@ function ResourceSelect({
   exclude?: string;
   onChange: (v: string) => void;
   disabled?: boolean;
+  fullWidth?: boolean;
 }) {
   const options = all.filter((r) => r !== exclude);
   // A saved plan may name a resource whose pool isn't loaded (yet).
   if (value && !options.includes(value)) options.push(value);
   return (
-    <FormControl size="small" sx={{ minWidth: 130 }} disabled={disabled}>
+    <FormControl
+      size="small"
+      sx={{ minWidth: 130 }}
+      disabled={disabled}
+      fullWidth={fullWidth}
+    >
       <InputLabel>{label}</InputLabel>
       <Select
         value={value}

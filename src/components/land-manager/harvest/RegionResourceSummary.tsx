@@ -1,13 +1,18 @@
 "use client";
 
 import { resourceIconUrl } from "@/lib/shared/resourceIcons";
+import ResourceActionDialog from "@/components/land-manager/harvest/ResourceActionDialog";
 import { renderResourceChip } from "@/components/ui/resource/Resource";
 import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import {
   getBulkRegionData,
+  getLandPools,
   getWalletTokenBalances,
 } from "@/lib/frontend/land-data";
+import { getOwnedResources } from "@/lib/frontend/land-buildings-data";
+import { pooledResources } from "@/lib/shared/landManagerUtils";
+import { RegionOption } from "@/lib/shared/regions/regionOptions";
 import { saveLandManagerConfig } from "@/lib/backend/actions/land-manager/config-actions";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
 import { formatCompactNumber } from "@/lib/formatters";
@@ -20,6 +25,7 @@ import {
   Button,
   Checkbox,
   Chip,
+  CardActionArea,
   CircularProgress,
   FormControlLabel,
   Grow,
@@ -36,6 +42,8 @@ interface Props {
   regions: SplProductionOverviewRegion[];
   enabledRegions: number[];
   refreshKey?: number;
+  /** Always every region, no region chips or toggle (Buildings page). */
+  fixedAll?: boolean;
 }
 
 // SPS is produced but never held as a regional balance, so it has nothing to
@@ -69,6 +77,48 @@ const DIRTY_ANIMATION_MS = 600;
 const sortedKey = (regions: number[]) =>
   [...regions].sort((a, b) => a - b).join(",");
 
+const toRegionOption = (r: SplProductionOverviewRegion): RegionOption => ({
+  uid: r.region_uid,
+  number: r.region_number,
+  name: r.name,
+});
+
+interface RegionData {
+  regions: RegionOption[];
+  balances: Record<string, Record<string, number>>;
+}
+
+async function loadEnabledRegionData(
+  enabled: RegionOption[]
+): Promise<RegionData> {
+  const bulk = enabled.length
+    ? await getBulkRegionData(enabled.map((r) => r.uid))
+    : { balances: {} };
+  return { regions: enabled, balances: bulk.balances ?? {} };
+}
+
+/**
+ * Every region holding anything, plots or not. The production overview only
+ * lists regions with a plot, so balances come from `/land/resources/owned`
+ * (one read per resource, memoised).
+ */
+async function loadAllRegionData(
+  withPlots: RegionOption[]
+): Promise<RegionData> {
+  const { pools } = await getLandPools();
+  const symbols = [
+    ...new Set([...REGIONAL_RESOURCES, ...pooledResources(pools)]),
+  ].filter((symbol) => !NOT_SUMMED.has(symbol));
+  const owned = await getOwnedResources(symbols);
+  const regions = new Map<string, RegionOption>(
+    [...withPlots, ...owned.regions].map((r) => [r.uid, r])
+  );
+  return {
+    regions: [...regions.values()].sort((a, b) => a.number - b.number),
+    balances: owned.balances,
+  };
+}
+
 interface RegionAmount {
   name: string;
   regionNumber: number;
@@ -79,6 +129,7 @@ export default function RegionResourceSummary({
   regions,
   enabledRegions,
   refreshKey = 0,
+  fixedAll = false,
 }: Props) {
   const { auth, config, setConfig, triggerRefresh } = useLandManagerContext();
   const router = useRouter();
@@ -90,14 +141,18 @@ export default function RegionResourceSummary({
   const [draft, setDraft] = useState<number[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Show every region's resources, not just the enabled ones.
+  const [showAllToggle, setShowAll] = useState(false);
+  const showAll = fixedAll || showAllToggle;
+  const [actionSymbol, setActionSymbol] = useState<string | null>(null);
   const selection = draft ?? enabledRegions;
   const selected = new Set(selection);
   const dirty = draft !== null && sortedKey(draft) !== enabledKey;
 
-  const visibleRegions = regions.filter((r) =>
-    enabledRegions.includes(r.region_number)
-  );
-  const visibleUidKey = visibleRegions.map((r) => r.region_uid).join(",");
+  const enabledOptions = regions
+    .filter((r) => enabledRegions.includes(r.region_number))
+    .map(toRegionOption);
+  const enabledUidKey = enabledOptions.map((r) => r.uid).join(",");
 
   // Previous balances stay on screen while a refresh loads.
   const {
@@ -105,24 +160,25 @@ export default function RegionResourceSummary({
     loading,
     error: balanceError,
   } = useAsyncData(
-    `${refreshKey}|${username}|${visibleUidKey}`,
+    `${refreshKey}|${username}|${showAll}|${enabledUidKey}`,
     async () => {
-      const [bulk, walletBalances] = await Promise.all([
-        visibleUidKey
-          ? getBulkRegionData(visibleUidKey.split(","))
-          : Promise.resolve({ balances: {} }),
+      const [regionData, walletBalances] = await Promise.all([
+        showAll
+          ? loadAllRegionData(regions.map(toRegionOption))
+          : loadEnabledRegionData(enabledOptions),
         username
           ? getWalletTokenBalances(username, ["DEC", "CINDER"])
           : Promise.resolve({ DEC: 0, CINDER: 0 }),
       ]);
       return {
-        balances: bulk.balances ?? {},
+        ...regionData,
         dec: walletBalances.DEC ?? 0,
         cinder: walletBalances.CINDER ?? 0,
       };
     },
     { errorMessage: "Failed to load harvest balances" }
   );
+  const visibleRegions: RegionOption[] = data?.regions ?? enabledOptions;
   const balances: Record<string, Record<string, number>> = data?.balances ?? {};
   const dec = data?.dec ?? null;
   const cinder = data?.cinder ?? null;
@@ -131,8 +187,8 @@ export default function RegionResourceSummary({
   const breakdownFor = (symbol: string): RegionAmount[] =>
     visibleRegions.map((region) => ({
       name: region.name,
-      regionNumber: region.region_number,
-      amount: balances[region.region_uid]?.[symbol] ?? 0,
+      regionNumber: region.number,
+      amount: balances[region.uid]?.[symbol] ?? 0,
     }));
 
   const totalFor = (symbol: string) =>
@@ -184,132 +240,143 @@ export default function RegionResourceSummary({
   };
 
   return (
-    <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        flexWrap="wrap"
-        gap={1}
-        mb={1}
-      >
-        <Stack direction="row" alignItems="center" gap={2} flexWrap="wrap">
-          <Typography variant="h6" fontWeight="bold">
-            Regions
-          </Typography>
-          {regions.length > 0 && (
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size="small"
-                  checked={allSelected}
-                  indeterminate={selectedCount > 0 && !allSelected}
-                  onChange={toggleAll}
-                  disabled={saving}
-                />
-              }
-              label={
-                <Typography variant="body2" fontWeight="bold">
-                  {allSelected ? "Deselect all" : "Select all"}
-                  <Typography
-                    variant="caption"
-                    component="span"
-                    color="text.secondary"
-                    sx={{ ml: 1 }}
-                  >
-                    {selectedCount} of {regions.length} selected
-                  </Typography>
-                </Typography>
-              }
-              sx={{ m: 0 }}
-            />
-          )}
-        </Stack>
-      </Stack>
-
-      {saveError && (
-        <Alert
-          severity="error"
-          sx={{ mb: 1 }}
-          onClose={() => setSaveError(null)}
-        >
-          {saveError}
-        </Alert>
-      )}
-
-      <Stack direction="row" gap={0.75} flexWrap="wrap" mb={2}>
-        {sortedRegions.length === 0 ? (
-          <Typography variant="caption" color="text.secondary">
-            No regions found for this account.
-          </Typography>
-        ) : (
-          sortedRegions.map((region) => {
-            const enabled = selected.has(region.region_number);
-            return (
-              <Tooltip
-                key={region.region_uid}
-                title={
-                  <>
-                    Region #{region.region_number} -{" "}
-                    <strong>{enabled ? "enabled" : "disabled"}</strong>,
-                    {enabled ? " click to disable" : " click to enable"}
-                  </>
-                }
-                placement="top"
-                followCursor
-              >
-                <Chip
-                  size="small"
-                  label={region.name}
-                  clickable={!saving}
-                  onClick={
-                    saving
-                      ? undefined
-                      : () => toggleRegion(region.region_number)
+    <Paper variant="outlined" sx={{ p: 2, mb: fixedAll ? 0 : 2 }}>
+      {!fixedAll && (
+        <>
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            flexWrap="wrap"
+            gap={1}
+            mb={1}
+          >
+            <Stack direction="row" alignItems="center" gap={2} flexWrap="wrap">
+              <Typography variant="h6" fontWeight="bold">
+                Regions
+              </Typography>
+              {regions.length > 0 && (
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={allSelected}
+                      indeterminate={selectedCount > 0 && !allSelected}
+                      onChange={toggleAll}
+                      disabled={saving}
+                    />
                   }
-                  color={enabled ? "primary" : "default"}
-                  variant={enabled ? "filled" : "outlined"}
-                  sx={{
-                    fontWeight: enabled ? 700 : 400,
-                    opacity: enabled ? 1 : 0.55,
-                    borderStyle: enabled ? "solid" : "dashed",
-                    color: enabled ? undefined : "text.secondary",
-                  }}
+                  label={
+                    <Typography variant="body2" fontWeight="bold">
+                      {allSelected ? "Deselect all" : "Select all"}
+                      <Typography
+                        variant="caption"
+                        component="span"
+                        color="text.secondary"
+                        sx={{ ml: 1 }}
+                      >
+                        {selectedCount} of {regions.length} selected
+                      </Typography>
+                    </Typography>
+                  }
+                  sx={{ m: 0 }}
                 />
-              </Tooltip>
-            );
-          })
-        )}
-      </Stack>
+              )}
+            </Stack>
+            <Button
+              size="small"
+              variant={showAll ? "contained" : "outlined"}
+              onClick={() => setShowAll((v) => !v)}
+            >
+              {showAll ? "Show enabled" : "Show all"}
+            </Button>
+          </Stack>
 
-      <Grow
-        in={dirty}
-        timeout={DIRTY_ANIMATION_MS}
-        style={{ transformOrigin: "left top" }}
-        unmountOnExit
-      >
-        <Stack direction="row" gap={1} mb={1}>
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={reset}
-            disabled={saving}
+          {saveError && (
+            <Alert
+              severity="error"
+              sx={{ mb: 1 }}
+              onClose={() => setSaveError(null)}
+            >
+              {saveError}
+            </Alert>
+          )}
+
+          <Stack direction="row" gap={0.75} flexWrap="wrap" mb={2}>
+            {sortedRegions.length === 0 ? (
+              <Typography variant="caption" color="text.secondary">
+                No regions found for this account.
+              </Typography>
+            ) : (
+              sortedRegions.map((region) => {
+                const enabled = selected.has(region.region_number);
+                return (
+                  <Tooltip
+                    key={region.region_uid}
+                    title={
+                      <>
+                        Region #{region.region_number} -{" "}
+                        <strong>{enabled ? "enabled" : "disabled"}</strong>,
+                        {enabled ? " click to disable" : " click to enable"}
+                      </>
+                    }
+                    placement="top"
+                    followCursor
+                  >
+                    <Chip
+                      size="small"
+                      label={region.name}
+                      clickable={!saving}
+                      onClick={
+                        saving
+                          ? undefined
+                          : () => toggleRegion(region.region_number)
+                      }
+                      color={enabled ? "primary" : "default"}
+                      variant={enabled ? "filled" : "outlined"}
+                      sx={{
+                        fontWeight: enabled ? 700 : 400,
+                        opacity: enabled ? 1 : 0.55,
+                        borderStyle: enabled ? "solid" : "dashed",
+                        color: enabled ? undefined : "text.secondary",
+                      }}
+                    />
+                  </Tooltip>
+                );
+              })
+            )}
+          </Stack>
+
+          <Grow
+            in={dirty}
+            timeout={DIRTY_ANIMATION_MS}
+            style={{ transformOrigin: "left top" }}
+            unmountOnExit
           >
-            Reset
-          </Button>
-          <Button
-            size="small"
-            variant="contained"
-            onClick={save}
-            disabled={saving}
-            startIcon={
-              saving ? <CircularProgress size={12} color="inherit" /> : null
-            }
-          >
-            Save
-          </Button>
-        </Stack>
-      </Grow>
+            <Stack direction="row" gap={1} mb={1}>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={reset}
+                disabled={saving}
+              >
+                Reset
+              </Button>
+              <Button
+                size="small"
+                variant="contained"
+                onClick={save}
+                disabled={saving}
+                startIcon={
+                  saving ? <CircularProgress size={12} color="inherit" /> : null
+                }
+              >
+                Save
+              </Button>
+            </Stack>
+          </Grow>
+        </>
+      )}
 
       {balanceError && (
         <Alert severity="error" sx={{ mb: 1 }}>
@@ -333,6 +400,7 @@ export default function RegionResourceSummary({
                 symbol={symbol}
                 total={totalFor(symbol)}
                 breakdown={breakdownFor(symbol)}
+                onClick={() => setActionSymbol(symbol)}
               />
             ))}
             <ResourceSummaryCard symbol={DEC_SYMBOL} total={dec ?? 0} />
@@ -340,6 +408,17 @@ export default function RegionResourceSummary({
           </>
         ) : null}
       </Stack>
+      {actionSymbol && (
+        <ResourceActionDialog
+          open
+          username={username}
+          symbol={actionSymbol}
+          regions={visibleRegions}
+          refreshKey={refreshKey}
+          onClose={() => setActionSymbol(null)}
+          onSuccess={triggerRefresh}
+        />
+      )}
     </Paper>
   );
 }
@@ -348,10 +427,12 @@ interface CardProps {
   symbol: string;
   total: number;
   breakdown?: RegionAmount[];
+  /** Makes the card clickable. */
+  onClick?: () => void;
 }
 
-function ResourceSummaryCard({ symbol, total, breakdown }: CardProps) {
-  const card = (
+function ResourceSummaryCard({ symbol, total, breakdown, onClick }: CardProps) {
+  const content = (
     <Paper
       variant="outlined"
       sx={{
@@ -378,6 +459,13 @@ function ResourceSummaryCard({ symbol, total, breakdown }: CardProps) {
         </Typography>
       </Box>
     </Paper>
+  );
+  const card = onClick ? (
+    <CardActionArea onClick={onClick} sx={{ width: "auto", borderRadius: 1 }}>
+      {content}
+    </CardActionArea>
+  ) : (
+    content
   );
 
   if (!breakdown || breakdown.length === 0) return card;

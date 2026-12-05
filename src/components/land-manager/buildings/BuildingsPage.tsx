@@ -1,6 +1,7 @@
 "use client";
 
 import ConfigurePanel from "@/components/land-manager/production/ConfigurePanel";
+import RegionResourceSummary from "@/components/land-manager/harvest/RegionResourceSummary";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { useProductionPlotActions } from "@/hooks/useProductionPlotActions";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
@@ -278,7 +279,7 @@ export default function BuildingsPage({
 
   const [selected, setSelected] = useState<string[]>([]);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
-  const { auth } = useLandManagerContext();
+  const { auth, allRegions, config, refreshKey } = useLandManagerContext();
   const actions = useProductionPlotActions({
     username: auth.username ?? "",
     onSuccess: () => {
@@ -343,6 +344,12 @@ export default function BuildingsPage({
 
   return (
     <Stack spacing={2}>
+      <RegionResourceSummary
+        fixedAll
+        regions={allRegions}
+        enabledRegions={config.enabled_regions}
+        refreshKey={refreshKey}
+      />
       <Stack direction="row" gap={1.5} flexWrap="wrap" alignItems="center">
         <ToggleButtonGroup
           exclusive

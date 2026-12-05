@@ -140,6 +140,9 @@ export function sharesFractionForResource(
   return Math.min(resourceWanted / holding.resource, remainingFraction);
 }
 
+/** Smallest withdrawal a user can ask for, as a percentage of the position. */
+export const MIN_WITHDRAW_PCT = MIN_SHARES_OUT * 100;
+
 // ── Consumption, production and external need ────────────────────────────────
 //
 // Consumption is read as a RATE, never inferred from how much has piled up since
