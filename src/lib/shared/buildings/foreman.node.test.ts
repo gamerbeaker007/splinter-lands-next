@@ -62,6 +62,24 @@ describe("foreman base PP cap", () => {
     expect(check.foreman?.name).toBe("Undying Miner");
     expect(check.cap).toBe(40_000);
     expect(check.wasted).toBe(5_000);
+    expect(check.wastedByCard).toEqual([0, 0, 5_000]);
+  });
+
+  it("reports the raw PP excess and the workers whose PP is unused", () => {
+    const check = checkBuildingBasePp(
+      [
+        { ...vov(200), landBasePP: 19_903.425 },
+        card({ landBasePP: 5_000 }),
+        card({ landBasePP: 5_000 }),
+      ],
+      20_000
+    );
+
+    expect(check.basePp).toBeCloseTo(29_903.425);
+    expect(check.wasted).toBeCloseTo(9_903.425);
+    expect(check.wastedByCard[0]).toBe(0);
+    expect(check.wastedByCard[1]).toBeCloseTo(4_903.425);
+    expect(check.wastedByCard[2]).toBe(5_000);
   });
 
   it("has no cap without a foreman", () => {

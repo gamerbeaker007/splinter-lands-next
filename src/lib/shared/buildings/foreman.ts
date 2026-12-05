@@ -68,6 +68,8 @@ export interface BuildingBasePpCheck {
   cap: number;
   /** Base PP above the cap, which the building doesn't use. */
   wasted: number;
+  /** Unused base PP per worker, in the same order as the input workers. */
+  wastedByCard: number[];
 }
 
 export function checkBuildingBasePp(
@@ -85,6 +87,12 @@ export function checkBuildingBasePp(
   }
   const basePp = workers.reduce((sum, card) => sum + card.landBasePP, 0);
   const cap = Math.min(levelCap, foremanCap);
+  let remainingCap = cap;
+  const wastedByCard = workers.map((card) => {
+    const usable = Math.min(card.landBasePP, Math.max(0, remainingCap));
+    remainingCap = Math.max(0, remainingCap - usable);
+    return Math.max(0, card.landBasePP - usable);
+  });
   return {
     basePp,
     levelCap,
@@ -92,5 +100,6 @@ export function checkBuildingBasePp(
     foreman,
     cap,
     wasted: Math.max(0, basePp - cap),
+    wastedByCard,
   };
 }

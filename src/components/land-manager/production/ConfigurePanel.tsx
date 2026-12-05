@@ -470,15 +470,22 @@ export default function ConfigurePanel({
     ...workerSlots.filter(Boolean).map((w) => (w as SpotCardVM).uid),
     ...(staged.runi ? [staged.runi.uid] : []),
   ];
+  const buildingWorkers = workerSlots.filter(
+    (w): w is SpotCardVM => w !== null
+  );
   // Buildings use base PP only up to the lower of the level's and the
   // foreman's cap, and nothing at all without a foreman.
   const basePpCheck =
     building && basePpCap !== undefined
-      ? checkBuildingBasePp(
-          workerSlots.filter((w): w is SpotCardVM => w !== null),
-          basePpCap
-        )
+      ? checkBuildingBasePp(buildingWorkers, basePpCap)
       : null;
+  const overCapWorkerUids = new Set(
+    basePpCheck
+      ? basePpCheck.wastedByCard.flatMap((wasted, index) =>
+          wasted > 0 ? [buildingWorkers[index].uid] : []
+        )
+      : []
+  );
   const changeInput = diffStagedConfig(data, staged);
   const hasChanges = stagedHasChanges(changeInput);
   const busy = actions.busy;
@@ -757,6 +764,7 @@ export default function ConfigurePanel({
           labelColor={workerLabelColor(w)}
           labelTooltip={workerLabelTooltip(w)}
           card={w}
+          overCap={overCapWorkerUids.has(w.uid)}
           disabled={busy}
           onClear={() => clearWorker(i)}
         />

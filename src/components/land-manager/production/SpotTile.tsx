@@ -54,6 +54,7 @@ function ClearButton({
             position: "absolute",
             top: -8,
             right: -8,
+            zIndex: 2,
             bgcolor: "background.paper",
             border: 1,
             borderColor: "divider",
@@ -116,6 +117,7 @@ export function FilledCardSpot({
   disabled,
   labelColor,
   labelTooltip,
+  overCap = false,
 }: {
   label: string;
   card: SpotCardVM;
@@ -124,6 +126,8 @@ export function FilledCardSpot({
   /** Highlights the label (e.g. the building's foreman, a card SPL refuses). */
   labelColor?: string;
   labelTooltip?: string;
+  /** Shows that none or part of this worker's base PP is used by the building. */
+  overCap?: boolean;
 }) {
   return (
     <Box sx={{ width: SPOT_WIDTH }}>
@@ -131,18 +135,43 @@ export function FilledCardSpot({
       <Box
         sx={{ position: "relative", display: "flex", justifyContent: "center" }}
       >
-        <CardTile
-          name={card.name}
-          rarity={card.rarity}
-          edition={card.edition}
-          foil={card.foil}
-          terrain_boost={card.terrainBoost}
-          actual_bcx={card.bcx}
-          max_bcx={card.maxBcx}
-          base_pp={card.landBasePP}
-          boosted_pp={card.landBoostedPP}
-          uid={card.uid}
-        />
+        <Box sx={{ position: "relative" }}>
+          <CardTile
+            name={card.name}
+            rarity={card.rarity}
+            edition={card.edition}
+            foil={card.foil}
+            terrain_boost={card.terrainBoost}
+            actual_bcx={card.bcx}
+            max_bcx={card.maxBcx}
+            base_pp={card.landBasePP}
+            boosted_pp={card.landBoostedPP}
+            uid={card.uid}
+          />
+          {overCap && (
+            <Box
+              sx={{
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: "10px",
+                bgcolor: "rgba(211, 47, 47, 0.48)",
+                color: "common.white",
+                pointerEvents: "none",
+              }}
+            >
+              <Typography
+                variant="caption"
+                fontWeight={800}
+                sx={{ textShadow: "0 1px 3px rgba(0,0,0,0.9)" }}
+              >
+                OVER CAP
+              </Typography>
+            </Box>
+          )}
+        </Box>
         <ClearButton onClear={onClear} disabled={disabled} />
       </Box>
     </Box>

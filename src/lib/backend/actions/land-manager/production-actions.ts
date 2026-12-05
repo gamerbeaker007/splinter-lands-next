@@ -127,7 +127,7 @@ export type ConfigureCardInput = Pick<
   | "bcx"
   | "slot"
   | "stake_type_uid"
-  | "base_pp_after_cap"
+  | "land_base_pp"
   | "total_harvest_pp"
   | "terrain_boost"
   | "player"
@@ -177,7 +177,7 @@ function mapPlotConfigureData(
       maxBcx: determineCardMaxBCX(c.card_set, rarity, c.foil),
       bloodline: (splCard?.sub_type ?? "Unknown") as CardBloodline,
       landBoosts,
-      landBasePP: Number(c.base_pp_after_cap),
+      landBasePP: Number(c.land_base_pp),
       landBoostedPP: Number(c.total_harvest_pp),
       terrainBoost: Number(c.terrain_boost),
       slot: c.slot,
