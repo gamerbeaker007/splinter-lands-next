@@ -82,7 +82,7 @@ export default function BulkSettingsDialog({
   const warning = buildingSettingsWarning(input);
   // Making a building rentable: its workers must all be the player's own.
   const becomingRentable = isRentable
-    ? buildings.filter((b) => !b.settings?.is_rentable && b.deed)
+    ? buildings.filter((b) => !b.settings?.is_rentable)
     : [];
   const workerCheck = useAsyncData(
     becomingRentable.length > 0
@@ -91,7 +91,8 @@ export default function BulkSettingsDialog({
     async () => {
       const blocked = await Promise.all(
         becomingRentable.map(async (b) => {
-          const assets = await loadStakedAssets(player, b.deed!.deed_uid);
+          if (!b.deed) return b;
+          const assets = await loadStakedAssets(player, b.deed.deed_uid);
           return (assets.cards ?? []).some((card) =>
             isBorrowedCard({ owner: card.player }, player)
           )
@@ -104,23 +105,33 @@ export default function BulkSettingsDialog({
     { errorMessage: "Could not check the workers of the buildings" }
   );
   const withBorrowed = workerCheck.data ?? [];
-  const blocked =
-    issues.length > 0 ||
-    withBorrowed.length > 0 ||
-    workerCheck.loading ||
-    !!workerCheck.error;
+  const rentableBlocked = workerCheck.error ? becomingRentable : withBorrowed;
+  const blocked = issues.length > 0 || workerCheck.loading;
 
-  const apply = () =>
-    tx.run([
+  const apply = () => {
+    const makeOperation = (plotIds: number[], rentable: boolean) =>
       buildSetBuildingPropsOp(player, {
         plotIds,
-        isRentable,
+        isRentable: rentable,
         rentPercent: rentPercent / 100,
         minItemsInWorkOrder: minItems,
         maxItemsInWorkOrder: maxItems,
         maxWorkOrderHours: maxHours,
-      }),
-    ]);
+      });
+    const operations: [string, object][] = [];
+    if (isRentable) {
+      const blockedPlotIds = new Set(
+        rentableBlocked.map((building) => building.plotId)
+      );
+      const allowed = plotIds.filter((plotId) => !blockedPlotIds.has(plotId));
+      const skipped = plotIds.filter((plotId) => blockedPlotIds.has(plotId));
+      if (allowed.length > 0) operations.push(makeOperation(allowed, true));
+      if (skipped.length > 0) operations.push(makeOperation(skipped, false));
+    } else {
+      operations.push(makeOperation(plotIds, false));
+    }
+    return tx.run(operations);
+  };
 
   return (
     <Dialog
@@ -206,23 +217,23 @@ export default function BulkSettingsDialog({
               </Box>
             </Alert>
           )}
-          {withBorrowed.length > 0 && (
-            <Alert severity="error">
-              Delegated or rented cards work on{" "}
-              {withBorrowed
+          {isRentable && rentableBlocked.length > 0 && (
+            <Alert severity="warning">
+              {workerCheck.error ? `${workerCheck.error} ` : ""}
+              Rentable will stay off for{" "}
+              {rentableBlocked
                 .map((b) => `${b.name} (plot ${b.plotId})`)
-                .join(", ")}
-              : only buildings without delegated workers can be rented out.
-              Replace those workers first.
+                .join(", ")}{" "}
+              {workerCheck.error
+                ? "because their card ownership could not be verified."
+                : "because they contain delegated or rented cards."}{" "}
+              Other settings will still be applied.
             </Alert>
           )}
           {workerCheck.loading && (
             <Typography variant="caption" color="text.secondary">
               Checking the workers before renting out…
             </Typography>
-          )}
-          {workerCheck.error && (
-            <Alert severity="warning">{workerCheck.error}</Alert>
           )}
           {warning && <Alert severity="warning">{warning}</Alert>}
         </Stack>

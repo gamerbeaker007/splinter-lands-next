@@ -5,7 +5,10 @@ import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { UseProductionPlotActions } from "@/hooks/useProductionPlotActions";
 import { useDerivedState } from "@/hooks/useSyncedState";
-import { isFinishedBuilding } from "@/lib/frontend/land-buildings-data";
+import {
+  getLiveBuildingPlot,
+  isFinishedBuilding,
+} from "@/lib/frontend/land-buildings-data";
 import {
   getPlotConfigureData,
   getRegionStakedDEC,
@@ -20,11 +23,12 @@ import {
 } from "@/lib/frontend/utils/plannerCalcs";
 import { CalculationUnavailableError } from "@/lib/shared/costCalc";
 import { checkBuildingBasePp } from "@/lib/shared/buildings/foreman";
+import { isOrderFinished } from "@/lib/shared/buildings/work-order-estimate";
 import {
   buildingRulesApply,
   buildingStakeIssues,
+  borrowedCardRestriction,
   effectiveBuildingPp,
-  isBorrowedCard,
   projectWorkOrderPp,
 } from "@/lib/shared/buildings/building-staking-rules";
 import { getDecBalance } from "@/lib/frontend/land-data";
@@ -285,17 +289,29 @@ export default function ConfigurePanel({
   } = useAsyncData(
     `${deed.deed_uid}|${deed.region_number}|${reloadKey}|${buildingRules}`,
     async () => {
-      const [plotData, regionData, decBalance] = await Promise.all([
-        getPlotConfigureData(deed.deed_uid),
-        getRegionStakedDEC().catch(() => null),
-        // A building plot stakes extra DEC from the balance (or SPL refuses).
-        buildingRules
-          ? getDecBalance(username).catch(() => null)
-          : Promise.resolve(null),
-      ]);
+      const [plotData, regionData, decBalance, liveBuilding] =
+        await Promise.all([
+          getPlotConfigureData(deed.deed_uid),
+          getRegionStakedDEC().catch(() => null),
+          // A building plot stakes extra DEC from the balance (or SPL refuses).
+          buildingRules
+            ? getDecBalance(username).catch(() => null)
+            : Promise.resolve(null),
+          buildingRules
+            ? getLiveBuildingPlot(deed.plot_id)
+            : Promise.resolve(null),
+        ]);
+      const hasOtherPlayersOrders =
+        liveBuilding?.work_orders.some(
+          (order) =>
+            order.player.toLowerCase() !== username.toLowerCase() &&
+            !isOrderFinished(order, Date.now())
+        ) ?? false;
       return {
         plotData,
         decBalance,
+        liveBuilding,
+        hasOtherPlayersOrders,
         regionDEC:
           regionData?.regions.find(
             (r) => r.region_number === deed.region_number
@@ -305,6 +321,8 @@ export default function ConfigurePanel({
     { errorMessage: "Failed to load plot" }
   );
   const data = loaded?.plotData ?? null;
+  const isRentable = loaded?.liveBuilding?.is_rentable ?? false;
+  const hasOtherPlayersOrders = loaded?.hasOtherPlayersOrders ?? false;
   const regionDEC = error ? null : (loaded?.regionDEC ?? null);
   // The staged edit starts over from every freshly loaded on-chain state.
   const [staged, setStaged] = useDerivedState(data, (d) =>
@@ -366,7 +384,7 @@ export default function ConfigurePanel({
       });
       setPicker(null);
     },
-    [picker, setStaged]
+    [picker, setPicker, setStaged]
   );
 
   const handleWorkerConfirm = useCallback(
@@ -384,7 +402,7 @@ export default function ConfigurePanel({
       });
       setWorkerOpen(false);
     },
-    [setStaged]
+    [setStaged, setWorkerOpen]
   );
 
   const clearWorker = (idx: number) =>
@@ -669,6 +687,9 @@ export default function ConfigurePanel({
     ? buildingStakeIssues({
         player: username,
         cards: workerSlots.filter((w): w is SpotCardVM => w !== null),
+        buildingRulesApply: buildingRules,
+        isRentable,
+        hasOtherPlayersOrders,
         hasRuni: !!staged.runi,
         minAllowedPp: workOrderPp?.minAllowed ?? 0,
         currentPp: workOrderPp?.current ?? null,
@@ -703,25 +724,27 @@ export default function ConfigurePanel({
       })()
     : [];
 
-  // On a building, the card that sets the base PP cap is the foreman; a
-  // delegated or rented card is flagged (SPL refuses it there).
-  const borrowedHere = (w: SpotCardVM) =>
-    buildingRules && isBorrowedCard(w, username);
+  const borrowedRestriction = (w: SpotCardVM) =>
+    borrowedCardRestriction(w, username, {
+      buildingRulesApply: buildingRules,
+      isRentable,
+      hasOtherPlayersOrders,
+    });
   const workerLabel = (w: SpotCardVM, i: number) =>
-    borrowedHere(w)
+    borrowedRestriction(w)
       ? "Not allowed"
       : basePpCheck?.foreman === w
         ? "Foreman"
         : `Worker ${i + 1}`;
   const workerLabelColor = (w: SpotCardVM) =>
-    borrowedHere(w)
+    borrowedRestriction(w)
       ? "error.main"
       : basePpCheck?.foreman === w
         ? "primary.main"
         : undefined;
   const workerLabelTooltip = (w: SpotCardVM) =>
-    borrowedHere(w)
-      ? `Delegated or rented (owner ${w.owner}): can't be used on a building plot.`
+    borrowedRestriction(w)
+      ? `Delegated or rented (owner ${w.owner}): ${borrowedRestriction(w)}`
       : basePpCheck?.foreman === w
         ? `Foreman: lets the building use up to ${formatInt(basePpCheck.foremanCap)} base PP.`
         : undefined;
@@ -1355,6 +1378,8 @@ export default function ConfigurePanel({
           emptySlots={emptyWorkerSlots}
           excludeUids={excludeUids}
           buildingRules={buildingRules}
+          isRentable={isRentable}
+          hasOtherPlayersOrders={hasOtherPlayersOrders}
           onClose={() => setWorkerOpen(false)}
           onConfirm={handleWorkerConfirm}
         />

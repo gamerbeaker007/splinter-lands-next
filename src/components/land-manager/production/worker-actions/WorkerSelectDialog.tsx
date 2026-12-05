@@ -45,8 +45,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { SpotCardVM } from "../productionConfigTypes";
 import { scoreLandCard } from "./workerScoring";
 import {
+  borrowedCardRestriction,
   foremanCapLabel,
-  isBorrowedCard,
 } from "@/lib/shared/buildings/building-staking-rules";
 import { useAppTheme } from "@/lib/frontend/context/ThemeSetup";
 
@@ -167,10 +167,13 @@ interface Props {
   /** Card UIDs to exclude (already staged on this plot / staged elsewhere). */
   excludeUids: string[];
   /**
-   * The plot has, builds or removes a building: delegated and rented cards
-   * can't be picked, and cards that can be the foreman are marked.
+   * SPL's building transition rules apply to this plot. Borrowed foremen are
+   * unavailable here; other borrowed cards depend on the building's settings
+   * and queue.
    */
   buildingRules?: boolean;
+  isRentable?: boolean;
+  hasOtherPlayersOrders?: boolean;
   onClose: () => void;
   onConfirm: (picks: SpotCardVM[]) => void;
 }
@@ -180,16 +183,22 @@ function isLandSelectable(
   isSelected: boolean,
   selected: number,
   emptySlots: number,
-  noBorrowedFor: string | null
+  player: string,
+  restrictions: {
+    buildingRulesApply: boolean;
+    isRentable: boolean;
+    hasOtherPlayersOrders: boolean;
+  }
 ): {
   valid: boolean;
   reason: string;
 } {
   // Check if the card's set is valid for this deed.
-  if (noBorrowedFor !== null && isBorrowedCard(card, noBorrowedFor)) {
+  const borrowedIssue = borrowedCardRestriction(card, player, restrictions);
+  if (borrowedIssue) {
     return {
       valid: false,
-      reason: "Delegated or rented: can't be used on a building plot",
+      reason: borrowedIssue,
     };
   } else if (card.inSet) {
     return { valid: false, reason: "Card is part of set" };
@@ -211,6 +220,8 @@ export default function WorkerSelectDialog({
   emptySlots,
   excludeUids,
   buildingRules = false,
+  isRentable = false,
+  hasOtherPlayersOrders = false,
   onClose,
   onConfirm,
 }: Props) {
@@ -440,7 +451,12 @@ export default function WorkerSelectDialog({
                           isSelected,
                           selected.size,
                           emptySlots,
-                          buildingRules ? username : null
+                          username,
+                          {
+                            buildingRulesApply: buildingRules,
+                            isRentable,
+                            hasOtherPlayersOrders,
+                          }
                         );
                         const disabled = !valid;
                         return (

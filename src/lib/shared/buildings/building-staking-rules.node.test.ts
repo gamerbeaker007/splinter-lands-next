@@ -2,15 +2,36 @@ import { describe, expect, it } from "vitest";
 import {
   buildingRulesApply,
   buildingStakeIssues,
+  borrowedCardRestriction,
   effectiveBuildingPp,
   isBorrowedCard,
   minAllowedWorkOrderPp,
   projectWorkOrderPp,
 } from "./building-staking-rules";
+import { VERICO_EDITION } from "@/types/editions";
+
+const ownedCard = {
+  name: "Own",
+  edition: 1,
+  foil: 0,
+  bcx: 1,
+  maxBcx: 10,
+  landBasePP: 100,
+  owner: "cryptomancer",
+};
+const borrowedWorker = { ...ownedCard, name: "Rented Worker", owner: "lender" };
+const borrowedForeman = {
+  ...borrowedWorker,
+  name: "Rented Foreman",
+  edition: VERICO_EDITION,
+};
 
 const base = {
   player: "cryptomancer",
-  cards: [{ name: "Own", owner: "cryptomancer" }],
+  cards: [ownedCard],
+  buildingRulesApply: true,
+  isRentable: false,
+  hasOtherPlayersOrders: false,
   hasRuni: false,
   minAllowedPp: 0,
   currentPp: 31_434.636,
@@ -33,6 +54,57 @@ describe("building staking rules", () => {
     expect(
       buildingRulesApply({ buildingDetail: { building_type: "mill" } })
     ).toBe(true);
+  });
+
+  it("allows borrowed ordinary workers on non-rentable buildings without other players' orders", () => {
+    expect(
+      borrowedCardRestriction(borrowedWorker, base.player, {
+        buildingRulesApply: true,
+        isRentable: false,
+        hasOtherPlayersOrders: false,
+      })
+    ).toBeNull();
+    expect(buildingStakeIssues({ ...base, cards: [borrowedWorker] })).toEqual(
+      []
+    );
+  });
+
+  it("blocks borrowed foremen whenever building rules apply", () => {
+    expect(
+      borrowedCardRestriction(borrowedForeman, base.player, {
+        buildingRulesApply: false,
+        isRentable: false,
+        hasOtherPlayersOrders: false,
+      })
+    ).toBeNull();
+    expect(
+      borrowedCardRestriction(borrowedForeman, base.player, {
+        buildingRulesApply: true,
+        isRentable: false,
+        hasOtherPlayersOrders: false,
+      })
+    ).toMatch(/building rules apply/);
+    expect(
+      buildingStakeIssues({ ...base, cards: [borrowedForeman] })[0]
+    ).toMatch(/Rented Foreman/);
+  });
+
+  it.each([
+    ["rentable", { isRentable: true, hasOtherPlayersOrders: false }],
+    [
+      "other players' orders",
+      { isRentable: false, hasOtherPlayersOrders: true },
+    ],
+  ])("blocks borrowed ordinary workers on %s buildings", (_label, state) => {
+    expect(
+      borrowedCardRestriction(borrowedWorker, base.player, {
+        buildingRulesApply: false,
+        ...state,
+      })
+    ).not.toBeNull();
+    expect(
+      buildingStakeIssues({ ...base, cards: [borrowedWorker], ...state })
+    ).toHaveLength(1);
   });
 
   // QA plot 202: kyl3's STEW order needs 31,434.636 PP/h.
@@ -79,7 +151,8 @@ describe("building staking rules", () => {
   it("names every reason SPL would refuse", () => {
     const issues = buildingStakeIssues({
       ...base,
-      cards: [{ name: "Rented One", owner: "lender" }],
+      cards: [{ ...borrowedWorker, name: "Rented One" }],
+      isRentable: true,
       hasRuni: true,
       minAllowedPp: 31_434.636,
       nextPp: 20_000,

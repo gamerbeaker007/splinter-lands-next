@@ -1,6 +1,7 @@
 import {
   type BuildingBasePpCheck,
   foremanBasePpCap,
+  isForeman,
   type ForemanCandidate,
 } from "@/lib/shared/buildings/foreman";
 import { isOrderFinished } from "@/lib/shared/buildings/work-order-estimate";
@@ -9,10 +10,10 @@ import { formatInt } from "@/lib/formatters";
 /**
  * SPL's rules for staking on a building plot (from the SPL developers), so a
  * staking change SPL would refuse is caught before it is signed:
- * - Delegated and rented cards can't be used once building rules apply: the
- *   plot has or is constructing a building, or is switching back to a
- *   worksite. (Also on a rentable building or one with other players'
- *   orders, which only exist on building plots.)
+ * - Delegated and rented Land foremen can't be used once building rules
+ *   apply: the plot has or is constructing a building, or is switching back
+ *   to a worksite. Other borrowed cards are allowed only on non-rentable
+ *   buildings without unfinished work orders from other players.
  * - Runi can't be used on buildings.
  * - With other players' orders queued, total production may not drop below
  *   the highest `min_allowed_work_order_pp` of those orders (own orders are
@@ -104,7 +105,13 @@ export function foremanCapLabel(card: ForemanCandidate): string | null {
 export interface BuildingStakeCheckInput {
   player: string;
   /** Staged workers (and other staked cards). */
-  cards: (StakeOwnerLike & { name: string })[];
+  cards: (StakeOwnerLike & ForemanCandidate)[];
+  /** SPL's plot/building transition rules apply to this plot. */
+  buildingRulesApply: boolean;
+  /** The current building accepts other players' work orders. */
+  isRentable: boolean;
+  /** At least one unfinished work order from another player is queued. */
+  hasOtherPlayersOrders: boolean;
   hasRuni: boolean;
   /** 0 when no other player's order is queued. */
   minAllowedPp: number;
@@ -116,17 +123,60 @@ export interface BuildingStakeCheckInput {
   decBalance: number | null;
 }
 
+export interface BorrowedCardRestrictions {
+  buildingRulesApply: boolean;
+  isRentable: boolean;
+  hasOtherPlayersOrders: boolean;
+}
+
+/** Why a borrowed card cannot be staked in the current plot/building state. */
+export function borrowedCardRestriction(
+  card: StakeOwnerLike & ForemanCandidate,
+  player: string,
+  restrictions: BorrowedCardRestrictions
+): string | null {
+  if (!isBorrowedCard(card, player)) return null;
+  if (restrictions.buildingRulesApply && isForeman(card)) {
+    return "Delegated and rented Land foremen can't be used when building rules apply.";
+  }
+  if (restrictions.isRentable) {
+    return "Delegated and rented cards can't be used on a rentable building.";
+  }
+  if (restrictions.hasOtherPlayersOrders) {
+    return "Delegated and rented cards can't be used while other players have work orders queued.";
+  }
+  return null;
+}
+
 /** Why SPL would refuse the staged change on a building plot (empty = fine). */
 export function buildingStakeIssues(input: BuildingStakeCheckInput): string[] {
   const issues: string[] = [];
-  const borrowed = input.cards.filter((card) =>
-    isBorrowedCard(card, input.player)
+  const landForemen = input.cards.filter(
+    (card) =>
+      isBorrowedCard(card, input.player) &&
+      isForeman(card) &&
+      input.buildingRulesApply
   );
-  if (borrowed.length > 0) {
+  if (landForemen.length > 0) {
     issues.push(
-      `Delegated and rented cards can't be used on a building plot: remove ${borrowed
+      `Delegated and rented Land foremen can't be used when building rules apply: remove ${landForemen
         .map((card) => card.name)
-        .join(", ")}.`
+        .join(", ")} and try again.`
+    );
+  }
+  const borrowedOnRestrictedBuilding = input.cards.filter(
+    (card) =>
+      isBorrowedCard(card, input.player) &&
+      (input.isRentable || input.hasOtherPlayersOrders)
+  );
+  if (borrowedOnRestrictedBuilding.length > 0) {
+    const reason = input.isRentable
+      ? "a rentable building"
+      : "a building with other players' work orders queued";
+    issues.push(
+      `Delegated and rented cards can't be used on ${reason}: remove ${borrowedOnRestrictedBuilding
+        .map((card) => card.name)
+        .join(", ")} and try again.`
     );
   }
   if (input.hasRuni) {
