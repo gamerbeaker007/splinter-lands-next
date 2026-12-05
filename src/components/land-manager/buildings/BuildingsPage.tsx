@@ -385,7 +385,7 @@ export default function BuildingsPage({
           Refresh
         </Button>
       </Stack>
-      <Stack direction="row" gap={1.5} flexWrap="wrap" alignItems="center">
+      <Stack direction="row" gap={1.5} flexWrap="wrap" alignItems="flex-start">
         {findMode && (
           <>
             <ItemPicker
