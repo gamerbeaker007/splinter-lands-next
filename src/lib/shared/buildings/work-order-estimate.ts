@@ -1,4 +1,5 @@
 import type { WorkOrderRecipe } from "@/lib/shared/buildings/work-order-catalog";
+import { formatInt } from "@/lib/formatters";
 
 /**
  * PP one Time Crystal pays on a work order. SPL sends it only in `wo/live`,
@@ -272,7 +273,7 @@ export function workOrderFitIssue(
 ): string | null {
   if (qty < WORK_ORDER_MIN_QTY) return `At least ${WORK_ORDER_MIN_QTY} item`;
   if (qty > WORK_ORDER_MAX_QTY) {
-    return `At most ${WORK_ORDER_MAX_QTY.toLocaleString()} items`;
+    return `At most ${formatInt(WORK_ORDER_MAX_QTY)} items`;
   }
   if (!limits) return null;
   if (qty < limits.minItems) return `At least ${limits.minItems} items`;

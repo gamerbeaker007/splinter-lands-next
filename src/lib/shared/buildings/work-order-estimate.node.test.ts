@@ -315,7 +315,11 @@ describe("work order estimate", () => {
       })
     ).toBe(-0.1);
     const est = { ppRequired: 36000, ppToProduce: 36000 };
-    expect(workOrderFood(5, 100, est, -0.05)).toBe(475);
+    const foodWithoutDiscount = workOrderFood(5, 100, est);
+    const foodWithDiscount = workOrderFood(5, 100, est, -0.05);
+    expect(foodWithoutDiscount).toBe(500);
+    expect(foodWithDiscount).toBe(475);
+    expect(foodWithoutDiscount - foodWithDiscount).toBe(25);
   });
 
   it("checks SPL's 1 – 100,000 items and the run after crystals", () => {

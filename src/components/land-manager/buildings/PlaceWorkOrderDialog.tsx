@@ -287,19 +287,25 @@ export default function PlaceWorkOrderDialog({
       ? "Enter how much you want to receive"
       : workOrderFitIssue(orderQty, estimate?.runHours ?? 0, target.limits);
 
-  const needs =
+  const foodAmount =
     recipe && estimate
-      ? needsOf(
-          recipe,
+      ? workOrderFood(
+          recipe.foodPerUnit,
           orderQty,
-          workOrderFood(
-            recipe.foodPerUnit,
-            orderQty,
-            estimate,
-            target.foodDiscount
-          )
+          estimate,
+          target.foodDiscount ?? 0
         )
-      : [];
+      : null;
+  const foodWithoutDiscount =
+    recipe && estimate
+      ? workOrderFood(recipe.foodPerUnit, orderQty, estimate)
+      : null;
+  const foodSaved =
+    foodAmount !== null && foodWithoutDiscount !== null
+      ? roundQty(foodWithoutDiscount - foodAmount)
+      : null;
+  const needs =
+    recipe && foodAmount !== null ? needsOf(recipe, orderQty, foodAmount) : [];
   const cinderNeed = needs.find(
     (need) => !need.region && need.symbol === "CINDER"
   );
@@ -561,6 +567,21 @@ export default function PlaceWorkOrderDialog({
                 {!target.isOwn &&
                   ` (${fmt(target.rentRate * 100)}%, locked: SPL refuses the order if the owner raises it)`}
               </Typography>
+              {recipe && foodAmount !== null && foodSaved !== null && (
+                <Stack direction="row" spacing={0.75} alignItems="center">
+                  <ItemIcon symbol={recipe.foodSymbol} size={20} />
+                  <Typography variant="caption" color="text.secondary">
+                    Food: {fmt(foodAmount)} {recipe.foodSymbol} ·{" "}
+                    {target.foodDiscount === null
+                      ? "worker discount unknown; estimate assumes 0%"
+                      : target.foodDiscount < 0
+                        ? `${fmt(-target.foodDiscount * 100)}% discount · ${fmt(foodSaved)} ${recipe.foodSymbol} saved`
+                        : target.foodDiscount > 0
+                          ? `${fmt(target.foodDiscount * 100)}% more · ${fmt(-foodSaved)} ${recipe.foodSymbol} extra`
+                          : `0% discount · ${fmt(foodSaved)} ${recipe.foodSymbol} saved`}
+                  </Typography>
+                </Stack>
+              )}
               <Stack spacing={0.5}>
                 <Typography variant="caption" color="text.secondary">
                   Needed / available (region or player balance)

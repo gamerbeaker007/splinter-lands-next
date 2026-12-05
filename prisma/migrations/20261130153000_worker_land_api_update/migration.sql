@@ -38,7 +38,7 @@ ALTER COLUMN "factor" DROP NOT NULL;
 -- TRADE_HUB_FEE_CHANGE_DATE in src/lib/shared/statics.ts.
 UPDATE "resource_hub_metrics"
 SET "burned_dec" = COALESCE("dec_volume_1", 0) *
-  CASE WHEN "date" < DATE '2026-12-08' THEN 0.05 ELSE 0.025 END;
+  CASE WHEN "date" < DATE '2026-12-15' THEN 0.05 ELSE 0.025 END;
 
 -- AlterTable
 ALTER TABLE "deed" ADD COLUMN     "building_type" TEXT,

@@ -1,3 +1,5 @@
+import { formatInt } from "@/lib/formatters";
+
 /**
  * The checks SPL's building settings screen runs before it sends
  * `sm_set_building_props` (QA bundle `BuildingSettings-*.js`). SPL's chain
@@ -42,7 +44,7 @@ export function buildingSettingsIssues(input: BuildingSettingsInput): string[] {
   }
   if (!inRange(input.maxHours, BUILDING_HOURS_MIN, BUILDING_HOURS_MAX)) {
     issues.push(
-      `Max work order hours must be between ${BUILDING_HOURS_MIN} and ${BUILDING_HOURS_MAX.toLocaleString()} (one year).`
+      `Max work order hours must be between ${BUILDING_HOURS_MIN} and ${formatInt(BUILDING_HOURS_MAX)} (one year).`
     );
   }
   return issues;

@@ -143,6 +143,8 @@ describe("rows from a deed (running orders)", () => {
     );
     expect(row).toMatchObject({ shorthand: "mill", level: 2, isOwn: false });
     expect(row.ppPerHour).toBe(31434.636);
+    expect(row.foodDiscount).toBeNull();
+    expect(targetFromRow(row).foodDiscount).toBeNull();
   });
 });
 

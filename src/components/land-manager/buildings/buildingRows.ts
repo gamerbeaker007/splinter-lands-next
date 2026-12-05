@@ -51,8 +51,8 @@ export interface BuildingRow {
   speed: number;
   /** Fraction off an order's PP at this level (0.1 = 10%). */
   ppDiscount: number;
-  /** Food discount of the workers (negative = less food); 0 when unknown. */
-  foodDiscount: number;
+  /** Food discount of the workers (negative = less food); null when unknown. */
+  foodDiscount: number | null;
   /** PP one Time Crystal pays on a work order. */
   timeCrystalPp: number;
   /** Outputs a mill or furnace is built for; empty when unrestricted. */
@@ -91,8 +91,8 @@ interface RowIdentity {
   ppPerHour: number;
   /** Fraction off an order's PP at this level (0.1 = 10%). */
   ppDiscount: number;
-  /** Food discount of the workers (negative = less food); 0 when unknown. */
-  foodDiscount: number;
+  /** Food discount of the workers (negative = less food); null when unknown. */
+  foodDiscount: number | null;
   specializations: string[];
   basePp: number | null;
   basePpCap: number | null;
@@ -255,8 +255,8 @@ export function rowFromDeed(
       taxRate: TAX_RATE,
       ppPerHour: 0,
       ppDiscount: 0,
-      // The deed read carries no staking detail: food without discount.
-      foodDiscount: 0,
+      // The deed read carries no staking detail, so the discount is unknown.
+      foodDiscount: null,
       specializations: [],
       basePp: null,
       basePpCap: null,
@@ -359,8 +359,8 @@ export interface WorkOrderTarget {
   taxRate: number;
   /** Share of the output the owner keeps; 0 on your own building. */
   rentRate: number;
-  /** Food discount of the workers (negative = less food). */
-  foodDiscount: number;
+  /** Food discount of the workers (negative = less food); null when unknown. */
+  foodDiscount: number | null;
   ppPerHour: number;
   timeCrystalPp: number;
   specializations: string[];

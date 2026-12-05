@@ -4,6 +4,7 @@ import {
   type ForemanCandidate,
 } from "@/lib/shared/buildings/foreman";
 import { isOrderFinished } from "@/lib/shared/buildings/work-order-estimate";
+import { formatInt } from "@/lib/formatters";
 
 /**
  * SPL's rules for staking on a building plot (from the SPL developers), so a
@@ -97,7 +98,7 @@ export function projectWorkOrderPp(
 /** Short label of what a card can do on a building, for pickers. */
 export function foremanCapLabel(card: ForemanCandidate): string | null {
   const cap = foremanBasePpCap(card);
-  return cap > 0 ? `Foreman · cap ${Math.round(cap).toLocaleString()}` : null;
+  return cap > 0 ? `Foreman · cap ${formatInt(Math.round(cap))}` : null;
 }
 
 export interface BuildingStakeCheckInput {
@@ -139,11 +140,9 @@ export function buildingStakeIssues(input: BuildingStakeCheckInput): string[] {
     input.nextPp < input.minAllowedPp
   ) {
     issues.push(
-      `Other players have work orders queued here: production must stay above ${Math.ceil(
-        input.minAllowedPp
-      ).toLocaleString()} PP (this change gives about ${Math.floor(
-        input.nextPp
-      ).toLocaleString()} PP).`
+      `Other players have work orders queued here: production must stay above ${formatInt(
+        Math.ceil(input.minAllowedPp)
+      )} PP (this change gives about ${formatInt(Math.floor(input.nextPp))} PP).`
     );
   }
   if (
@@ -152,11 +151,9 @@ export function buildingStakeIssues(input: BuildingStakeCheckInput): string[] {
     input.decBalance < input.extraDecNeeded
   ) {
     issues.push(
-      `This change raises the plot's DEC staking requirement by about ${Math.ceil(
-        input.extraDecNeeded
-      ).toLocaleString()} DEC; you have ${Math.floor(
-        input.decBalance
-      ).toLocaleString()} DEC.`
+      `This change raises the plot's DEC staking requirement by about ${formatInt(
+        Math.ceil(input.extraDecNeeded)
+      )} DEC; you have ${formatInt(Math.floor(input.decBalance))} DEC.`
     );
   }
   return issues;

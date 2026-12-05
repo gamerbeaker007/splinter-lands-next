@@ -77,6 +77,15 @@ const orderIconSx = {
 
 const percent = (fraction: number) => `${Math.round(fraction * 1000) / 10}%`;
 
+const foodDiscountLabel = (discount: number | null) =>
+  discount === null
+    ? "–"
+    : discount < 0
+      ? `${percent(-discount)} less`
+      : discount > 0
+        ? `${percent(discount)} more`
+        : "0%";
+
 /** Whether another order fits in the queue (finished ones keep their spot). */
 export function canPlaceOn(row: BuildingRow, catalog: WorkOrderCatalog) {
   const max =
@@ -147,7 +156,7 @@ export default function BuildingTable({
     );
   };
 
-  const columns = 13 + (showOwnership ? 1 : 0) + (showReady ? 1 : 0);
+  const columns = 14 + (showOwnership ? 1 : 0) + (showReady ? 1 : 0);
   const menuRow = menu?.row;
 
   return (
@@ -166,6 +175,11 @@ export default function BuildingTable({
             <TableCell>
               <Tooltip title="The plot's terrain determines the food used by work orders. Artifice Assembly also uses its affinity stone; Mill work orders use Grain.">
                 <span>Affinity</span>
+              </Tooltip>
+            </TableCell>
+            <TableCell>
+              <Tooltip title="Food-cost reduction from the building's workers, including Rationing Lite when the base-PP limit applies. Unknown discounts are shown as – and estimated as 0%.">
+                <span>Food discount</span>
               </Tooltip>
             </TableCell>
             {header("plot", "Plot")}
@@ -285,6 +299,7 @@ export default function BuildingTable({
                       shorthand={row.shorthand}
                     />
                   </TableCell>
+                  <TableCell>{foodDiscountLabel(row.foodDiscount)}</TableCell>
                   <TableCell>
                     {row.isOwn ? (
                       <MuiLink

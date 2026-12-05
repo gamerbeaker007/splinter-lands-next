@@ -225,7 +225,7 @@ export const TRADE_HUB_FEE_RATE = 0.05;
  * resource_hub_metrics.burned_dec backfill (migration
  * 20261130153000_worker_land_api_update).
  */
-export const TRADE_HUB_FEE_CHANGE_DATE = "2026-12-08";
+export const TRADE_HUB_FEE_CHANGE_DATE = "2026-12-15";
 /** The trade hub fee before TRADE_HUB_FEE_CHANGE_DATE. */
 export const PREVIOUS_TRADE_HUB_FEE_RATE = 0.1;
 /**

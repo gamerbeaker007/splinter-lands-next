@@ -27,7 +27,7 @@ describe("getDonationsPaidByDay", () => {
       },
       // From the change on: 5% fee.
       {
-        date: new Date("2026-12-08T10:00:00Z"),
+        date: new Date("2026-12-15T10:00:00Z"),
         player: "b",
         donations_json: { GRAIN: 100 },
       },
@@ -37,7 +37,7 @@ describe("getDonationsPaidByDay", () => {
     const result = await getDonationsPaidByDay(1, 10);
 
     expect(result.rows).toEqual([
-      { date: "2026-12-08", totals: { GRAIN: 95 }, contributors: ["b"] },
+      { date: "2026-12-15", totals: { GRAIN: 95 }, contributors: ["b"] },
       { date: "2026-12-07", totals: { GRAIN: 90 }, contributors: ["a"] },
     ]);
     expect(result.allTimeTotals).toEqual({ GRAIN: 185 });
