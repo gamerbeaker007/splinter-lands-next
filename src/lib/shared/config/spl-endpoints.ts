@@ -86,7 +86,7 @@ export const SPL_VAPI = {
   LAND_BUILDING_WORK_ORDERS_LIVE: "/land/buildings/wo/live",
   /** Buildings (own and rentable) that can make an item, with SPL's queue estimate. */
   LAND_BUILDING_CANDIDATES: "/land/buildings/candidate",
-  /** `?player&resource`: every region holding that resource for the player. */
+  /** `?player[&resource]`: every region holding that resource, or all resources. */
   LAND_RESOURCES_OWNED: "/land/resources/owned",
   /** One plot's building: settings and the full queue (every player's orders). */
   LAND_BUILDING_PLOT: (plotId: number | string) =>

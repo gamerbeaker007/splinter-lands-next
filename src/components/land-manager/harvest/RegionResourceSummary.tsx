@@ -7,11 +7,9 @@ import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import {
   getBulkRegionData,
-  getLandPools,
   getWalletTokenBalances,
 } from "@/lib/frontend/land-data";
 import { getOwnedResources } from "@/lib/frontend/land-buildings-data";
-import { pooledResources } from "@/lib/shared/landManagerUtils";
 import { RegionOption } from "@/lib/shared/regions/regionOptions";
 import { saveLandManagerConfig } from "@/lib/backend/actions/land-manager/config-actions";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
@@ -100,16 +98,12 @@ async function loadEnabledRegionData(
 /**
  * Every region holding anything, plots or not. The production overview only
  * lists regions with a plot, so balances come from `/land/resources/owned`
- * (one read per resource, memoised).
+ * (one all-resources read, memoised).
  */
 async function loadAllRegionData(
   withPlots: RegionOption[]
 ): Promise<RegionData> {
-  const { pools } = await getLandPools();
-  const symbols = [
-    ...new Set([...REGIONAL_RESOURCES, ...pooledResources(pools)]),
-  ].filter((symbol) => !NOT_SUMMED.has(symbol));
-  const owned = await getOwnedResources(symbols);
+  const owned = await getOwnedResources();
   const regions = new Map<string, RegionOption>(
     [...withPlots, ...owned.regions].map((r) => [r.uid, r])
   );

@@ -426,14 +426,14 @@ export function createSplReads(get: SplGet) {
     return (data as T | undefined) ?? null;
   }
 
-  /** Every region where the player holds `resource` (amount may be 0). */
+  /** Every region where the player holds `resource`, or all resources if omitted. */
   async function fetchOwnedResource(
     player: string,
-    resource: string
+    resource?: string
   ): Promise<SplOwnedResource[]> {
     const data = vapiData(
       await get("vapi", SPL_VAPI.LAND_RESOURCES_OWNED, {
-        params: { player, resource },
+        params: resource === undefined ? { player } : { player, resource },
       })
     );
     return Array.isArray(data) ? (data as SplOwnedResource[]) : [];

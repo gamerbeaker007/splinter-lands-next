@@ -162,11 +162,7 @@ export interface SplDeedSummary {
   building_type: string | null;
 }
 
-/**
- * `GET vapi /land/resources/owned?player&resource` — one region where the
- * player holds a resource (the amount may be 0). Without `resource` SPL
- * returns `data: null`.
- */
+/** `GET vapi /land/resources/owned?player[&resource]` — regional resource balances. */
 export interface SplOwnedResource {
   region_uid: string;
   region_number: number;

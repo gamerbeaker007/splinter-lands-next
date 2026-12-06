@@ -81,4 +81,26 @@ describe("production overview responses", () => {
       VANADIUM: 1,
     });
   });
+
+  describe("owned resource reads", () => {
+    it("omits resource to request all resources", async () => {
+      const rows = [
+        {
+          region_uid: "R1",
+          region_number: 1,
+          region_name: "Region 1",
+          resource_symbol: "GRAIN",
+          amount: 10,
+        },
+      ];
+      const get = vi.fn().mockResolvedValue({ data: rows });
+
+      await expect(
+        createSplReads(get).fetchOwnedResource("player")
+      ).resolves.toEqual(rows);
+      expect(get).toHaveBeenCalledWith("vapi", "/land/resources/owned", {
+        params: { player: "player" },
+      });
+    });
+  });
 });

@@ -248,33 +248,42 @@ export async function getLiveBuildingPlot(
 }
 
 export interface OwnedResources {
-  /** region uid → symbol → amount, for the asked symbols; missing = 0. */
+  /** region uid → symbol → amount; missing = 0. */
   balances: Record<string, Record<string, number>>;
-  /** Regions holding more than 0 of any asked symbol, by region number. */
+  /** Regions holding more than 0 of any returned symbol, by region number. */
   regions: RegionOption[];
 }
 
 /**
- * Where the player holds each of `symbols`, across every region (not only
- * the ones they produce in): one `/land/resources/owned` read per symbol.
+ * Where the player holds resources, across every region (not only the ones
+ * they produce in). Pass symbols for targeted reads, or omit them to fetch all.
  */
 export async function getOwnedResources(
-  symbols: string[],
+  symbols?: string[],
   fresh = false
 ): Promise<OwnedResources> {
   const player = sessionPlayer();
   if (!player) throw new Error("Not authenticated");
-  const rows = (
-    await Promise.all(
-      symbols.map((symbol) => {
-        const key = `${player}:owned-resource|${symbol}`;
-        if (fresh) ownedResourceCache.invalidate(key);
-        return ownedResourceCache(key, () =>
-          splBrowser.fetchOwnedResource(player, symbol)
-        );
-      })
-    )
-  ).flat();
+  let rows: SplOwnedResource[];
+  if (symbols === undefined) {
+    const key = `${player}:owned-resource|all`;
+    if (fresh) ownedResourceCache.invalidate(key);
+    rows = await ownedResourceCache(key, () =>
+      splBrowser.fetchOwnedResource(player)
+    );
+  } else {
+    rows = (
+      await Promise.all(
+        symbols.map((symbol) => {
+          const key = `${player}:owned-resource|${symbol}`;
+          if (fresh) ownedResourceCache.invalidate(key);
+          return ownedResourceCache(key, () =>
+            splBrowser.fetchOwnedResource(player, symbol)
+          );
+        })
+      )
+    ).flat();
+  }
   const balances: OwnedResources["balances"] = {};
   const regions = new Map<string, RegionOption>();
   for (const row of rows) {
