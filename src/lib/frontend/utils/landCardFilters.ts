@@ -1,12 +1,12 @@
 import { determineMaxLevelFromRarityFoil } from "@/lib/utils/cardUtil";
+import { isForeman } from "@/lib/shared/buildings/foreman";
 import { CardFilterOptions } from "@/types/cardFilter";
 import { CROSS_ERA_EDITIONS } from "@/types/editions";
 import { PlayerLandCard } from "@/types/playerLandCard";
 
 /**
- * Feature-neutral card filtering shared by the planning Playground and the
- * Land Manager Production worker picker. Keep free of feature-specific concepts
- * (deeds, plots) so it survives the Playground being removed.
+ * Shared card filtering for the Playground and Land Manager worker picker.
+ * Keep deed and plot state out; filters use card data only.
  */
 
 /** True when a cooldown date is set and still in the future. */
@@ -55,6 +55,14 @@ export function filterAvailableCards(
   if (cardFilterOptions.inSet !== undefined) {
     filtered = filtered.filter((card) =>
       cardFilterOptions.inSet ? card.inSet : !card.inSet
+    );
+  }
+
+  if (cardFilterOptions.foreman !== undefined) {
+    filtered = filtered.filter(
+      (card) =>
+        isForeman({ edition: card.edition, landBoosts: card.landBoost }) ===
+        cardFilterOptions.foreman
     );
   }
 

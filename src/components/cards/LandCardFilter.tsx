@@ -38,6 +38,7 @@ type LandCardFilterProps = {
   assignedCardCount?: number;
   filterOptions: CardFilterOptions;
   onFilterChange: (newFilters: CardFilterOptions) => void;
+  foremanCount?: number;
   /** Restore this usage's initial filters; hides the reset button when absent. */
   onResetFilters?: () => void;
 };
@@ -94,6 +95,7 @@ export default function LandCardFilter({
   assignedCardCount,
   filterOptions,
   onFilterChange,
+  foremanCount = 0,
   onResetFilters,
 }: Readonly<LandCardFilterProps>) {
   const bloodlineOptions = useCardBloodlineOptions();
@@ -318,6 +320,11 @@ export default function LandCardFilter({
             onChange={(v) =>
               onFilterChange({ ...filterOptions, survivalCooldown: v })
             }
+          />
+          <TriToggle
+            label={`Foreman (${foremanCount}):`}
+            value={filterOptions.foreman}
+            onChange={(v) => onFilterChange({ ...filterOptions, foreman: v })}
           />
         </Box>
 

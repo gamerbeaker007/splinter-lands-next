@@ -45,7 +45,9 @@ function hasLandAbility(boosts: LandBoost | null | undefined): boolean {
  * Any card with Land abilities is a foreman (the Land cards, ElectroFox,
  * Lumina Lightweaver, every Visions of Verico card).
  */
-export function isForeman(card: ForemanCandidate): boolean {
+export function isForeman(
+  card: Pick<ForemanCandidate, "edition" | "landBoosts">
+): boolean {
   return card.edition === VERICO_EDITION || hasLandAbility(card.landBoosts);
 }
 

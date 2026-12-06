@@ -48,6 +48,7 @@ import {
   borrowedCardRestriction,
   foremanCapLabel,
 } from "@/lib/shared/buildings/building-staking-rules";
+import { isForeman } from "@/lib/shared/buildings/foreman";
 import { useAppTheme } from "@/lib/frontend/context/ThemeSetup";
 
 type WorkerSortKey =
@@ -122,6 +123,10 @@ function compareRows(a: SpotCardVM, b: SpotCardVM, key: WorkerSortKey): number {
 
 /** Persistence scope: the worker picker's own saved filter settings. */
 const CARD_FILTER_SCOPE_WORKER_SELECT = "production-worker-select";
+
+function isForemanCard(card: PlayerLandCard): boolean {
+  return isForeman({ edition: card.edition, landBoosts: card.landBoost });
+}
 
 const DEFAULT_CARD_FILTER: CardFilterOptions = {
   cardName: "",
@@ -237,6 +242,10 @@ export default function WorkerSelectDialog({
     { errorMessage: "Failed to load cards" }
   );
   const cards: PlayerLandCard[] | null = loadedCards ?? null;
+  const foremanCount = useMemo(
+    () => cards?.filter(isForemanCard).length ?? 0,
+    [cards]
+  );
   const {
     filters: filter,
     setFilters: setFilter,
@@ -377,6 +386,7 @@ export default function WorkerSelectDialog({
                 filteredCardCount={rows.length}
                 filterOptions={filter}
                 onFilterChange={setFilter}
+                foremanCount={foremanCount}
                 onResetFilters={resetFilter}
               />
             </Box>
