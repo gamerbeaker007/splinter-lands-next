@@ -6,3 +6,6 @@
 - [ ] check / exclude buidlings from rent and buying (rules)
 - [ ] think on implementing building upgrades support
 - [ ] add bulk resource actiong like move all transfer all see postprocess resources as potential workflow
+- [ ] work order history (check what is possible)
+- [ ] Fix region overview (ores) and screen layout taxes (scrollbar good enough)
+- [ ] long term building upgrades?
