@@ -3,6 +3,7 @@ import { CaptureRateOutput } from "@/components/player-overview/deed-overview/la
 import { TotemChanceOutput } from "@/components/player-overview/deed-overview/land-deed-card/info-sections/TotemChangeOutput";
 import { PlanningLink } from "@/components/player-overview/deed-overview/land-deed-card/link-components/PlanningLink";
 import { Resource } from "@/constants/resource/resource";
+import { getDeedWorksiteType } from "@/lib/filters";
 import { land_under_construction_icon_url } from "@/lib/shared/statics_icon_urls";
 import { getDeedImg } from "@/lib/utils/deedUtil";
 import { DeedComplete } from "@/types/deed";
@@ -48,8 +49,7 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
   const plotStatus = deed.plot_status!;
   const rarity = deed.rarity!;
   const worksiteType =
-    deed.worksiteDetail?.worksite_type ||
-    deed.worksite_type ||
+    getDeedWorksiteType(deed) ||
     (deed.keep ? "KEEP" : deed.castle ? "CASTLE" : "");
 
   const productionInfo = deed.productionInfo;

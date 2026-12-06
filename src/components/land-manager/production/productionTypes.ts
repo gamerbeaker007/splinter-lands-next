@@ -1,4 +1,5 @@
 import { getWorksitePlotState } from "@/lib/shared/worksiteEligibility";
+import { getDeedWorksiteType } from "@/lib/filters";
 import {
   BiomeModifiers,
   getBiomeModifiersFromStakingDetail,
@@ -154,7 +155,7 @@ export function toProductionRow(
     label: `P-${deed.region_number}-${deed.tract_number}-${deed.plot_number}`,
     biomeModifiers: getBiomeModifiersFromStakingDetail(deed.stakingDetail),
     // A building plot has no worksite record: show the building instead.
-    worksiteType: buildingName(deed) ?? deed.worksite_type ?? "",
+    worksiteType: buildingName(deed) ?? getDeedWorksiteType(deed) ?? "",
     buildingBasePpCap: deed.buildingDetail?.building_type
       ? (st?.total_base_pp_cap ?? null)
       : null,

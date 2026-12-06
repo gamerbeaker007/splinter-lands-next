@@ -8,10 +8,10 @@ import {
   RUNI_FLAT_ADD,
   RuniTier,
   SlotInput,
-  TitleTier,
   titleModifiers,
-  TotemTier,
+  TitleTier,
   totemModifiers,
+  TotemTier,
   WorksiteType,
 } from "@/types/planner";
 
@@ -50,6 +50,7 @@ export function deedToPlotPlannerData(
   overrides?: PlotBoostOverrides
 ): PlotPlannerData {
   const st = deed.stakingDetail;
+  const ws = deed.worksiteDetail;
 
   let runi: RuniTier = "none";
   if (st?.runi_boost && st.total_runi_boost_pp) {
@@ -68,7 +69,7 @@ export function deedToPlotPlannerData(
       overrides?.totem ??
       tierForBoost<TotemTier>(totemModifiers, st?.totem_boost, "none"),
     runi: overrides?.runi ?? runi,
-    worksiteType: (deed.worksite_type ?? "") as WorksiteType,
+    worksiteType: (ws?.worksite_type ?? "") as WorksiteType,
     regionNumber: deed.region_number,
     tractNumber: deed.tract_number,
     cardInput,

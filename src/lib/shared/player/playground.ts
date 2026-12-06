@@ -1,5 +1,6 @@
 import { Resource } from "@/constants/resource/resource";
 import { filterCardCollection } from "@/lib/backend/helpers/filterPlayerCards";
+import { getDeedWorksiteType } from "@/lib/filters";
 import { toPlayerLandCards } from "@/lib/shared/player/landCards";
 import { mapRegionDataToDeedComplete } from "@/lib/shared/deedMapping";
 import { determineBcxCap, determineLandBoosts } from "@/lib/utils/cardUtil";
@@ -161,7 +162,7 @@ export function buildPlaygroundData(
       magicType: (deed.magic_type || null) as MagicType,
       resource: deed.resource_symbol as Resource,
       deedType: (deed.deed_type?.toLowerCase() || "bog") as DeedType,
-      worksiteType: (deed.worksite_type || "") as WorksiteType,
+      worksiteType: (getDeedWorksiteType(deed) || "") as WorksiteType,
       basePP: deed.stakingDetail?.total_base_pp_after_cap || 0,
       boostedPP: deed.stakingDetail?.total_boost_pp || 0,
       isConstruction: deed.worksiteDetail?.is_construction || false,

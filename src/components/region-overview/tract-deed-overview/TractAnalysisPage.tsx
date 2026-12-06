@@ -5,6 +5,7 @@ import LoadingComponent from "@/components/ui/LoadingComponent";
 import { Resource } from "@/constants/resource/resource";
 import { useCardDetailsAction } from "@/hooks/useCardDetails";
 import { useTractDeedData } from "@/hooks/useTractDeedData";
+import { getDeedWorksiteType } from "@/lib/filters";
 import { WorksiteType } from "@/types/planner/primitives";
 import { ProductionPoints } from "@/types/productionPoints";
 import {
@@ -96,7 +97,7 @@ export default function TractAnalysisPage() {
   const tractData = deeds?.reduce(
     (acc, deed) => {
       const player = deed.player ?? "Unknown";
-      const worksiteType = deed.worksite_type as WorksiteType;
+      const worksiteType = (getDeedWorksiteType(deed) ?? "") as WorksiteType;
       const resource = deed.worksiteDetail?.token_symbol as Resource;
       const rewardsPerHour = deed.worksiteDetail?.rewards_per_hour ?? 0;
       const basePP = deed.stakingDetail?.total_base_pp_after_cap ?? 0;

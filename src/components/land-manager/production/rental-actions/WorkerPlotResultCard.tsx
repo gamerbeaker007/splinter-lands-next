@@ -5,7 +5,7 @@ import WorkerCardPicksCell, {
   WorkerMode,
 } from "@/components/land-manager/production/rental-actions/WorkerCardPicksCell";
 import { projectWorkerPlanPlot } from "@/components/land-manager/production/worker-actions/workerScoring";
-import { parseLandStatsResources } from "@/lib/filters";
+import { getDeedWorksiteType, parseLandStatsResources } from "@/lib/filters";
 import { formatFixed, formatInt } from "@/lib/formatters";
 import { CalculationUnavailableError } from "@/lib/shared/costCalc";
 import {
@@ -87,7 +87,7 @@ function PlotArtwork({
           deed.deed_type,
           deed.plot_status ?? "",
           deed.rarity ?? "",
-          deed.worksite_type ?? undefined
+          getDeedWorksiteType(deed) ?? undefined
         )
       : land_unsurveyd_deed_url;
   const statusIcon = deed.castle
@@ -250,7 +250,7 @@ export default function WorkerPlotResultCard({
     }
   }
   const resourceValue =
-    (deed.worksite_type === "Ore Mine" ? "ORE" : null) ??
+    (getDeedWorksiteType(deed) === "Ore Mine" ? "ORE" : null) ??
     deed.worksiteDetail?.token_symbol ??
     deed.productionInfo?.resource ??
     parseLandStatsResources(deed.land_stats)[0] ??
@@ -356,7 +356,7 @@ export default function WorkerPlotResultCard({
           <Stack spacing={0.75}>
             <Stack direction="row" alignItems="center" spacing={0.5}>
               <Typography variant="subtitle1" fontWeight={800}>
-                {deed.worksite_type ?? "No worksite"}
+                {getDeedWorksiteType(deed) ?? "No worksite"}
               </Typography>
               {resourceSymbol && (
                 <>

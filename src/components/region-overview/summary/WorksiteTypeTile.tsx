@@ -1,37 +1,15 @@
 "use client";
 
 import SummaryTile from "@/components/ui/region/SummaryTile";
-import {
-  land_aura_lab_icon_url,
-  land_castle_icon_url,
-  land_grain_farm_icon_url,
-  land_keep_icon_url,
-  land_logging_camp_icon_url,
-  land_ore_mine_icon_url,
-  land_quarry_icon_url,
-  land_research_hut_icon_url,
-  land_shard_mine_icon_url,
-  land_under_construction_icon_url,
-} from "@/lib/shared/statics_icon_urls";
+import { land_under_construction_icon_url } from "@/lib/shared/statics_icon_urls";
+import { worksiteIconMap } from "@/types/planner/primitives";
 import { Box } from "@mui/material";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 
-const worksiteTypeMapping: { [key: string]: string } = {
-  "Grain Farm": land_grain_farm_icon_url,
-  "Logging Camp": land_logging_camp_icon_url,
-  "Ore Mine": land_ore_mine_icon_url,
-  Quarry: land_quarry_icon_url,
-  "Research Hut": land_research_hut_icon_url,
-  "Aura Lab": land_aura_lab_icon_url,
-  "Shard Mine": land_shard_mine_icon_url,
-  KEEP: land_keep_icon_url,
-  CASTLE: land_castle_icon_url,
-  Undeveloped: land_under_construction_icon_url,
-};
-
 type WorksiteTypeTileProps = {
   data: Record<string, number>;
+  incompatiblePlotDefinitions?: number;
 };
 
 const orderedKeys = [
@@ -47,7 +25,10 @@ const orderedKeys = [
   "",
 ];
 
-export default function WorksiteTypeTile({ data }: WorksiteTypeTileProps) {
+export default function WorksiteTypeTile({
+  data,
+  incompatiblePlotDefinitions,
+}: WorksiteTypeTileProps) {
   return (
     <Paper elevation={3} sx={{ p: 2, borderRadius: 3 }}>
       <Typography variant="h6" fontWeight="bold" gutterBottom>
@@ -59,7 +40,7 @@ export default function WorksiteTypeTile({ data }: WorksiteTypeTileProps) {
           .sort(([a], [b]) => orderedKeys.indexOf(a) - orderedKeys.indexOf(b))
           .map(([type, count]) => {
             const imageUrl =
-              worksiteTypeMapping[type] ?? worksiteTypeMapping["Undeveloped"];
+              worksiteIconMap[type] ?? land_under_construction_icon_url;
 
             return (
               <SummaryTile
@@ -71,6 +52,13 @@ export default function WorksiteTypeTile({ data }: WorksiteTypeTileProps) {
             );
           })}
       </Box>
+      {incompatiblePlotDefinitions !== undefined && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+          Incompatible plot definitions: {incompatiblePlotDefinitions}. The deed
+          and worksite detail types differ, including an unset type. Plots
+          without worksite details are not compared.
+        </Typography>
+      )}
     </Paper>
   );
 }

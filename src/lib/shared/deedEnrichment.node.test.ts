@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { StakingDetail, WorksiteDetail } from "@/generated/prisma/client";
+import { toProductionRow } from "@/components/land-manager/production/productionTypes";
 import { filterDeeds } from "@/lib/filters";
 import { DeedComplete } from "@/types/deed";
 import { mapRegionDataToDeedComplete } from "./deedMapping";
@@ -75,6 +76,66 @@ describe("deed production enrichment", () => {
 });
 
 describe("player deed worksite and building filters", () => {
+  it("counts mismatched worksite definitions and each building once", () => {
+    const deeds = [
+      deed({ worksite_type: "Quarry" }, { worksite_type: "Grain Farm" }),
+      deed({ worksite_type: "Ore Mine" }, { worksite_type: null }),
+      deed({ worksite_type: "" }, { worksite_type: null }),
+      deed({}, { worksite_type: "Grain Farm", worksiteDetail: null }),
+      deed(
+        { worksite_type: "Ore Mine" },
+        {
+          worksite_type: "Ore Mine",
+          building_type: "mill",
+          buildingDetail: { building_type: "mill" },
+        }
+      ),
+      deed({}, { building_type: "furnace", worksiteDetail: null }),
+      deed(
+        {},
+        { buildingDetail: { building_type: null }, worksiteDetail: null }
+      ),
+    ];
+
+    expect(summarizeDeedsData(deeds)).toMatchObject({
+      incompatiblePlotDefinitions: 2,
+      buildings: { mill: 1, furnace: 1, Unknown: 1 },
+    });
+  });
+
+  it("uses the detail worksite in summaries and production rows, with legacy fallback", () => {
+    const updated = deed(
+      { worksite_type: "Ore Mine" },
+      { worksite_type: "Quarry" }
+    );
+    const legacy = deed({ worksite_type: "" }, { worksite_type: "Grain Farm" });
+    const detailOnly = deed(
+      { worksite_type: "Logging Camp" },
+      { worksite_type: null }
+    );
+    const noWorksite = deed({}, { worksite_type: null, worksiteDetail: null });
+    const emptyWorksite = deed({}, { worksite_type: "", worksiteDetail: null });
+
+    expect(
+      summarizeDeedsData([
+        updated,
+        legacy,
+        detailOnly,
+        noWorksite,
+        emptyWorksite,
+      ]).worksites
+    ).toEqual({
+      "Ore Mine": 1,
+      "Grain Farm": 1,
+      "Logging Camp": 1,
+      unknown: 1,
+      "": 1,
+    });
+    expect(toProductionRow(updated, 0).worksiteType).toBe("Ore Mine");
+    expect(toProductionRow(legacy, 0).worksiteType).toBe("Grain Farm");
+    expect(toProductionRow(detailOnly, 0).worksiteType).toBe("Logging Camp");
+  });
+
   it("filters by worksite detail without rewriting the deed and attaches building details", async () => {
     const raw = await createSplReads(async () => ({
       status: "success",

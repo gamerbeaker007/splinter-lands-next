@@ -3,6 +3,8 @@ import { ProductionPoints } from "./productionPoints";
 
 export type RegionSummary = {
   worksites: Record<string, number>;
+  buildings: Record<string, number>;
+  incompatiblePlotDefinitions: number;
   players: Record<string, number>;
   rarities: Record<string, number>;
   deedTypes: Record<string, number>;

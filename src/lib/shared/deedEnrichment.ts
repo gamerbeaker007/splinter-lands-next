@@ -1,5 +1,6 @@
 import { Resource } from "@/constants/resource/resource";
 import { getProgressInfo } from "@/lib/backend/helpers/productionUtils";
+import { getDeedWorksiteType } from "@/lib/filters";
 import { formatCompactNumber } from "@/lib/formatters";
 import { calcCostsWithDEC, calcDECPrice } from "@/lib/shared/costCalc";
 import { oreSplitMinCase } from "@/lib/shared/oreSplit";
@@ -35,6 +36,7 @@ export function buildingDecStaked(deed: DeedComplete): number {
 export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   // Initialize all count buckets
   const worksiteCounts: Record<string, number> = {};
+  const buildingCounts: Record<string, number> = {};
   const playerCounts: Record<string, number> = {};
   const rarityCounts: Record<string, number> = {};
   const deedTypeCounts: Record<string, number> = {};
@@ -54,6 +56,7 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   let totalBuildingDecStaked = 0;
   let totalDecSaved = 0;
   let totalDeeds = 0;
+  let incompatiblePlotDefinitions = 0;
   let totalRawPP = 0;
   let totalBoostedPP = 0;
   let countEnergized = 0;
@@ -80,8 +83,24 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
 
     totalDeeds += 1;
 
-    const worksite = deed.worksite_type ?? "unknown";
+    const worksite =
+      getDeedWorksiteType(deed) ?? deed.worksite_type ?? "unknown";
     worksiteCounts[worksite] = (worksiteCounts[worksite] ?? 0) + 1;
+
+    if (
+      deed.worksiteDetail &&
+      (deed.worksite_type || null) !==
+        (deed.worksiteDetail.worksite_type || null)
+    ) {
+      incompatiblePlotDefinitions += 1;
+    }
+
+    const buildingType =
+      deed.buildingDetail?.building_type || deed.building_type;
+    if (buildingType || deed.buildingDetail) {
+      const building = buildingType || "Unknown";
+      buildingCounts[building] = (buildingCounts[building] ?? 0) + 1;
+    }
 
     playerCounts[player] = (playerCounts[player] ?? 0) + 1;
 
@@ -188,6 +207,8 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
 
   return {
     worksites: worksiteCounts,
+    buildings: buildingCounts,
+    incompatiblePlotDefinitions,
     players: playerCounts,
     rarities: rarityCounts,
     deedTypes: deedTypeCounts,

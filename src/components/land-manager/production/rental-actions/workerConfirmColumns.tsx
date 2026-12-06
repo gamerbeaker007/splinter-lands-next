@@ -1,7 +1,7 @@
 "use client";
 
 import WorkerCardPicksCell from "@/components/land-manager/production/rental-actions/WorkerCardPicksCell";
-import { parseLandStatsResources } from "@/lib/filters";
+import { getDeedWorksiteType, parseLandStatsResources } from "@/lib/filters";
 import { formatFixed } from "@/lib/formatters";
 import { WorkerPlanItem } from "@/types/landManager";
 import { Typography } from "@mui/material";
@@ -32,7 +32,7 @@ export function buildConfirmColumns(mode: "buy" | "rent"): WorkerPlotColumn[] {
       header: "Worksite",
       render: (item) => (
         <Typography variant="caption">
-          {item.plot.worksite_type ?? "—"}
+          {getDeedWorksiteType(item.plot) ?? "—"}
         </Typography>
       ),
     },
