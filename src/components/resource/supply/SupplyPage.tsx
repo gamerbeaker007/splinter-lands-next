@@ -2,7 +2,12 @@
 
 import { ResourceIconToggleGroup } from "@/components/resource/ResourceIconToggleGroup";
 import { useAsyncData } from "@/hooks/useAsyncData";
-import { getAllResourceSupply } from "@/lib/backend/actions/resources/supply-actions";
+import { ChartPeriodToggle } from "@/components/ui/graph/ChartPeriodToggle";
+import {
+  getRecentResourceSupply,
+  getResourceSupplySeries,
+} from "@/lib/backend/actions/resources/supply-actions";
+import { ChartPeriod, DEFAULT_CHART_PERIOD } from "@/lib/shared/chartPeriod";
 import { ResourceSupplyOverview } from "@/types/resourceSupplyOverview";
 import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { useState } from "react";
@@ -12,25 +17,38 @@ import { SupplyConsumptionTable } from "./SupplyConsumptionTable";
 import { SupplyMethodInfo } from "./SupplyMethodInfo";
 
 export function SupplyPage() {
+  const [period, setPeriod] = useState<ChartPeriod>(DEFAULT_CHART_PERIOD);
   const {
     data: historical,
     loading,
     error,
-  } = useAsyncData("resource-supply", () => getAllResourceSupply(), {
+  } = useAsyncData("resource-supply-recent", () => getRecentResourceSupply(), {
     errorMessage: "Failed to load resource supply",
   });
+  // Daily charts reuse the recent days; other periods load their own series.
+  const { data: periodSeries, error: seriesError } = useAsyncData(
+    period === "daily" ? null : `resource-supply-series:${period}`,
+    () => getResourceSupplySeries(period),
+    { errorMessage: "Failed to load resource supply history" }
+  );
+  const series = period === "daily" ? historical : periodSeries;
   const latest = historical?.at(-1);
   const [excluded, setExcluded] = useState<string[]>([]);
   const resources = Array.from(
     new Set([
       ...Object.keys(latest?.resource ?? {}),
-      ...(historical ?? []).flatMap((entry) => Object.keys(entry.resource)),
+      ...[...(historical ?? []), ...(series ?? [])].flatMap((entry) =>
+        Object.keys(entry.resource)
+      ),
     ])
   );
   const selected = resources.filter((resource) => !excluded.includes(resource));
   const selectedSet = new Set(selected);
   const filteredLatest = latest && filterResourceSupply(latest, selectedSet);
   const filteredHistory = historical?.map((entry) =>
+    filterResourceSupply(entry, selectedSet)
+  );
+  const filteredSeries = series?.map((entry) =>
     filterResourceSupply(entry, selectedSet)
   );
 
@@ -70,9 +88,9 @@ export function SupplyPage() {
         </Stack>
       )}
       <SupplyMethodInfo />
-      {error && (
+      {(error ?? seriesError) && (
         <Alert severity="error" sx={{ mb: 2 }}>
-          {error}
+          {error ?? seriesError}
         </Alert>
       )}
       {resources.length === 0 && loading && (
@@ -92,7 +110,13 @@ export function SupplyPage() {
         <>
           <DailyProduceConsumeOverview data={filteredLatest} />
           {filteredHistory && <SupplyConsumptionTable data={filteredHistory} />}
-          <ProduceConsumeHistoricalOverview data={filteredHistory} />
+          <Box display="flex" justifyContent="flex-end" mt={4}>
+            <ChartPeriodToggle value={period} onChange={setPeriod} />
+          </Box>
+          <ProduceConsumeHistoricalOverview
+            data={filteredSeries}
+            period={period}
+          />
         </>
       )}
     </Box>

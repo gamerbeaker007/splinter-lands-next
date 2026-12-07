@@ -1,78 +1,60 @@
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
-import { ResourceHubMetrics } from "@/generated/prisma/client";
-import { paddedSMA, paddedEMA } from "@/lib/shared/priceUtils";
+import { TradeHubTotalPoint } from "@/lib/shared/tradeHubHistoryPeriod";
 import { Box } from "@mui/material";
 import { Data } from "plotly.js";
 import React from "react";
 
 interface Props {
-  data: ResourceHubMetrics[];
+  data: TradeHubTotalPoint[];
+  /** Period unit: day, week, month or year. */
+  unit?: string;
 }
 
-const TradeHubCumulativeBurnChart: React.FC<Props> = ({ data }) => {
-  // Aggregate daily DEC volume and burned
-  const dailyMap: Record<string, number> = {};
-  const dateList: string[] = [];
-
-  data.forEach((entry) => {
-    const date = new Date(entry.date).toISOString().split("T")[0];
-    // Stored per day by the worker at the burn rate of that day.
-    const burned = entry.burned_dec ?? 0;
-
-    if (!dailyMap[date]) {
-      dailyMap[date] = 0;
-      dateList.push(date);
-    }
-    dailyMap[date] += burned;
-  });
-
-  const dailyBurns: number[] = [];
-  const cumulativeBurns: number[] = [];
-  let cumulative = 0;
-
-  dateList.forEach((date) => {
-    const daily = dailyMap[date];
-    cumulative += daily;
-    dailyBurns.push(daily);
-    cumulativeBurns.push(cumulative);
-  });
-
-  const sma = paddedSMA(dailyBurns, 20);
-  const ema = paddedEMA(dailyBurns, 20);
+const TradeHubCumulativeBurnChart: React.FC<Props> = ({
+  data,
+  unit = "day",
+}) => {
+  const x = data.map((d) => d.date);
+  const daily = unit === "day";
 
   const traces: Partial<Data>[] = [
     {
-      x: dateList,
-      y: dailyBurns,
+      x,
+      y: data.map((d) => d.burned),
       type: "bar",
-      name: "Daily DEC Burned",
+      name: daily ? "Daily DEC Burned" : `DEC Burned per ${unit}`,
       marker: { color: "purple" },
     },
     {
-      x: dateList,
-      y: cumulativeBurns,
+      x,
+      y: data.map((d) => d.cumulative),
       type: "scatter",
       name: "Cumulative Burn",
       yaxis: "y2",
       mode: "lines",
       line: { dash: "dot", color: "lightgray" },
     },
-    {
-      x: dateList,
-      y: sma,
-      type: "scatter",
-      name: "SMA (20days)",
-      mode: "lines",
-      line: { color: "blue" },
-    },
-    {
-      x: dateList,
-      y: ema,
-      type: "scatter",
-      name: "EMA (20days)",
-      mode: "lines",
-      line: { color: "red" },
-    },
+    // 20-day averages only make sense next to daily bars.
+    ...(daily
+      ? ([
+          {
+            x,
+            y: data.map((d) => d.sma20),
+            type: "scatter",
+            name: "SMA (20days)",
+            mode: "lines",
+            line: { color: "blue" },
+          },
+          {
+            x,
+            y: data.map((d) => d.ema20),
+            type: "scatter",
+            name: "EMA (20days)",
+            mode: "lines",
+            line: { color: "red" },
+          },
+        ] satisfies Partial<Data>[])
+      : []),
   ];
 
   return (
@@ -85,7 +67,11 @@ const TradeHubCumulativeBurnChart: React.FC<Props> = ({ data }) => {
       <FullscreenPlotWrapper
         data={traces}
         layout={{
-          title: { text: "Daily DEC Burn and Cumulative DEC Burn" },
+          title: {
+            text: daily
+              ? "Daily DEC Burn and Cumulative DEC Burn"
+              : `DEC Burn per ${unit} and Cumulative DEC Burn`,
+          },
           legend: {
             font: { size: 10 },
             orientation: "v",

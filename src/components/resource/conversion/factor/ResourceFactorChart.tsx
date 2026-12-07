@@ -1,20 +1,20 @@
 "use client";
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
-import { ResourceHubMetrics } from "@/generated/prisma/client";
 import { resourceChartColor } from "@/components/resource/resourceChartColor";
 import { Box } from "@mui/material";
 import { Layout, ScatterData } from "plotly.js";
 import React from "react";
 import { WORKSITE_MINT_RATES } from "@/lib/shared/statics";
+import { TradeHubPricePoint } from "@/lib/shared/tradeHubPricePeriod";
 
 interface Props {
-  data: ResourceHubMetrics[];
+  data: TradeHubPricePoint[];
 }
 
 export const ResourceFactorChart: React.FC<Props> = ({ data }) => {
   const filteredData = data
     .filter(
-      (d): d is ResourceHubMetrics & { factor: number } =>
+      (d): d is TradeHubPricePoint & { factor: number } =>
         d.token_symbol !== "GRAIN" &&
         d.token_symbol !== "ORE" &&
         Object.hasOwn(WORKSITE_MINT_RATES, d.token_symbol) &&
@@ -32,6 +32,9 @@ export const ResourceFactorChart: React.FC<Props> = ({ data }) => {
       symbol !== "ORE" &&
       filteredData.some((d) => d.token_symbol === symbol)
   );
+
+  // DEC/USD is the same for every pool: one point per date.
+  const decUsd = new Map(data.map((d) => [d.date, d.dec_usd_value * 1000]));
 
   const traces: Partial<ScatterData>[] = symbols.map((symbol) => {
     const symbolData = filteredData.filter((d) => d.token_symbol === symbol);
@@ -77,8 +80,8 @@ export const ResourceFactorChart: React.FC<Props> = ({ data }) => {
           ...traces,
           {
             type: "scatter",
-            x: data.map((d) => d.date),
-            y: data.map((d) => d.dec_usd_value * 1000),
+            x: [...decUsd.keys()],
+            y: [...decUsd.values()],
             mode: "lines",
             name: "DEC/USD",
             line: { color: "purple", width: 1, dash: "dash" },

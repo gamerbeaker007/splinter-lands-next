@@ -1,14 +1,14 @@
 "use client";
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
-import { ResourceHubMetrics } from "@/generated/prisma/client";
 import { resourceChartColor } from "@/components/resource/resourceChartColor";
 import { Box } from "@mui/material";
 import { Layout, ScatterData } from "plotly.js";
 import React from "react";
+import { TradeHubPricePoint } from "@/lib/shared/tradeHubPricePeriod";
 
 type Mode = "resource" | "dec"; // price = cost in DEC, dec = amount of resource
 interface Props {
-  data: ResourceHubMetrics[];
+  data: TradeHubPricePoint[];
   mode: Mode;
   logY?: boolean;
 }

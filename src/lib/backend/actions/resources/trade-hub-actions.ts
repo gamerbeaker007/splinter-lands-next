@@ -4,7 +4,14 @@ import { PlayerTradeHubPosition } from "@/generated/prisma/client";
 import { fetchLandResourcesPools } from "@/lib/backend/api/spl/spl-land-api";
 import { SplLandPool } from "@/types/spl/landPools";
 import { cacheLife } from "next/cache";
+import { ChartPeriod, isChartPeriod } from "@/lib/shared/chartPeriod";
+import { TradeHubHistory } from "@/lib/shared/tradeHubHistoryPeriod";
+import { TradeHubPricePoint } from "@/lib/shared/tradeHubPricePeriod";
 import { getPlayerTradeHubPositionData } from "../../api/internal/player-trade-hub-data";
+import {
+  getTradeHubHistory,
+  getTradeHubPriceHistory,
+} from "../../api/internal/trade-hub-history-cache";
 
 /**
  * Get the current liquidity pool data with caching.
@@ -60,4 +67,20 @@ function getDate(data: PlayerTradeHubPosition[]): string | null {
     return new Date(data[0].date).toISOString();
   }
   return null; // fallback
+}
+
+/** Trade hub prices per pool for one period (conversion charts). */
+export async function getTradeHubPriceSeries(
+  period: ChartPeriod
+): Promise<TradeHubPricePoint[]> {
+  if (!isChartPeriod(period)) throw new Error("Invalid period");
+  return getTradeHubPriceHistory(period);
+}
+
+/** Burn totals and per-pool series for one period (trade hub page). */
+export async function getTradeHubHistorySeries(
+  period: ChartPeriod
+): Promise<TradeHubHistory> {
+  if (!isChartPeriod(period)) throw new Error("Invalid period");
+  return getTradeHubHistory(period);
 }

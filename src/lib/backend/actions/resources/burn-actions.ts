@@ -1,23 +1,16 @@
 "use server";
-import { prisma } from "@/lib/prisma";
-import { BurnCardsDataPoint } from "@/types/burn";
+
+import { getBurnHistory } from "@/lib/backend/api/internal/region-history-cache";
+import { ChartPeriod, isChartPeriod } from "@/lib/shared/chartPeriod";
+import { BurnHistory } from "@/lib/shared/historySeries";
 
 /**
- * Get the daily burned token balances.
- * For now no caching is implemented. low data low frequency.
+ * Burned token balances: the latest day for the overview cards and the chart
+ * series for one period. Served from a cache the refresh route reloads.
  */
-
-export async function getDailyBurnedBalances(): Promise<{
-  data: BurnCardsDataPoint[];
-}> {
-  const data = await prisma.dailyBurnedTokenBalance.findMany({
-    orderBy: { date: "desc" },
-  });
-  const burnDataPoints: BurnCardsDataPoint[] = data.map((d) => ({
-    date: d.date.toISOString().split("T")[0],
-    token: d.token,
-    balance: Number(d.balance),
-  }));
-
-  return { data: burnDataPoints };
+export async function getBurnedBalances(
+  period: ChartPeriod
+): Promise<BurnHistory> {
+  if (!isChartPeriod(period)) throw new Error("Invalid period");
+  return getBurnHistory(period);
 }

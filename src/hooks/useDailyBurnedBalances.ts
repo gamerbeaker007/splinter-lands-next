@@ -1,11 +1,13 @@
 import { useAsyncData } from "@/hooks/useAsyncData";
-import { getDailyBurnedBalances } from "@/lib/backend/actions/resources/burn-actions";
+import { getBurnedBalances } from "@/lib/backend/actions/resources/burn-actions";
+import { ChartPeriod } from "@/lib/shared/chartPeriod";
 import { useMemo } from "react";
 
-export function useDailyBurnedBalances() {
+/** Latest burned balances plus the chart series for `period`. */
+export function useDailyBurnedBalances(period: ChartPeriod) {
   const { data, loading, error } = useAsyncData(
-    "daily-burned-balances",
-    async () => (await getDailyBurnedBalances()).data,
+    `burned-balances:${period}`,
+    () => getBurnedBalances(period),
     { errorMessage: "Failed to fetch data" }
   );
   const errorObject = useMemo(() => (error ? new Error(error) : null), [error]);

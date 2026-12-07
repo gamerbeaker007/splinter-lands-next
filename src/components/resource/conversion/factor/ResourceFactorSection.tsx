@@ -5,9 +5,12 @@ import {
   ResourceChartFilter,
   useResourceChartSelection,
 } from "@/components/resource/ResourceChartFilter";
-import { getAllTradeHubData } from "@/lib/backend/api/internal/trade-hub-data";
+import { ChartPeriodToggle } from "@/components/ui/graph/ChartPeriodToggle";
+import { getTradeHubPriceSeries } from "@/lib/backend/actions/resources/trade-hub-actions";
+import { ChartPeriod, DEFAULT_CHART_PERIOD } from "@/lib/shared/chartPeriod";
 import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { Box, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { useState } from "react";
 import { ResourceFactorChart } from "./ResourceFactorChart";
 import { ResourcePriceChart } from "./ResourcePriceChart";
 
@@ -15,9 +18,10 @@ export function ResourceFactorSection() {
   const theme = useTheme();
   const isSmallScreen = useMediaQuery(theme.breakpoints.down("md"));
 
+  const [period, setPeriod] = useState<ChartPeriod>(DEFAULT_CHART_PERIOD);
   const { data: tradeHubMetrics } = useAsyncData(
-    "trade-hub",
-    () => getAllTradeHubData(),
+    `trade-hub-prices:${period}`,
+    () => getTradeHubPriceSeries(period),
     { errorMessage: "Failed to load trade hub data" }
   );
   const { symbols, selected, setSelection, filteredData } =
@@ -50,6 +54,9 @@ export function ResourceFactorSection() {
           <strong>Ore:</strong> 0.0005 total ore per PP per hour. Ore is a
           random mixture, so an individual ore production factor is unavailable.
         </Typography>
+        <Box display="flex" justifyContent="flex-end" mt={2}>
+          <ChartPeriodToggle value={period} onChange={setPeriod} />
+        </Box>
         <Box marginTop={2}>
           {tradeHubMetrics ? (
             <ResourceFactorChart data={tradeHubMetrics} />

@@ -5,7 +5,13 @@ import {
   ResourceChartFilter,
   useResourceChartSelection,
 } from "@/components/resource/ResourceChartFilter";
-import { getAllTradeHubData } from "@/lib/backend/api/internal/trade-hub-data";
+import { ChartPeriodToggle } from "@/components/ui/graph/ChartPeriodToggle";
+import { getTradeHubHistorySeries } from "@/lib/backend/actions/resources/trade-hub-actions";
+import {
+  ChartPeriod,
+  DEFAULT_CHART_PERIOD,
+  PERIOD_UNITS,
+} from "@/lib/shared/chartPeriod";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import {
   Alert,
@@ -15,6 +21,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
+import { useState } from "react";
 import TradeHubCumulativeBurnChart from "./TradeHubCumulativeBurnChart";
 import TradeHubLineChart from "./TradeHubLineChart";
 import TradeHubQuantityHistoryChart from "./TradeHubQuantityHistoryChart";
@@ -24,13 +31,15 @@ export function TradeHubPage() {
   const theme = useTheme();
   const isSmallScreen = useMediaQuery(theme.breakpoints.down("md"));
 
+  const [period, setPeriod] = useState<ChartPeriod>(DEFAULT_CHART_PERIOD);
+  const unit = PERIOD_UNITS[period];
   const { data: historicalTradeHubMetrics } = useAsyncData(
-    "trade-hub",
-    () => getAllTradeHubData(),
+    `trade-hub-history:${period}`,
+    () => getTradeHubHistorySeries(period),
     { errorMessage: "Failed to load trade hub data" }
   );
   const { symbols, selected, setSelection, filteredData } =
-    useResourceChartSelection(historicalTradeHubMetrics);
+    useResourceChartSelection(historicalTradeHubMetrics?.pools);
 
   return (
     <>
@@ -67,7 +76,13 @@ export function TradeHubPage() {
                 As a result, some short-term activity may be missed, and totals
                 should be treated as indicative rather than exact.
               </Alert>
-              <TradeHubCumulativeBurnChart data={historicalTradeHubMetrics} />
+              <Box display="flex" justifyContent="flex-end" mb={1}>
+                <ChartPeriodToggle value={period} onChange={setPeriod} />
+              </Box>
+              <TradeHubCumulativeBurnChart
+                data={historicalTradeHubMetrics.totals}
+                unit={unit}
+              />
             </Box>
 
             <Typography variant="h6">Compare resource pools</Typography>
@@ -98,23 +113,26 @@ export function TradeHubPage() {
                   <Box flex={1}>
                     <Typography variant="h6" gutterBottom>
                       24-hour trade volume by resource and total DEC
+                      {period !== "daily" && ` (mean per ${unit})`}
                     </Typography>
                     <TradeHubVolumeChart
-                      data={historicalTradeHubMetrics}
+                      pools={historicalTradeHubMetrics.pools}
+                      totals={historicalTradeHubMetrics.totals}
                       selectedSymbols={selected}
                     />
                   </Box>
                   <Box flex={1}>
                     <Typography variant="h6" gutterBottom>
-                      DEC burned per day by resource
+                      DEC burned per {unit} by resource
                     </Typography>
-                    <TradeHubLineChart data={filteredData ?? []} />
+                    <TradeHubLineChart data={filteredData ?? []} unit={unit} />
                   </Box>
                 </Box>
 
                 <Box mt={3}>
                   <Typography variant="h6" gutterBottom>
                     Pool resource &amp; DEC quantities over time
+                    {period !== "daily" && ` (end of each ${unit})`}
                   </Typography>
                   <TradeHubQuantityHistoryChart data={filteredData ?? []} />
                 </Box>

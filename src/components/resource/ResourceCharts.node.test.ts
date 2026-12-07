@@ -22,6 +22,7 @@ import { useResourceChartSelection } from "@/components/resource/ResourceChartFi
 import { ResourceFactorChart } from "@/components/resource/conversion/factor/ResourceFactorChart";
 import TradeHubVolumeChart from "@/components/resource/trade-hub/TradeHubVolumeChart";
 import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
+import { computeTradeHubDaily } from "@/lib/shared/tradeHubHistoryPeriod";
 
 function metric(symbol: string, decVolume: number): ResourceHubMetrics {
   const date = new Date("2026-01-01T00:00:00Z");
@@ -102,15 +103,16 @@ describe("resource chart selection", () => {
   it("keeps the grain factor chart limited to comparable resources", () => {
     renderToStaticMarkup(
       createElement(ResourceFactorChart, {
-        data: [
-          metric("GRAIN", 1),
-          metric("WOOD", 1),
-          metric("STONE", 1),
-          metric("IRON", 1),
-          metric("ORE", 1),
-          metric("SEED", 1),
-          metric("NEW", 1),
-        ],
+        data: ["GRAIN", "WOOD", "STONE", "IRON", "ORE", "SEED", "NEW"].map(
+          (symbol) => ({
+            date: "2026-01-01",
+            token_symbol: symbol,
+            factor: 1,
+            resource_price: 1,
+            dec_price: 1,
+            dec_usd_value: 1,
+          })
+        ),
       })
     );
     expect(plot.traces.map((trace) => trace.name)).toEqual([
@@ -120,13 +122,18 @@ describe("resource chart selection", () => {
       "DEC/USD",
       "1.00 (Grain baseline)",
     ]);
-    expect(plot.traces[3].x).toHaveLength(7);
+    // One DEC/USD point per date, not one per pool.
+    expect(plot.traces[3].x).toEqual(["2026-01-01"]);
   });
 
   it("filters pool traces without changing the all-pool total", () => {
     renderToStaticMarkup(
       createElement(TradeHubVolumeChart, {
-        data: [metric("WOOD", 0), metric("IRON", 20), metric("NEW", 5)],
+        ...computeTradeHubDaily([
+          metric("WOOD", 0),
+          metric("IRON", 20),
+          metric("NEW", 5),
+        ]),
         selectedSymbols: ["WOOD"],
       })
     );

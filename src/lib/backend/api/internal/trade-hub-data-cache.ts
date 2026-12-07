@@ -1,5 +1,5 @@
 // Not a server action module: forced reloads and invalidation must not be
-// callable from the browser. Client-callable reads live in trade-hub-data.ts.
+// callable from the browser. Clients read derived period series (*-history-cache.ts).
 import { ResourceHubMetrics } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import logger from "../../log/logger.server";

@@ -1,14 +1,19 @@
 "use client";
 
+import { ChartPeriodToggle } from "@/components/ui/graph/ChartPeriodToggle";
 import { useDailyBurnedBalances } from "@/hooks/useDailyBurnedBalances";
+import { ChartPeriod, DEFAULT_CHART_PERIOD } from "@/lib/shared/chartPeriod";
 import { Box, CircularProgress, Typography } from "@mui/material";
 import BurnChart from "./BurnChart";
 import BurnOverview from "./BurnOverview";
+import { useState } from "react";
 
 export default function BurnPage() {
-  const { data, loading, error } = useDailyBurnedBalances();
+  const [period, setPeriod] = useState<ChartPeriod>(DEFAULT_CHART_PERIOD);
+  const { data, loading, error } = useDailyBurnedBalances(period);
 
-  if (loading) {
+  // Keep the page while another period loads; spin only on the first load.
+  if (loading && !data) {
     return (
       <Box display="flex" justifyContent="center" p={4}>
         <CircularProgress />
@@ -26,7 +31,7 @@ export default function BurnPage() {
     );
   }
 
-  if (!data || data.length === 0) {
+  if (!data || data.latest.length === 0) {
     return (
       <Box mt={2}>
         <Typography variant="h6" color="text.secondary">
@@ -36,19 +41,13 @@ export default function BurnPage() {
     );
   }
 
-  // Get the records of the last date
-  const latestDate = data[0].date;
-  const latestDateString = new Date(latestDate).toISOString().split("T")[0];
-
-  const latestData = data.filter((record) => {
-    const recordDateString = new Date(record.date).toISOString().split("T")[0];
-    return recordDateString === latestDateString;
-  });
-
   return (
     <Box mt={2} display={"flex"} flexDirection={"column"}>
-      <BurnOverview latestData={latestData} />
-      <BurnChart data={data} />
+      <BurnOverview latestData={data.latest} />
+      <Box display="flex" justifyContent="flex-end" mt={2}>
+        <ChartPeriodToggle value={period} onChange={setPeriod} />
+      </Box>
+      <BurnChart data={data.series} />
     </Box>
   );
 }

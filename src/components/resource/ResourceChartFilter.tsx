@@ -5,7 +5,6 @@ import {
   ResourceLabel,
   resourceName,
 } from "@/components/resource/ResourceLabel";
-import { ResourceHubMetrics } from "@/generated/prisma/client";
 import {
   RESOURCE_GROUPS,
   resourceGroupOf,
@@ -21,8 +20,8 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 
-export function useResourceChartSelection(
-  data: ResourceHubMetrics[] | undefined,
+export function useResourceChartSelection<T extends { token_symbol: string }>(
+  data: T[] | undefined,
   defaultSymbols?: readonly string[]
 ) {
   const symbols = Array.from(

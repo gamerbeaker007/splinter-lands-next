@@ -1,15 +1,19 @@
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
-import { Active } from "@/generated/prisma/client";
+import { ChartPeriodToggle } from "@/components/ui/graph/ChartPeriodToggle";
 import { useAsyncData } from "@/hooks/useAsyncData";
-import { getAllActiveData } from "@/lib/backend/api/internal/active-data";
+import { getActivitySeries } from "@/lib/backend/actions/region/active-actions";
+import { ChartPeriod, DEFAULT_CHART_PERIOD } from "@/lib/shared/chartPeriod";
+import { ActivityPoint } from "@/lib/shared/historySeries";
 import { Box, Typography } from "@mui/material";
+import { useState } from "react";
 
-const NO_ACTIVE: Active[] = [];
+const NO_ACTIVE: ActivityPoint[] = [];
 
 export default function ActivityChart() {
+  const [period, setPeriod] = useState<ChartPeriod>(DEFAULT_CHART_PERIOD);
   const { data = NO_ACTIVE } = useAsyncData(
-    "active",
-    () => getAllActiveData(),
+    `activity:${period}`,
+    () => getActivitySeries(period),
     {
       errorMessage: "Failed to load activity data",
     }
@@ -25,6 +29,9 @@ export default function ActivityChart() {
   return (
     <>
       <Typography variant="h4">Historical activation of land</Typography>
+      <Box display="flex" justifyContent="flex-end" mb={1}>
+        <ChartPeriodToggle value={period} onChange={setPeriod} />
+      </Box>
 
       <Box
         sx={{

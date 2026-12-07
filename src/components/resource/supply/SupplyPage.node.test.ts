@@ -11,7 +11,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/backend/actions/resources/supply-actions", () => ({
-  getAllResourceSupply: vi.fn(),
+  getRecentResourceSupply: vi.fn(),
+  getResourceSupplySeries: vi.fn(),
 }));
 vi.mock("@/hooks/useAsyncData", () => ({
   useAsyncData: () => ({

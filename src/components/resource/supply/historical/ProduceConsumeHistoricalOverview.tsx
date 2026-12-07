@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartPeriod, PERIOD_UNITS } from "@/lib/shared/chartPeriod";
 import { ResourceSupplyOverview } from "@/types/resourceSupplyOverview";
 import { Box, Typography, useMediaQuery, useTheme } from "@mui/material";
 import ProduceConsumeBarChart from "./ProduceConsumeBarChart";
@@ -7,9 +8,12 @@ import SupplyLineChart from "./SupplyLineChart";
 
 export function ProduceConsumeHistoricalOverview({
   data: historicalResourcesSupply,
+  period,
 }: {
   data: ResourceSupplyOverview[] | undefined;
+  period: ChartPeriod;
 }) {
+  const unit = PERIOD_UNITS[period];
   const theme = useTheme();
   const isSmallScreen = useMediaQuery(theme.breakpoints.down("md"));
 
@@ -36,6 +40,12 @@ export function ProduceConsumeHistoricalOverview({
               <Typography variant="h5" gutterBottom>
                 Total Supply (regions + trade hub)
               </Typography>
+              {period !== "daily" && (
+                <Typography variant="body2" color="text.secondary" mb={1}>
+                  Supply at the end of each {unit}; production and consumption
+                  are the mean per day over the {unit}.
+                </Typography>
+              )}
 
               <SupplyLineChart
                 data={historicalResourcesSupply}
@@ -79,13 +89,17 @@ export function ProduceConsumeHistoricalOverview({
             {/* Top section: Resource Factor */}
             <Box marginBottom={3}>
               <Typography variant="h5" gutterBottom>
-                Net Daily Change
+                Net Change per {unit}
               </Typography>
               <Typography variant="body2" color="text.secondary" mb={1}>
-                Measured change in total supply between two daily snapshots.
+                Measured change in total supply between two daily snapshots
+                {period !== "daily" && `, summed over the ${unit}`}.
               </Typography>
 
-              <ProduceConsumeBarChart data={historicalResourcesSupply} />
+              <ProduceConsumeBarChart
+                data={historicalResourcesSupply}
+                unit={unit}
+              />
             </Box>
           </Box>
         </>

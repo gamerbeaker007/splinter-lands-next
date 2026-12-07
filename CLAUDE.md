@@ -59,6 +59,7 @@ Never call `setState` synchronously in an effect. Pick the replacement by what t
 
 ## Conventions
 
+- **Daily history charts** never send the full history to the browser. Data stays stored per day; a server action takes a `ChartPeriod` (`lib/shared/chartPeriod.ts`: daily 90 / weekly 104 / monthly 36 / yearly 10 points) and serves a series derived from the raw cache with `createPeriodCache` (`api/internal/derived-cache.ts`, recomputed only when that cache reloads). Compute anything needing neighbouring days (deltas, rolling/cumulative values) on the daily rows first, then group with `bucketByPeriod` / `bucketBySymbol`: balances end-of-period, rates mean, flows sum. UI: `ChartPeriodToggle`.
 - Run `npm run format:all` (Prettier → `eslint --fix` → `tsc --noEmit`) and `npm run test:node` after changes.
 - Import alias `@/` for internal imports.
 - Blockchain flows: batch ops (`MAX_OPS_PER_BROADCAST`), verify with SPL op ids (`BroadcastResult.opTxIds`, `<hiveTxId>-N`), never bare Hive ids.

@@ -1,6 +1,7 @@
 "use client";
 
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
+import { BURN_TOKENS } from "@/lib/shared/historySeries";
 import { BurnCardsDataPoint } from "@/types/burn";
 import { Box } from "@mui/material";
 
@@ -9,35 +10,15 @@ interface BurnChartProps {
 }
 
 export default function BurnChart({ data }: BurnChartProps) {
-  // Sort data by date ascending for proper plotting
-  const sortedData = [...data].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-  );
-  const convertToPositiveData = sortedData.map((record) => ({
-    ...record,
-    balance: record.balance * -1 || 0,
-  }));
+  // Dates arrive as YYYY-MM-DD, sorted by the server.
+  const uniqueDates = Array.from(new Set(data.map((d) => d.date))).sort();
 
-  // Get unique dates sorted
-  const uniqueDates = Array.from(
-    new Set(
-      convertToPositiveData.map(
-        (d) => new Date(d.date).toISOString().split("T")[0]
-      )
-    )
-  ).sort();
-
-  const tokens = ["GLINT", "DEC", "MERITS", "CINDER"];
-
-  const traces: Partial<Plotly.Data>[] = tokens.map((token) => {
-    const tokenData = convertToPositiveData.filter((d) => d.token === token);
-
-    // Create a map of date to balance for this token
+  const traces: Partial<Plotly.Data>[] = BURN_TOKENS.map((token) => {
+    // Balances are negative (tokens paid out); plot them as positive.
     const dataMap = new Map(
-      tokenData.map((d) => [
-        new Date(d.date).toISOString().split("T")[0],
-        Number(d.balance) || 0,
-      ])
+      data
+        .filter((d) => d.token === token)
+        .map((d) => [d.date, d.balance * -1 || 0])
     );
 
     // For each unique date, get the value or null if missing

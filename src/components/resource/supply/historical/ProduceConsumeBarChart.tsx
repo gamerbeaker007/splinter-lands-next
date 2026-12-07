@@ -7,9 +7,11 @@ import React from "react";
 
 interface Props {
   data: ResourceSupplyOverview[];
+  /** Period unit for the title: day, week, month or year. */
+  unit?: string;
 }
 
-const ProduceConsumeBarChart: React.FC<Props> = ({ data }) => {
+const ProduceConsumeBarChart: React.FC<Props> = ({ data, unit = "day" }) => {
   const resourceMap: Record<string, { x: string[]; y: number[] }> = {};
 
   data.forEach((entry) => {
@@ -45,7 +47,10 @@ const ProduceConsumeBarChart: React.FC<Props> = ({ data }) => {
         data={traces}
         layout={{
           title: {
-            text: "Net Daily Change (measured: today − yesterday)",
+            text:
+              unit === "day"
+                ? "Net Daily Change (measured: today − yesterday)"
+                : `Net Change per ${unit} (sum of daily changes)`,
           },
           legend: {
             font: {
