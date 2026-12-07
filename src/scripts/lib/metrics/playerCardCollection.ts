@@ -90,7 +90,6 @@ export async function computeAndStorePlayerCardCollections(today: Date) {
     distinct: ["player"],
     select: { player: true },
     where: {
-      player: { not: null },
       stakingDetail: { total_base_pp_after_cap: { gt: 0 } },
     },
   });
@@ -98,9 +97,7 @@ export async function computeAndStorePlayerCardCollections(today: Date) {
     `📋 playerCardCollections - Players with cards on land: ${activePlayers.length}`
   );
 
-  const playerNames = activePlayers
-    .filter((p) => p.player !== null)
-    .map((p) => p.player as string);
+  const playerNames = activePlayers.map((p) => p.player);
 
   const cardDetails = await fetchCardDetails();
   logger.info(

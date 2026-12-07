@@ -651,7 +651,7 @@ export interface MythicDeed {
   region_number: number;
   tract_number: number;
   kingdom_type: "keep" | "castle";
-  last_action_time: Date | null;
+  last_action_time: string | null;
   estimated_totem_chance: number | null;
   taxes: import("@/types/splTaxes").SplTax[];
   capacity: number;

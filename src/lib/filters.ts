@@ -77,20 +77,17 @@ const KNOWN_WORKSITE_NAMES = new Set<string>(worksiteTypeOptions);
  * The finished worksite on a plot in deed-list data (deeds + detail rows), or
  * null: undeveloped, building, or a construction project still running.
  *
- *  1. `worksiteDetail.worksite_type` — set for every running worksite,
- *     KEEP/CASTLE included; empty while a construction project runs.
- *  2. `deed.worksite_type` — older deed data; null on the Land 2.0 API.
+ * `worksiteDetail.worksite_type` is set for every running worksite,
+ * KEEP/CASTLE included; empty while a construction project runs.
  *
  * `deed.structure_type` is deliberately not used here: it is also
  * "Construction" or a building name. For a single deed read without detail
  * rows use `getPlotWorksiteType`.
  */
-export function getDeedWorksiteType(
-  deed: Pick<Deed, "worksite_type"> & {
-    worksiteDetail?: Pick<WorksiteDetail, "worksite_type"> | null;
-  }
-): string | null {
-  return deed.worksiteDetail?.worksite_type || deed.worksite_type || null;
+export function getDeedWorksiteType(deed: {
+  worksiteDetail?: Pick<WorksiteDetail, "worksite_type"> | null;
+}): string | null {
+  return deed.worksiteDetail?.worksite_type || null;
 }
 
 /**
@@ -100,9 +97,8 @@ export function getDeedWorksiteType(
  * without a building (not "Construction", not a building name).
  */
 export function getPlotWorksiteType(
-  deed: Pick<Deed, "worksite_type" | "structure_type" | "building_type">
+  deed: Pick<Deed, "structure_type" | "building_type">
 ): string | null {
-  if (deed.worksite_type) return deed.worksite_type;
   const structure = deed.structure_type;
   if (structure && !deed.building_type && KNOWN_WORKSITE_NAMES.has(structure))
     return structure;

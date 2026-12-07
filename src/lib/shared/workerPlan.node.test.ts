@@ -59,7 +59,6 @@ function makePlot(index: number): WorkerEligiblePlot {
     item_detail_id: null,
     created_block_num: null,
     created_tx: null,
-    worksite_type: "Grain Farm",
     structure_type: null,
     project_type: null,
     building_type: null,
@@ -152,7 +151,12 @@ describe("worker plan batch size", () => {
 
   it("counts unpowered plots only when they otherwise have worker slots available", () => {
     const result = computeWorkerEligibility({
-      deeds: [makePlot(1), makePlot(2), makePlot(3)],
+      deeds: [makePlot(1), makePlot(2), makePlot(3)].map((plot) => ({
+        ...plot,
+        created_date: null,
+        unlock_date: null,
+        market_updated_date: null,
+      })),
       building_details: [
         { deed_uid: "plot-2", building_type: "mill", building_level: 2 },
       ] as BuildingDetail[],

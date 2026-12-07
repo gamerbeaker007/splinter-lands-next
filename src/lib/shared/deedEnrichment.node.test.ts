@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { StakingDetail, WorksiteDetail } from "@/generated/prisma/client";
+import type {
+  DeedData,
+  RawDeed,
+  RawWorksiteDetail,
+} from "@/types/RawRegionDataResponse";
 import { toProductionRow } from "@/components/land-manager/production/productionTypes";
 import { filterDeeds, getPlotWorksiteType } from "@/lib/filters";
 import { DeedComplete } from "@/types/deed";
@@ -24,6 +29,17 @@ const deed = (worksite: Partial<WorksiteDetail>, extra = {}) =>
     stakingDetail: { total_base_pp_after_cap: 100_000 } as StakingDetail,
     ...extra,
   }) as DeedComplete;
+
+it("types SPL timestamps separately from database timestamps", () => {
+  expectTypeOf<RawDeed["created_date"]>().toEqualTypeOf<string | null>();
+  expectTypeOf<RawWorksiteDetail["projected_end"]>().toEqualTypeOf<
+    string | null
+  >();
+  expectTypeOf<DeedData["created_date"]>().toEqualTypeOf<
+    Date | string | null
+  >();
+  expectTypeOf<RawDeed["player"]>().toEqualTypeOf<string>();
+});
 
 describe("deed production enrichment", () => {
   it("prices the after-tax ore split using the planner's minimum case", async () => {
@@ -101,7 +117,6 @@ describe("player deed worksite and building filters", () => {
       deed(
         { worksite_type: "Ore Mine" },
         {
-          worksite_type: "Ore Mine",
           building_type: "mill",
           buildingDetail: { building_type: "mill" },
         }
@@ -119,12 +134,11 @@ describe("player deed worksite and building filters", () => {
     });
   });
 
-  it("does not flag Land 2.0 deeds whose deed-level worksite_type is null", () => {
+  it("uses Land 2.0 worksite details in summaries", () => {
     // mavs-sl shapes: the name lives in worksiteDetail and structure_type
     const keep = deed(
       { worksite_type: "KEEP", token_symbol: "TAX" },
       {
-        worksite_type: null,
         structure_type: "KEEP",
         resource_symbol: "TAX",
         land_stats: '{ "resources": ["wood"] }',
@@ -133,7 +147,6 @@ describe("player deed worksite and building filters", () => {
     const outpost = deed(
       { worksite_type: "Outpost", token_symbol: "ESSENCE" },
       {
-        worksite_type: null,
         structure_type: "Outpost",
         resource_symbol: "ESSENCE",
         land_stats: '{ "resources": ["ore"] }',
@@ -142,7 +155,6 @@ describe("player deed worksite and building filters", () => {
     const farm = deed(
       { worksite_type: "Grain Farm", token_symbol: "GRAIN" },
       {
-        worksite_type: null,
         structure_type: "Grain Farm",
         resource_symbol: "GRAIN",
         land_stats: '{ "resources": ["grain"] }',
@@ -158,12 +170,11 @@ describe("player deed worksite and building filters", () => {
   it("counts construction and buildings apart from worksites", () => {
     const worksiteBuild = deed(
       { worksite_type: "", is_construction: true },
-      { worksite_type: null, structure_type: "Construction" }
+      { structure_type: "Construction" }
     );
     const buildingBuild = deed(
       { worksite_type: "", is_construction: true },
       {
-        worksite_type: null,
         structure_type: "Construction",
         building_type: "mill",
       }
@@ -171,7 +182,6 @@ describe("player deed worksite and building filters", () => {
     const mill = deed(
       {},
       {
-        worksite_type: null,
         structure_type: "Mill",
         building_type: "mill",
         worksiteDetail: null,
@@ -187,42 +197,27 @@ describe("player deed worksite and building filters", () => {
     ).toEqual({ Construction: 1 });
   });
 
-  it("uses the detail worksite in summaries and production rows, with legacy fallback", () => {
-    const updated = deed(
-      { worksite_type: "Ore Mine" },
-      { worksite_type: "Quarry" }
-    );
-    const legacy = deed({ worksite_type: "" }, { worksite_type: "Grain Farm" });
-    const detailOnly = deed(
-      { worksite_type: "Logging Camp" },
-      { worksite_type: null }
-    );
-    const noWorksite = deed({}, { worksite_type: null, worksiteDetail: null });
-    const emptyWorksite = deed({}, { worksite_type: "", worksiteDetail: null });
+  it("uses the detail worksite in summaries and production rows", () => {
+    const updated = deed({ worksite_type: "Ore Mine" });
+    const detailOnly = deed({ worksite_type: "Logging Camp" });
+    const noWorksite = deed({}, { worksiteDetail: null });
+    const emptyWorksite = deed({ worksite_type: "" });
 
     expect(
-      summarizeDeedsData([
-        updated,
-        legacy,
-        detailOnly,
-        noWorksite,
-        emptyWorksite,
-      ]).worksites
+      summarizeDeedsData([updated, detailOnly, noWorksite, emptyWorksite])
+        .worksites
     ).toEqual({
       "Ore Mine": 1,
-      "Grain Farm": 1,
       "Logging Camp": 1,
       unknown: 2,
     });
     expect(toProductionRow(updated, 0).worksiteType).toBe("Ore Mine");
-    expect(toProductionRow(legacy, 0).worksiteType).toBe("Grain Farm");
     expect(toProductionRow(detailOnly, 0).worksiteType).toBe("Logging Camp");
   });
 
   it("reads a lone deed's worksite from structure_type, never a building or construction", () => {
     const plot = (fields: Record<string, string | null>) =>
       getPlotWorksiteType({
-        worksite_type: null,
         structure_type: null,
         building_type: null,
         ...fields,
@@ -235,9 +230,7 @@ describe("player deed worksite and building filters", () => {
     expect(
       plot({ structure_type: "Construction", building_type: "mill" })
     ).toBeNull();
-    expect(plot({ worksite_type: "Quarry", structure_type: null })).toBe(
-      "Quarry"
-    );
+    expect(plot({ structure_type: "Quarry" })).toBe("Quarry");
     expect(plot({})).toBeNull();
   });
 
@@ -246,25 +239,25 @@ describe("player deed worksite and building filters", () => {
       status: "success",
       data: {
         deeds: [
-          { deed_uid: "keep", structure_type: "KEEP", worksite_type: null },
-          { deed_uid: "missing", structure_type: "KEEP", worksite_type: null },
+          { deed_uid: "keep", player: "player", structure_type: "KEEP" },
+          { deed_uid: "missing", player: "player", structure_type: "KEEP" },
           {
             deed_uid: "castle",
+            player: "player",
             structure_type: "CASTLE",
-            worksite_type: null,
           },
           {
             deed_uid: "mine",
+            player: "player",
             structure_type: "Ore Mine",
-            worksite_type: null,
           },
-          { deed_uid: "mill", structure_type: "Mill", building_type: "mill" },
           {
-            deed_uid: "legacy",
-            structure_type: "Ore Mine",
-            worksite_type: "Quarry",
+            deed_uid: "mill",
+            player: "player",
+            structure_type: "Mill",
+            building_type: "mill",
           },
-          { deed_uid: "empty", structure_type: null, worksite_type: null },
+          { deed_uid: "empty", player: "player", structure_type: null },
         ],
         building_details: [
           { deed_uid: "mill", building_type: "mill", building_level: 2 },
@@ -282,14 +275,11 @@ describe("player deed worksite and building filters", () => {
       filterDeeds(deeds, filter).map((item) => item.deed_uid);
 
     expect(ids({ filter_worksites: ["KEEP"] })).toEqual(["keep"]);
-    expect(
-      deeds.find((item) => item.deed_uid === "keep")?.worksite_type
-    ).toBeNull();
     expect(ids({ filter_worksites: ["CASTLE", "Ore Mine"] })).toEqual([
       "castle",
       "mine",
     ]);
-    expect(ids({ filter_worksites: ["Quarry"] })).toEqual(["legacy"]);
+    expect(ids({ filter_worksites: ["Quarry"] })).toEqual([]);
     expect(ids({ filter_buildings: ["mill"] })).toEqual(["mill"]);
     expect(
       deeds.find((item) => item.deed_uid === "mill")?.buildingDetail
@@ -306,28 +296,86 @@ describe("player deed worksite and building filters", () => {
       "castle",
       "mine",
       "mill",
-      "legacy",
     ]);
     expect(ids({ filter_developed: false })).toEqual(["empty"]);
   });
 
-  it("accepts older responses without buildings but rejects malformed building details", async () => {
-    const data = {
-      deeds: [{ deed_uid: "deed" }],
+  it("normalizes empty detail arrays and rejects invalid envelopes and detail lists", async () => {
+    const read = (body: unknown) =>
+      createSplReads(async () => body).fetchRegionDataPlayer("player");
+    const empty = {
+      deeds: [],
+      building_details: null,
+      worksite_details: null,
+      staking_details: null,
+    };
+    expect(await read({ status: "success", data: empty })).toEqual({
+      deeds: [],
+      building_details: [],
       worksite_details: [],
       staking_details: [],
-    };
-    const read = (buildingDetails?: unknown) =>
+    });
+    await expect(read({ status: "error", data: empty })).rejects.toThrow();
+    await expect(read({ status: "success", data: {} })).rejects.toThrow();
+    for (const field of [
+      "building_details",
+      "worksite_details",
+      "staking_details",
+    ]) {
+      await expect(
+        read({
+          status: "success",
+          data: {
+            deeds: [{ player: "player" }],
+            building_details: [],
+            worksite_details: [],
+            staking_details: [],
+            [field]: {},
+          },
+        })
+      ).rejects.toThrow();
+    }
+  });
+
+  it("rejects deed lists with a null or missing player", async () => {
+    const read = (deed: unknown) =>
       createSplReads(async () => ({
         status: "success",
-        data:
-          buildingDetails === undefined
-            ? data
-            : { ...data, building_details: buildingDetails },
+        data: {
+          deeds: [deed],
+          building_details: [],
+          worksite_details: [],
+          staking_details: [],
+        },
       })).fetchRegionDataPlayer("player");
-    expect((await read()).building_details).toEqual([]);
-    await expect(read(null)).rejects.toThrow();
+    await expect(read({ player: null })).rejects.toThrow();
     await expect(read({})).rejects.toThrow();
+  });
+
+  it("returns null for an unknown plot but rejects failed single-deed responses", async () => {
+    const read = (body: unknown) =>
+      createSplReads(async () => body).fetchDeed(1);
+    await expect(read({ status: "success" })).resolves.toBeNull();
+    await expect(
+      read({
+        status: "success",
+        data: { plot_id: 1, deed_uid: "deed", player: "player" },
+      })
+    ).resolves.toEqual({ plot_id: 1, deed_uid: "deed", player: "player" });
+    await expect(read({ status: "error" })).rejects.toThrow();
+    await expect(read({ status: "success", data: [] })).rejects.toThrow();
+    await expect(
+      read({
+        status: "success",
+        data: { plot_id: 2, deed_uid: "deed", player: "player" },
+      })
+    ).rejects.toThrow();
+    await expect(
+      read({
+        status: "success",
+        data: { plot_id: 1, deed_uid: "deed", player: null },
+      })
+    ).rejects.toThrow();
   });
 });
 

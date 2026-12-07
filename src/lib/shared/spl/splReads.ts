@@ -2,7 +2,10 @@ import type { PlayerTradeHubPosition } from "@/generated/prisma/client";
 import { SPL_API, SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
 import type { SplGet } from "@/lib/shared/spl/splTransport";
 import { parseTrxInfo } from "@/lib/shared/spl/trxLookupParser";
-import type { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
+import type {
+  RawDeed,
+  RawRegionDataResponse,
+} from "@/types/RawRegionDataResponse";
 import type { RegionLiquidityInfo } from "@/types/regionLiquidityInfo";
 import type { SplDeedHarvestActionsResponse } from "@/types/deedHarvest";
 import type { SplDeedProjectsResponse } from "@/types/deedProjects";
@@ -23,7 +26,6 @@ import type {
   SplOwnedResource,
   SplBuildingPlot,
   SplBuildingWorkOrders,
-  SplDeedSummary,
   SplWorkOrderHistory,
 } from "@/types/spl/buildingWorkOrders";
 import type { SplLandPool, SplPlayerPoolPosition } from "@/types/spl/landPools";
@@ -225,6 +227,55 @@ function vapiData(body: unknown): unknown {
   return (body as { data?: unknown } | null)?.data;
 }
 
+/** Validate the deed-list envelope before sharing its rows with consumers. */
+export function parseRegionDataResponse(
+  body: unknown,
+  errorMessage = INVALID
+): RawRegionDataResponse {
+  if (
+    !body ||
+    typeof body !== "object" ||
+    !("status" in body) ||
+    body.status !== "success" ||
+    !("data" in body) ||
+    !body.data ||
+    typeof body.data !== "object"
+  ) {
+    throw new Error(errorMessage);
+  }
+  const data = body.data as Record<string, unknown>;
+  if (!Array.isArray(data.deeds)) throw new Error(errorMessage);
+  if (
+    data.deeds.some(
+      (deed: unknown) =>
+        !deed ||
+        typeof deed !== "object" ||
+        !("player" in deed) ||
+        typeof deed.player !== "string"
+    )
+  )
+    throw new Error(errorMessage);
+  const empty = data.deeds.length === 0;
+  for (const key of [
+    "building_details",
+    "worksite_details",
+    "staking_details",
+  ]) {
+    if (!Array.isArray(data[key]) && !(empty && data[key] === null)) {
+      throw new Error(errorMessage);
+    }
+  }
+  return {
+    deeds: data.deeds as RawRegionDataResponse["deeds"],
+    building_details: (data.building_details ??
+      []) as RawRegionDataResponse["building_details"],
+    worksite_details: (data.worksite_details ??
+      []) as RawRegionDataResponse["worksite_details"],
+    staking_details: (data.staking_details ??
+      []) as RawRegionDataResponse["staking_details"],
+  };
+}
+
 /** API-level error even on HTTP 200 (`{ error: "..." }`). */
 function apiError(body: unknown): string | null {
   if (body && typeof body === "object" && "error" in body) {
@@ -379,22 +430,9 @@ export function createSplReads(get: SplGet) {
   async function fetchRegionDataPlayer(
     player: string
   ): Promise<RawRegionDataResponse> {
-    const data = vapiData(
+    return parseRegionDataResponse(
       await get("vapi", SPL_VAPI.LAND_DEEDS, { params: { player } })
-    ) as RawRegionDataResponse | undefined;
-    if (!data) throw new Error(INVALID);
-    if (
-      (data.building_details === null && data.deeds.length > 0) ||
-      (data.building_details != null && !Array.isArray(data.building_details))
-    ) {
-      throw new Error(INVALID);
-    }
-    return {
-      deeds: data.deeds,
-      building_details: data.building_details ?? [],
-      worksite_details: data.worksite_details,
-      staking_details: data.staking_details,
-    };
+    );
   }
 
   async function fetchBuildingWorkOrders(
@@ -432,14 +470,31 @@ export function createSplReads(get: SplGet) {
   }
 
   /**
-   * One deed by plot id (the raw SPL deed; `SplDeedSummary` types the part
-   * the buildings views use). Null when SPL doesn't know the plot.
+   * One raw SPL deed by plot id. Null when SPL doesn't know the plot.
    */
-  async function fetchDeed<T = SplDeedSummary>(
-    plotId: number
-  ): Promise<T | null> {
-    const data = vapiData(await get("vapi", SPL_VAPI.LAND_DEED(plotId)));
-    return (data as T | undefined) ?? null;
+  async function fetchDeed(plotId: number): Promise<RawDeed | null> {
+    const body = await get("vapi", SPL_VAPI.LAND_DEED(plotId));
+    if (
+      !body ||
+      typeof body !== "object" ||
+      !("status" in body) ||
+      body.status !== "success"
+    )
+      throw new Error(INVALID);
+    const data = vapiData(body);
+    if (data == null) return null;
+    if (
+      typeof data !== "object" ||
+      Array.isArray(data) ||
+      !("deed_uid" in data) ||
+      typeof data.deed_uid !== "string" ||
+      !("player" in data) ||
+      typeof data.player !== "string" ||
+      !("plot_id" in data) ||
+      data.plot_id !== plotId
+    )
+      throw new Error(INVALID);
+    return data as RawDeed;
   }
 
   /** Every region where the player holds `resource`, or all resources if omitted. */

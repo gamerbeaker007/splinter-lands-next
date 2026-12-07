@@ -118,22 +118,28 @@ export async function fetchAndProcessRegionData() {
         const { deeds, building_details, worksite_details, staking_details } =
           await fetchRegionData(region);
 
-        allDeeds.push(...deeds);
+        allDeeds.push(
+          ...deeds.map((deed) => ({
+            ...deed,
+            stats: deed.stats ?? Prisma.DbNull,
+            land_stats: deed.land_stats ?? Prisma.DbNull,
+          }))
+        );
         allBuildings.push(
-          ...building_details.map(
-            (building: BuildingDetailUncheckedCreateInput) => ({
-              ...building,
-              specializations: building.specializations ?? Prisma.DbNull,
-              construction_specialization:
-                building.construction_specialization ?? Prisma.DbNull,
-            })
-          )
+          ...building_details.map((building) => ({
+            ...building,
+            specializations: building.specializations ?? Prisma.DbNull,
+            construction_specialization:
+              building.construction_specialization ?? Prisma.DbNull,
+          }))
         );
 
         allWorksites.push(
-          ...worksite_details.map((ws: WorksiteDetailUncheckedCreateInput) => ({
+          ...worksite_details.map((ws) => ({
             ...ws,
             projected_end: safeDate(ws.projected_end),
+            segments: ws.segments ?? Prisma.DbNull,
+            resource_recipe: ws.resource_recipe ?? Prisma.DbNull,
           }))
         );
 

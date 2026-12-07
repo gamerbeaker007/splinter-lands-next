@@ -1,4 +1,4 @@
-import { Deed } from "@/generated/prisma/client";
+import type { RawDeed } from "@/types/RawRegionDataResponse";
 import { getPlotWorksiteType } from "@/lib/filters";
 import { determineCardInfo, findCardElement } from "@/lib/utils/cardUtil";
 import { CardSetNameLandValid, editionMap } from "@/types/editions";
@@ -101,7 +101,9 @@ export function getLowestCardPriceList(
   return Array.from(map.values());
 }
 
-export function getLowestDeedPriceList(deeds: Deed[]): LowestDeedPriceEntry[] {
+export function getLowestDeedPriceList(
+  deeds: RawDeed[]
+): LowestDeedPriceEntry[] {
   const map = new Map<string, LowestDeedPriceEntry>();
   for (const deed of deeds) {
     const rarity = deed.rarity as PlotRarity;

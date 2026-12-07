@@ -71,7 +71,6 @@ function makePlot(i: number): WorkerEligiblePlot {
     stats: null,
     deed_type: TERRAIN_TYPES[i % TERRAIN_TYPES.length],
     land_stats: null,
-    worksite_type: "Grain Farm",
     structure_type: null,
     project_type: null,
     building_type: null,

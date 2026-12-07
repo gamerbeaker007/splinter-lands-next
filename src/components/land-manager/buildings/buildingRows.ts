@@ -176,7 +176,7 @@ export function toBuildingRow(
     {
       plotId: deed.plot_id,
       deed,
-      owner: deed.player ?? context.player,
+      owner: deed.player,
       shorthand: deed.buildingDetail?.building_type ?? "",
       level: deed.buildingDetail?.building_level ?? 1,
       biome: deed.deed_type,

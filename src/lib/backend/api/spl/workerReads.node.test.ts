@@ -13,6 +13,7 @@ import {
 import { fetchCardDetails } from "@/lib/backend/api/spl/spl-base-api";
 import {
   fetchRegionData,
+  fetchMarketLandData,
   fetchLandResourceSupply,
   fetchResourceSupply,
 } from "@/lib/backend/api/spl/spl-land-api";
@@ -30,8 +31,8 @@ describe("worker SPL reads", () => {
           deeds: [
             {
               deed_uid: "deed",
+              player: "player",
               structure_type: "Runology Tower",
-              worksite_type: null,
             },
           ],
           building_details: [{ deed_uid: "deed", building_type: "tower" }],
@@ -44,26 +45,23 @@ describe("worker SPL reads", () => {
     const data = await fetchRegionData(1);
     expect(data.deeds[0]).toMatchObject({
       structure_type: "Runology Tower",
-      worksite_type: null,
     });
     expect(data.building_details).toHaveLength(1);
   });
 
-  it("accepts the production shape without buildings", async () => {
+  it("rejects a nonempty region response without building details", async () => {
     vi.mocked(splLandClient.get).mockResolvedValue({
       data: {
         status: "success",
         data: {
-          deeds: [{ deed_uid: "deed", worksite_type: "Grain Farm" }],
+          deeds: [{ deed_uid: "deed", player: "player" }],
           worksite_details: [],
           staking_details: [],
         },
       },
     });
 
-    const data = await fetchRegionData(1);
-    expect(data.deeds[0].worksite_type).toBe("Grain Farm");
-    expect(data.building_details).toEqual([]);
+    await expect(fetchRegionData(1)).rejects.toThrow("Invalid region 1");
   });
 
   it("accepts null detail lists for an empty region", async () => {
@@ -102,7 +100,7 @@ describe("worker SPL reads", () => {
         data: {
           status: "success",
           data: {
-            deeds: [{ deed_uid: "deed" }],
+            deeds: [{ deed_uid: "deed", player: "player" }],
             building_details: [],
             worksite_details: [],
             staking_details: [],
@@ -120,6 +118,27 @@ describe("worker SPL reads", () => {
       },
     });
     await expect(fetchRegionData(1)).rejects.toThrow("Invalid region 1");
+  });
+
+  it("validates the market deed-list envelope", async () => {
+    vi.mocked(splLandClient.get).mockResolvedValue({
+      data: {
+        status: "success",
+        data: {
+          deeds: [{ deed_uid: "deed", player: "player" }],
+          building_details: [],
+          worksite_details: [],
+          staking_details: [],
+        },
+      },
+    });
+    expect(await fetchMarketLandData()).toEqual([
+      { deed_uid: "deed", player: "player" },
+    ]);
+    vi.mocked(splLandClient.get).mockResolvedValue({
+      data: { status: "error", data: { deeds: [] } },
+    });
+    await expect(fetchMarketLandData()).rejects.toThrow("Invalid response");
   });
 
   it("rejects malformed leaderboard and card responses", async () => {

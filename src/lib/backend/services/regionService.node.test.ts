@@ -10,29 +10,25 @@ import { getCachedRegionDataSSR } from "../api/internal/deed-data";
 import { getAvailableFilterValues } from "./regionService";
 
 describe("available worksite filters", () => {
-  it("uses worksite details, keeps legacy names, and separates buildings", async () => {
+  it("uses worksite details and separates buildings", async () => {
     const deeds = [
       {
         player: "alice",
-        worksite_type: null,
         worksiteDetail: { worksite_type: "KEEP" },
       },
       {
         player: "alice",
-        worksite_type: null,
         worksiteDetail: { worksite_type: "Ore Mine" },
       },
-      { player: "alice", worksite_type: "Quarry", worksiteDetail: null },
+      { player: "alice", worksiteDetail: { worksite_type: "Quarry" } },
       {
         player: "alice",
         building_type: "mill",
-        worksite_type: null,
         worksiteDetail: null,
       },
-      { player: "alice", worksite_type: null, worksiteDetail: null },
+      { player: "alice", worksiteDetail: null },
       {
         player: "bob",
-        worksite_type: null,
         worksiteDetail: { worksite_type: "CASTLE" },
       },
     ] as DeedComplete[];

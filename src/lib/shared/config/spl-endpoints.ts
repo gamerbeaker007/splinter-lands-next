@@ -37,7 +37,9 @@ export const SPL_API = {
 /** `SPL_VAPI_BASE` (vapi.splinterlands.com). */
 export const SPL_VAPI = {
   // Deeds
+  /** List data has separate worksite, building and staking detail arrays. */
   LAND_DEEDS: "/land/deeds",
+  /** A single raw deed, without detail rows; its worksite is in structure_type. */
   LAND_DEED: (plotId: number | string) => `/land/deeds/${enc(plotId)}`,
   LAND_STAKED_ASSETS: (deedUid: string) =>
     `/land/stake/deeds/${enc(deedUid)}/assets`,

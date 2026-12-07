@@ -1,5 +1,5 @@
-import { Deed } from "@/generated/prisma/client";
 import { SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
+import { parseRegionDataResponse } from "@/lib/shared/spl/splReads";
 import { Assets } from "@/types/planner/market/market";
 import { ResourceSupplyResponse } from "@/types/resourceSupplyResponse";
 import type {
@@ -28,32 +28,14 @@ export async function fetchRegionData(region: number) {
     params: { region_number: region },
   });
 
-  const data = res.data?.data;
-  const emptyRegion = Array.isArray(data?.deeds) && data.deeds.length === 0;
-  const isDetailList = (value: unknown) =>
-    Array.isArray(value) || (emptyRegion && value === null);
-
-  if (
-    res.data?.status !== "success" ||
-    !Array.isArray(data?.deeds) ||
-    !isDetailList(data?.worksite_details) ||
-    !isDetailList(data?.staking_details) ||
-    (data.building_details !== undefined &&
-      !isDetailList(data.building_details))
-  ) {
-    throw new Error(`Invalid region ${region} response from Splinterlands API`);
-  }
-
-  return {
-    deeds: data.deeds,
-    building_details: data.building_details ?? [],
-    worksite_details: data.worksite_details ?? [],
-    staking_details: data.staking_details ?? [],
-  };
+  return parseRegionDataResponse(
+    res.data,
+    `Invalid region ${region} response from Splinterlands API`
+  );
 }
 
 export async function fetchDeedUid(plotId: number) {
-  const deed = await splServerReads.fetchDeed<Deed>(plotId);
+  const deed = await splServerReads.fetchDeed(plotId);
   if (!deed) throw new NotFoundError(`Plot ${plotId} not found`);
   return deed;
 }
@@ -159,8 +141,5 @@ export async function fetchMarketLandData() {
 
   const res = await splLandClient.get(url, { params });
 
-  const data = res.data?.data;
-  if (!data) throw new Error("Invalid response from Splinterlands API");
-
-  return data.deeds as Deed[];
+  return parseRegionDataResponse(res.data).deeds;
 }

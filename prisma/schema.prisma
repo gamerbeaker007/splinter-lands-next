@@ -114,7 +114,7 @@ model Deed {
   resource_symbol          String?
   magic_type               String?
   stats                    Json?
-  player                   String?
+  player                   String
   created_date             DateTime?
   listed                   Boolean?
   lock_days                Int?
@@ -137,7 +137,6 @@ model Deed {
   item_detail_id           Int?
   created_block_num        Int?
   created_tx               String?
-  worksite_type            String?
   structure_type           String?
   project_type             String?
   building_type            String?

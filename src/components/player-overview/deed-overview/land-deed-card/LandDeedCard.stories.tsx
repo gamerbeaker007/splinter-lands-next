@@ -52,7 +52,6 @@ const completeDeedFixture1: DeedComplete = {
   item_detail_id: 290,
   created_block_num: 73725262,
   created_tx: "292139a9007f7c677adf7ccf8ad0035b010aa645",
-  worksite_type: "Aura Farm",
   time_crystal_value: 1000,
   rarity_sort_value: 2,
   is_construction: false,
