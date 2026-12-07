@@ -25,7 +25,7 @@ const TotalsDEC: React.FC<Props> = ({ title, dec, explanation }) => {
           <Box>{title}:</Box>
           <Box>
             {dec === null
-              ? "Unavailable (ore mix or missing price)"
+              ? "Unavailable (missing price)"
               : `${formatCompactNumber(dec)} /hr`}
           </Box>
           <Box>

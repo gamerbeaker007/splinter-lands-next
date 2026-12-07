@@ -1,6 +1,7 @@
 "use client";
 import { Resource } from "@/constants/resource/resource";
 import { useFetchPlot } from "@/hooks/useFetchPlot";
+import { getPlotWorksiteType } from "@/lib/filters";
 import {
   calcCaptureRate,
   calcPlannerProductionInfo,
@@ -361,7 +362,7 @@ export default function Planner({
     const importedRarity = deed.rarity ?? "common";
     const importedDeedType = deed.deed_type?.toLowerCase() ?? "bog";
     const importedMagic = deed.magic_type ?? "fire";
-    const importedWorksite = deed.worksite_type?.trim() || "Grain Farm"; // fallback to grain farm when empty
+    const importedWorksite = getPlotWorksiteType(deed)?.trim() || "Grain Farm"; // fallback to grain farm when empty
     if (!isPlannerWorksite(importedWorksite)) {
       setImportError(
         `Cannot import ${importedWorksite}: this worksite is no longer supported by the planner.`

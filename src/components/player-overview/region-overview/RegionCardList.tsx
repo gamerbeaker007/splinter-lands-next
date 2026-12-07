@@ -1,5 +1,5 @@
 import { Resource } from "@/constants/resource/resource";
-import { ACCOUNTING_RESOURCES } from "@/lib/shared/statics";
+import { ORE_RESOURCES, ACCOUNTING_RESOURCES } from "@/lib/shared/statics";
 import { RegionSummary } from "@/types/resource";
 import { Box } from "@mui/material";
 import React from "react";
@@ -12,15 +12,18 @@ type Props = {
 const RegionCardList: React.FC<Props> = ({ data }) => {
   const regionList: RegionData[] = data.map((region) => ({
     title: `Region: ${String(region.region_uid)}`,
-    resources: ACCOUNTING_RESOURCES.map((res) => ({
-      name: String(res),
-      count: Number(region.countPlots[res as Resource]) || 0,
-      countIsConstruction:
-        Number(region.countIsConstruction[res as Resource]) || 0,
-      produce: Number(region.production[res as Resource]) || 0,
-      consume: Number(region.consumption[res as Resource]) || 0,
-      net: Number(region.netAdjustedResource[res as Resource]) || 0,
-    })),
+    resources: ACCOUNTING_RESOURCES.map((res) => {
+      // Every ore column comes from the same ore mines.
+      const countKey = (ORE_RESOURCES.includes(res) ? "ORE" : res) as Resource;
+      return {
+        name: String(res),
+        count: Number(region.countPlots[countKey]) || 0,
+        countIsConstruction: Number(region.countIsConstruction[countKey]) || 0,
+        produce: Number(region.production[res as Resource]) || 0,
+        consume: Number(region.consumption[res as Resource]) || 0,
+        net: Number(region.netAdjustedResource[res as Resource]) || 0,
+      };
+    }),
   }));
 
   return (

@@ -1,7 +1,12 @@
 import { getBiomeModifiersFromStakingDetail } from "@/lib/utils/cardUtil";
+import { Deed, WorksiteDetail } from "@/generated/prisma/client";
 import { DeedComplete } from "@/types/deed";
 import { FilterInput } from "@/types/filters";
-import { titleModifiers, totemModifiers } from "@/types/planner";
+import {
+  titleModifiers,
+  totemModifiers,
+  worksiteTypeOptions,
+} from "@/types/planner";
 import { SortDirection, SortOptionKey } from "@/types/sorting";
 
 const BOOST_EPSILON = 1e-9;
@@ -66,9 +71,62 @@ function inRange(
   return true;
 }
 
-/** SPL returns worksite names in the detail row; older deed data has them on the deed. */
-export function getDeedWorksiteType(deed: DeedComplete): string | null {
+const KNOWN_WORKSITE_NAMES = new Set<string>(worksiteTypeOptions);
+
+/**
+ * The finished worksite on a plot in deed-list data (deeds + detail rows), or
+ * null: undeveloped, building, or a construction project still running.
+ *
+ *  1. `worksiteDetail.worksite_type` — set for every running worksite,
+ *     KEEP/CASTLE included; empty while a construction project runs.
+ *  2. `deed.worksite_type` — older deed data; null on the Land 2.0 API.
+ *
+ * `deed.structure_type` is deliberately not used here: it is also
+ * "Construction" or a building name. For a single deed read without detail
+ * rows use `getPlotWorksiteType`.
+ */
+export function getDeedWorksiteType(
+  deed: Pick<Deed, "worksite_type"> & {
+    worksiteDetail?: Pick<WorksiteDetail, "worksite_type"> | null;
+  }
+): string | null {
   return deed.worksiteDetail?.worksite_type || deed.worksite_type || null;
+}
+
+/**
+ * Worksite of a deed read on its own (`/land/deeds/:plotId`, market listings),
+ * which carries no worksite detail. Land 2.0 puts the name in
+ * `structure_type` — counted only when it names a known worksite on a plot
+ * without a building (not "Construction", not a building name).
+ */
+export function getPlotWorksiteType(
+  deed: Pick<Deed, "worksite_type" | "structure_type" | "building_type">
+): string | null {
+  if (deed.worksite_type) return deed.worksite_type;
+  const structure = deed.structure_type;
+  if (structure && !deed.building_type && KNOWN_WORKSITE_NAMES.has(structure))
+    return structure;
+  return null;
+}
+
+/** Resources a deed's terrain decides (land_stats); other worksites ignore it. */
+const TERRAIN_RESOURCES = new Set(["GRAIN", "WOOD", "STONE", "IRON"]);
+
+/**
+ * Land 1.75 leftover: the deed's `resource_symbol` is a terrain resource its
+ * `land_stats` doesn't allow (e.g. GRAIN on a Badlands deed with
+ * `land_stats.resources = ["ore"]`). TAX (Keep/Castle) and non-terrain
+ * resources (SPS, ESSENCE, research, aura, magical) are never incompatible.
+ */
+export function isIncompatibleDeedDefinition(
+  deed: Pick<Deed, "resource_symbol" | "land_stats">
+): boolean {
+  const raw = deed.resource_symbol?.toUpperCase();
+  if (!raw) return false;
+  const symbol = LAND_STATS_RESOURCE_ALIASES[raw] ?? raw;
+  if (!TERRAIN_RESOURCES.has(symbol)) return false;
+  const allowed = parseLandStatsResources(deed.land_stats);
+  return allowed.length > 0 && !allowed.includes(symbol);
 }
 
 export function filterDeeds<T extends DeedComplete>(

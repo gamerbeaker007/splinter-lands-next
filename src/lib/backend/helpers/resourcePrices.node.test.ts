@@ -6,114 +6,72 @@ vi.mock("@/lib/backend/api/spl/spl-land-api", () => ({
 vi.mock("@/lib/backend/api/spl/spl-prices-api", () => ({
   getPrices: vi.fn(),
 }));
-vi.mock("@/lib/backend/log/logger.server", () => ({
-  default: { warn: vi.fn() },
-}));
 
 import { fetchLandResourcesPools } from "@/lib/backend/api/spl/spl-land-api";
 import { getPrices } from "@/lib/backend/api/spl/spl-prices-api";
-import { getResourceDECPrices } from "./resourcePrices";
+import { getResourceDECPrices, getTradeHubPrices } from "./resourcePrices";
 import type { SplLandPool } from "@/types/spl/landPools";
+
+const pool = (
+  token_symbol: string,
+  dec_price: number,
+  resource_quantity = "100",
+  dec_quantity = "25"
+) =>
+  ({ token_symbol, dec_price, resource_quantity, dec_quantity }) as SplLandPool;
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getPrices).mockResolvedValue({
     dec: 0.001,
     sps: 0.01,
-    voucher: 0.01,
+    voucher: 0.02,
     hive: 1,
     hbd: 1,
   });
 });
 
-describe("production price inputs", () => {
-  it("uses the pool's DEC price for AURA and no derived item prices", async () => {
+describe("resource DEC prices", () => {
+  it("prices every liquid pool (AURA included), SPS/VOUCHER from the prices API and RESEARCH at 0", async () => {
     vi.mocked(fetchLandResourcesPools).mockResolvedValue([
-      { token_symbol: "GRAIN", dec_price: 2 } as SplLandPool,
-      {
-        token_symbol: "AURA",
-        dec_price: 4,
-        resource_quantity: "100",
-        dec_quantity: "25",
-      } as SplLandPool,
+      pool("GRAIN", 2),
+      pool("AURA", 4),
+      pool("TIN", 0.05),
     ]);
 
-    await expect(
-      getResourceDECPrices(["GRAIN", "AURA", "SPS"])
-    ).resolves.toEqual({
+    await expect(getResourceDECPrices()).resolves.toEqual({
       GRAIN: 0.5,
       AURA: 0.25,
+      TIN: 20,
       SPS: 10,
+      VOUCHER: 20,
+      RESEARCH: 0,
     });
   });
 
-  it.each([
-    { pools: [] },
-    {
-      pools: [
-        {
-          token_symbol: "AURA",
-          dec_price: 1,
-          resource_quantity: "0",
-          dec_quantity: "0",
-        } as SplLandPool,
-      ],
-    },
-  ])(
-    "omits unavailable AURA prices without inventing a value",
-    async ({ pools }) => {
-      vi.mocked(fetchLandResourcesPools).mockResolvedValue(pools);
-
-      await expect(getResourceDECPrices(["AURA", "SPS"])).resolves.toEqual({
-        SPS: 10,
-      });
-    }
-  );
-
-  it("only returns prices for liquid pools when requested", async () => {
+  it("leaves out empty pools, whose dec_price of 1 is not a real price", async () => {
     vi.mocked(fetchLandResourcesPools).mockResolvedValue([
-      {
-        token_symbol: "SEED",
-        dec_price: 4,
-        resource_quantity: "100",
-        dec_quantity: "25",
-      } as SplLandPool,
-      {
-        token_symbol: "ESSENCE",
-        dec_price: 1,
-        resource_quantity: "0",
-        dec_quantity: "0",
-      } as SplLandPool,
+      pool("SEED", 4),
+      pool("CBAR", 1, "0", "0"),
+      pool("ESSENCE", 1, "10", "0"),
     ]);
 
-    await expect(
-      getResourceDECPrices(["SEED", "ESSENCE", "STORM", "RESEARCH", "SPS"], {
-        requireLiquidity: true,
-      })
-    ).resolves.toEqual({ SEED: 0.25, RESEARCH: 0, SPS: 10 });
+    const prices = await getResourceDECPrices();
+    expect(prices.SEED).toBe(0.25);
+    expect(prices).not.toHaveProperty("CBAR");
+    expect(prices).not.toHaveProperty("ESSENCE");
+    expect(prices).not.toHaveProperty("AURA");
   });
 
-  it("requires liquidity only for the selected additional resources", async () => {
+  it("lists every trade hub pool, liquid or not, for the conversion page", async () => {
     vi.mocked(fetchLandResourcesPools).mockResolvedValue([
-      { token_symbol: "GRAIN", dec_price: 2 } as SplLandPool,
-      {
-        token_symbol: "SEED",
-        dec_price: 4,
-        resource_quantity: "100",
-        dec_quantity: "25",
-      } as SplLandPool,
-      {
-        token_symbol: "ESSENCE",
-        dec_price: 1,
-        resource_quantity: "0",
-        dec_quantity: "0",
-      } as SplLandPool,
+      pool("SEED", 4),
+      pool("CBAR", 1, "0", "0"),
     ]);
 
-    await expect(
-      getResourceDECPrices(["GRAIN", "SEED", "ESSENCE"], {
-        requireLiquidityFor: ["SEED", "ESSENCE"],
-      })
-    ).resolves.toEqual({ GRAIN: 0.5, SEED: 0.25 });
+    const { prices, pools } = await getTradeHubPrices();
+    expect(pools).toEqual(["SEED", "CBAR"]);
+    expect(prices.SEED).toBe(0.25);
+    expect(prices).not.toHaveProperty("CBAR");
   });
 });

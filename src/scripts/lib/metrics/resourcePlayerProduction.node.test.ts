@@ -26,6 +26,7 @@ vi.mock("@/lib/backend/log/logger.server", () => ({
 }));
 
 import { computeAndStorePlayerProduction } from "./resourcePlayerProduction";
+import { oreSplitMinCase } from "@/lib/shared/oreSplit";
 import { TRADE_HUB_FEE } from "@/lib/shared/statics";
 
 function deed(
@@ -71,10 +72,6 @@ it("stores new resource production and recipe costs and values them when priced"
 
   await computeAndStorePlayerProduction(new Date("2026-11-30"));
 
-  expect(mocks.getPrices).toHaveBeenCalledWith(
-    expect.arrayContaining(["SEED", "WOOD"]),
-    { requireLiquidity: true }
-  );
   const [row] = mocks.createMany.mock.calls[0][0].data;
   // 9 SEED after tax, minus a 1 SEED deficit grossed up for the trade hub fee.
   const netSeed = 9 - 1 / TRADE_HUB_FEE; // ≈ 7.947 at the 5% fee
@@ -112,13 +109,55 @@ it("saves unpriced new resources and mixed ore without affecting other players",
   const miner = rows.find((row: { player: string }) => row.player === "miner");
   expect(miner.net_resources.ORE).toBeCloseTo(4.5);
   expect(miner.dec_resources.ORE).toBeNull();
-  expect(miner.dec_resources.IRON).toBe(0);
+  expect(miner.unpriced_resources).not.toContain("ORE");
+  // The estimated ores are unpriced here, so the total is unavailable.
+  expect(miner.unpriced_resources).toEqual(
+    expect.arrayContaining(["IRON", "TIN"])
+  );
   expect(miner.total_dec).toBeNull();
   const priced = rows.find(
     (row: { player: string }) => row.player === "priced"
   );
   expect(priced.total_dec).toBeCloseTo(7.2);
   expect(priced.unpriced_resources).toEqual([]);
+});
+
+it("values an ore mine by its estimated ores, keeping ORE unvalued", async () => {
+  mocks.findMany.mockResolvedValue([
+    deed("miner", "IRON", 100, { structure: "Ore Mine" }),
+  ]);
+  const prices = { IRON: 1, TIN: 2, COPPER: 3, RHODIUM: 4, VANADIUM: 5 };
+  mocks.getPrices.mockResolvedValue({ ...prices, GRAIN: 0.1 });
+
+  await computeAndStorePlayerProduction(new Date("2026-11-30"));
+
+  const [row] = mocks.createMany.mock.calls[0][0].data;
+  expect(row.net_resources.ORE).toBeCloseTo(90);
+  expect(row.dec_resources.ORE).toBeNull();
+  expect(row.unpriced_resources).toEqual([]);
+  let oreDec = 0;
+  for (const [ore, share] of Object.entries(oreSplitMinCase(10))) {
+    const amount = 90 * share;
+    expect(row.net_resources[ore]).toBeCloseTo(amount);
+    expect(row.dec_resources[ore]).toBeCloseTo(
+      amount * prices[ore as keyof typeof prices]
+    );
+    oreDec += amount * prices[ore as keyof typeof prices];
+  }
+  expect(row.total_dec).toBeCloseTo(oreDec + (row.dec_resources.GRAIN ?? 0));
+});
+
+it("stores the untaxed TRIFOIL a Keep/Castle mints", async () => {
+  mocks.findMany.mockResolvedValue([deed("lord", "TAX", 14)]);
+  mocks.getPrices.mockResolvedValue({ TRIFOIL: 2 });
+
+  await computeAndStorePlayerProduction(new Date("2026-11-30"));
+
+  const [row] = mocks.createMany.mock.calls[0][0].data;
+  expect(row.net_resources.TRIFOIL).toBeCloseTo(14);
+  expect(row.dec_resources.TRIFOIL).toBeCloseTo(28);
+  expect(row.net_resources.TAX).toBeUndefined();
+  expect(row.total_dec).toBeCloseTo(28);
 });
 
 it("includes every newly observed worksite resource", async () => {

@@ -3,6 +3,7 @@ import { DeedComplete } from "@/types/deed";
 import {
   allowedTerrainsByWorksite,
   MAGICAL_WORKSITES,
+  plannerWorksiteTypeOptions,
   worksiteConstructionOpName,
   WorksiteType,
 } from "@/types/planner";
@@ -21,17 +22,10 @@ import {
  *    region grain too low, …). These stay visible but disabled, with a reason.
  */
 
-/** Worksite types selectable from the picker (excludes KEEP/CASTLE which are mythic). */
-// Research Hut and Aura Lab are no longer worksites (research and aura come
-// from buildings now), so they are not offered for construction.
-const SELECTABLE_WORKSITES: WorksiteType[] = [
-  "Grain Farm",
-  "Logging Camp",
-  "Ore Mine",
-  "Quarry",
-  "Shard Mine",
-  ...MAGICAL_WORKSITES.map((w) => w.name),
-];
+/** Worksites a player can build: every planner worksite except KEEP/CASTLE (mythic). */
+const SELECTABLE_WORKSITES: WorksiteType[] = plannerWorksiteTypeOptions.filter(
+  (w) => w !== "KEEP" && w !== "CASTLE"
+);
 
 /** Reverse map: op name → WorksiteType, e.g. "worksite_wood_construction" → "Logging Camp" */
 const projectTypeToWorksite: Record<string, WorksiteType> = Object.fromEntries(

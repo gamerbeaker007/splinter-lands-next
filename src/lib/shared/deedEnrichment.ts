@@ -1,6 +1,9 @@
 import { Resource } from "@/constants/resource/resource";
 import { getProgressInfo } from "@/lib/backend/helpers/productionUtils";
-import { getDeedWorksiteType } from "@/lib/filters";
+import {
+  getDeedWorksiteType,
+  isIncompatibleDeedDefinition,
+} from "@/lib/filters";
 import { formatCompactNumber } from "@/lib/formatters";
 import { calcCostsWithDEC, calcDECPrice } from "@/lib/shared/costCalc";
 import { oreSplitMinCase } from "@/lib/shared/oreSplit";
@@ -83,21 +86,22 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
 
     totalDeeds += 1;
 
-    const worksite =
-      getDeedWorksiteType(deed) ?? deed.worksite_type ?? "unknown";
-    worksiteCounts[worksite] = (worksiteCounts[worksite] ?? 0) + 1;
-
-    if (
-      deed.worksiteDetail &&
-      (deed.worksite_type || null) !==
-        (deed.worksiteDetail.worksite_type || null)
-    ) {
-      incompatiblePlotDefinitions += 1;
-    }
-
     const buildingType =
       deed.buildingDetail?.building_type || deed.building_type;
-    if (buildingType || deed.buildingDetail) {
+    const isBuildingPlot = Boolean(buildingType || deed.buildingDetail);
+
+    // Building plots (built or under construction) are counted under
+    // buildings only. A worksite construction project shows as "Construction".
+    if (!isBuildingPlot) {
+      const worksite =
+        getDeedWorksiteType(deed) ??
+        (deed.structure_type === "Construction" ? "Construction" : "unknown");
+      worksiteCounts[worksite] = (worksiteCounts[worksite] ?? 0) + 1;
+    }
+
+    if (isIncompatibleDeedDefinition(deed)) incompatiblePlotDefinitions += 1;
+
+    if (isBuildingPlot) {
       const building = buildingType || "Unknown";
       buildingCounts[building] = (buildingCounts[building] ?? 0) + 1;
     }

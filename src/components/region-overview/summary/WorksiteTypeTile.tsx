@@ -2,7 +2,10 @@
 
 import SummaryTile from "@/components/ui/region/SummaryTile";
 import { land_under_construction_icon_url } from "@/lib/shared/statics_icon_urls";
-import { worksiteIconMap } from "@/types/planner/primitives";
+import {
+  worksiteIconMap,
+  worksiteTypeOptions,
+} from "@/types/planner/primitives";
 import { Box } from "@mui/material";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
@@ -12,18 +15,7 @@ type WorksiteTypeTileProps = {
   incompatiblePlotDefinitions?: number;
 };
 
-const orderedKeys = [
-  "Grain Farm",
-  "Logging Camp",
-  "Ore Mine",
-  "Quarry",
-  "Research Hut",
-  "Aura Lab",
-  "Shard Mine",
-  "KEEP",
-  "CASTLE",
-  "",
-];
+const orderedKeys = [...worksiteTypeOptions, "Construction", "unknown"];
 
 export default function WorksiteTypeTile({
   data,
@@ -54,9 +46,9 @@ export default function WorksiteTypeTile({
       </Box>
       {incompatiblePlotDefinitions !== undefined && (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-          Incompatible plot definitions: {incompatiblePlotDefinitions}. The deed
-          and worksite detail types differ, including an unset type. Plots
-          without worksite details are not compared.
+          Incompatible plot definitions: {incompatiblePlotDefinitions}. The
+          deed&apos;s resource is a terrain resource (grain, wood, stone, ore)
+          its land stats don&apos;t allow, a Land 1.75 leftover.
         </Typography>
       )}
     </Paper>

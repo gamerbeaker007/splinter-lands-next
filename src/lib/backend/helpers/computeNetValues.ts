@@ -22,7 +22,7 @@ export function computeNetValues(
       dec_net[resource] = 0;
       continue;
     }
-    if (res === "ORE" || !Number.isFinite(unitPrices[res])) {
+    if (!Number.isFinite(unitPrices[res])) {
       dec_net[resource] = null;
       hasUnpricedResource = true;
       continue;

@@ -9,6 +9,8 @@ import { ACCOUNTING_RESOURCES } from "@/lib/shared/statics";
 
 type PlayerProductionSummaryInput = Prisma.PlayerProductionSummaryCreateInput;
 
+const UNVALUED_ORE = "ORE";
+
 export async function computeAndStorePlayerProduction(today: Date) {
   logger.info(`⌛ --- Start computeAndStorePlayerProduction...`);
 
@@ -20,28 +22,22 @@ export async function computeAndStorePlayerProduction(today: Date) {
     },
   });
 
-  const resources = new Set<string>(ACCOUNTING_RESOURCES);
-  const summaryDeeds = deeds.map((deed) => {
+  // ORE (the mixed ore total) is stored without a DEC value; the estimated
+  // individual ores (part of ACCOUNTING_RESOURCES) carry its value.
+  const resources = new Set<string>([...ACCOUNTING_RESOURCES, UNVALUED_ORE]);
+  for (const deed of deeds) {
     const worksite = deed.worksiteDetail;
-    const token =
-      deed.structure_type === "Ore Mine" && worksite?.token_symbol === "IRON"
-        ? "ORE"
-        : worksite?.token_symbol;
+    const token = worksite?.token_symbol;
+    // TAX plots (Keep/Castle) are accounted as the TRIFOIL they mint.
     if (token && token !== "TAX") resources.add(token);
     for (const item of parseResourceRecipe(worksite?.resource_recipe) ?? []) {
       resources.add(item.symbol);
     }
-    return token && token !== worksite?.token_symbol && worksite
-      ? { ...deed, worksiteDetail: { ...worksite, token_symbol: token } }
-      : deed;
-  });
+  }
   const resourceList = [...resources];
-  const unitPrices = await getResourceDECPrices(
-    resourceList.filter((resource) => resource !== "ORE"),
-    { requireLiquidity: true }
-  );
-  const deedsByPlayer = new Map<string, typeof summaryDeeds>();
-  for (const deed of summaryDeeds) {
+  const unitPrices = await getResourceDECPrices();
+  const deedsByPlayer = new Map<string, typeof deeds>();
+  for (const deed of deeds) {
     if (!deed.player) continue;
     const playerDeeds = deedsByPlayer.get(deed.player) ?? [];
     playerDeeds.push(deed);
@@ -63,11 +59,12 @@ export async function computeAndStorePlayerProduction(today: Date) {
         0
       );
       netResources[resource] = amount;
+      if (resource === UNVALUED_ORE) {
+        decResources[resource] = null;
+        continue;
+      }
       const price = unitPrices[resource];
-      if (
-        amount !== 0 &&
-        (!Number.isFinite(price) || (price <= 0 && resource !== "RESEARCH"))
-      ) {
+      if (amount !== 0 && !Number.isFinite(price)) {
         decResources[resource] = null;
         unpricedResources.push(resource);
       } else {

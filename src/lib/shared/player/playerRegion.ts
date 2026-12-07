@@ -4,6 +4,7 @@ import {
 } from "@/lib/backend/helpers/computeNetValues";
 import { prepareSummary } from "@/lib/backend/helpers/productionCosts";
 import { filterDeeds } from "@/lib/filters";
+import { oreSplitMinCase } from "@/lib/shared/oreSplit";
 import { TAX_RATE } from "@/lib/shared/statics";
 import { DeedComplete } from "@/types/deed";
 import { Prices } from "@/types/price";
@@ -38,8 +39,12 @@ export function processPlayerRegionInformation(
 
   playerData.forEach((deed: DeedComplete) => {
     const token = deed.worksiteDetail?.token_symbol;
-    const resource =
-      deed.structure_type === "Ore Mine" && token === "IRON" ? "ORE" : token;
+    const isOreMine =
+      token === "IRON" &&
+      (deed.structure_type === "Ore Mine" ||
+        deed.worksiteDetail?.worksite_type === "Ore Mine");
+    // Ore mines are counted once as ORE; a Keep/Castle under TRIFOIL, its mint.
+    const resource = isOreMine ? "ORE" : token === "TAX" ? "TRIFOIL" : token;
     if (resource) {
       totalResourceCounts[resource] = (totalResourceCounts[resource] || 0) + 1;
       if (deed.worksiteDetail?.is_construction) {
@@ -95,9 +100,23 @@ export function processPlayerTaxIncome(
 
     for (const d of groupData) {
       const ws = d.worksiteDetail;
-      if (ws && ws.token_symbol && typeof ws.rewards_per_hour === "number") {
-        resourceMap[ws.token_symbol] =
-          (resourceMap[ws.token_symbol] ?? 0) + ws.rewards_per_hour;
+      const token = ws?.token_symbol;
+      // A Keep/Castle's own TRIFOIL mint isn't taxed.
+      if (!ws || !token || token === "TAX") continue;
+      if (typeof ws.rewards_per_hour !== "number") continue;
+      const isOreMine =
+        token === "IRON" &&
+        (d.structure_type === "Ore Mine" || ws.worksite_type === "Ore Mine");
+      // Ore is taxed as the individual ores: estimate them like the
+      // production overview (minimum case at the plot's base PP).
+      const shares: Record<string, number> =
+        isOreMine && !ws.is_construction
+          ? oreSplitMinCase(d.stakingDetail?.total_base_pp_after_cap ?? 0)
+          : { [token]: 1 };
+      for (const [symbol, share] of Object.entries(shares)) {
+        if (share <= 0) continue;
+        resourceMap[symbol] =
+          (resourceMap[symbol] ?? 0) + ws.rewards_per_hour * share;
       }
     }
 

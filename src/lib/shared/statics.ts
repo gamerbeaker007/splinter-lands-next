@@ -142,7 +142,13 @@ export const REGIONAL_RESOURCES = BASE_RESOURCES.flatMap((resource) =>
 export const PRODUCING_RESOURCES = [...BASE_RESOURCES, "SPS"];
 // Iron is consumed by the SPS recipe even though mines produce mixed ore.
 export const PLANNER_PRODUCING_RESOURCES = [...PRODUCING_RESOURCES, "IRON"];
-export const ACCOUNTING_RESOURCES = PLANNER_PRODUCING_RESOURCES;
+/**
+ * Resources production is accounted in (player region overview, nightly player
+ * production): ORE is split into the individual ores, estimated per plot, which
+ * also covers the IRON the SPS recipe uses. The mixed ORE total is recorded
+ * alongside but has no DEC value.
+ */
+export const ACCOUNTING_RESOURCES = [...REGIONAL_RESOURCES, "SPS"];
 
 export const RESOURCE_COLOR_MAP: Record<string, string> = {
   GRAIN: "orange",

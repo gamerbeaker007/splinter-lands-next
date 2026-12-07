@@ -16,7 +16,7 @@ import {
   plotStatusOptions,
   worksiteIconMap,
   WorksiteType,
-  worksiteTypeOptions,
+  plannerWorksiteTypeOptions,
 } from "@/types/planner";
 import { DeedFilterOptions, PlaygroundDeed } from "@/types/playground";
 import InfoIcon from "@mui/icons-material/Info";
@@ -219,7 +219,7 @@ export default function PlaygroundFilter({
             Worksite:
           </Typography>
           <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-            {worksiteTypeOptions.map((worksite) => (
+            {plannerWorksiteTypeOptions.map((worksite) => (
               <FilterIcon
                 key={worksite}
                 name={worksite}

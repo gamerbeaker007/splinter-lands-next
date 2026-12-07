@@ -89,9 +89,7 @@ export default function PlayerDashboardPage() {
                   </Typography>
                   <Typography variant="h6">Production (/hr):</Typography>
                   {playerOverview.totalDec === null ? (
-                    <Typography>
-                      Unavailable (ore mix or missing price)
-                    </Typography>
+                    <Typography>Unavailable (missing price)</Typography>
                   ) : (
                     <InfoCreatableItem
                       icon={resourceIconUrl("DEC")}

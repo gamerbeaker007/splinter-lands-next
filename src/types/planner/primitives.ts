@@ -282,23 +282,8 @@ export function bestTerrainBonusPct(
   return Math.max(primary, terrainBonusPct(terrain, secondaryElement));
 }
 
-export const TERRAIN_OPTIONS: DeedType[] = Object.keys(
-  TERRAIN_BONUS
-) as DeedType[];
-
-export const worksiteTypeOptions = [
-  "Grain Farm",
-  "Logging Camp",
-  "Ore Mine",
-  "Quarry",
-  "Research Hut",
-  "Aura Lab",
-  "Shard Mine",
-  "KEEP",
-  "CASTLE",
-];
-
-export type WorksiteType = (typeof worksiteTypeOptions)[number];
+/** Any worksite name (`worksiteTypeOptions` lists the known ones). */
+export type WorksiteType = string;
 
 /**
  * Magical worksites, and the Outpost. Each one only exists on one kind of
@@ -351,15 +336,36 @@ export const MAGICAL_WORKSITES: readonly {
 ];
 
 /**
- * Worksites the planner can simulate: the regular ones (Research Hut and Aura
- * Lab are no longer worksites) plus the magical worksites and the Outpost.
+ * Every known worksite, in display order: the regular ones, Keep/Castle, then
+ * the magical worksites and the Outpost. Narrower lists are derived from it;
+ * what a plot allows is decided by `isPlannerWorksiteAllowed` /
+ * `isWorksiteStaticallyAllowed`.
  */
-export const plannerWorksiteTypeOptions: WorksiteType[] = [
-  ...worksiteTypeOptions.filter(
-    (worksite) => worksite !== "Research Hut" && worksite !== "Aura Lab"
-  ),
+export const worksiteTypeOptions: WorksiteType[] = [
+  "Grain Farm",
+  "Logging Camp",
+  "Ore Mine",
+  "Quarry",
+  "Research Hut",
+  "Aura Lab",
+  "Shard Mine",
+  "KEEP",
+  "CASTLE",
   ...MAGICAL_WORKSITES.map((w) => w.name),
 ];
+
+/**
+ * Research Hut and Aura Lab are no longer worksites (research and aura come
+ * from buildings); old deeds may still show them, but nothing can build them.
+ */
+export const RETIRED_WORKSITES: readonly WorksiteType[] = [
+  "Research Hut",
+  "Aura Lab",
+];
+
+/** Worksites the planner can simulate: every one that isn't retired. */
+export const plannerWorksiteTypeOptions: WorksiteType[] =
+  worksiteTypeOptions.filter((w) => !RETIRED_WORKSITES.includes(w));
 
 export function isPlannerWorksite(worksite: string): boolean {
   return plannerWorksiteTypeOptions.includes(worksite);

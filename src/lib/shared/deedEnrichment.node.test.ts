@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { StakingDetail, WorksiteDetail } from "@/generated/prisma/client";
 import { toProductionRow } from "@/components/land-manager/production/productionTypes";
-import { filterDeeds } from "@/lib/filters";
+import { filterDeeds, getPlotWorksiteType } from "@/lib/filters";
 import { DeedComplete } from "@/types/deed";
 import { mapRegionDataToDeedComplete } from "./deedMapping";
 import { createSplReads } from "./spl/splReads";
@@ -76,12 +76,28 @@ describe("deed production enrichment", () => {
 });
 
 describe("player deed worksite and building filters", () => {
-  it("counts mismatched worksite definitions and each building once", () => {
+  it("counts Land 1.75 resource/land_stats mismatches and each building once", () => {
+    const ore = '{ "resources": ["ore"] }';
+    const grain = '{ "resources": ["grain"] }';
+    const wood = '{ "resources": ["wood"] }';
     const deeds = [
-      deed({ worksite_type: "Quarry" }, { worksite_type: "Grain Farm" }),
-      deed({ worksite_type: "Ore Mine" }, { worksite_type: null }),
-      deed({ worksite_type: "" }, { worksite_type: null }),
-      deed({}, { worksite_type: "Grain Farm", worksiteDetail: null }),
+      // production example: GRAIN on an ore deed, no worksite
+      deed(
+        {},
+        { resource_symbol: "GRAIN", land_stats: ore, worksiteDetail: null }
+      ),
+      // WOOD on a grain deed
+      deed({}, { resource_symbol: "WOOD", land_stats: grain }),
+      // matches, ORE/IRON alias included
+      deed({}, { resource_symbol: "GRAIN", land_stats: grain }),
+      deed({}, { resource_symbol: "IRON", land_stats: ore }),
+      deed({}, { resource_symbol: "ORE", land_stats: ore }),
+      // never terrain-bound: Keep/Castle TAX, Outpost ESSENCE, SPS
+      deed({}, { resource_symbol: "TAX", land_stats: wood }),
+      deed({}, { resource_symbol: "ESSENCE", land_stats: ore }),
+      deed({}, { resource_symbol: "SPS", land_stats: grain }),
+      // no land_stats to compare against
+      deed({}, { resource_symbol: "GRAIN", land_stats: null }),
       deed(
         { worksite_type: "Ore Mine" },
         {
@@ -101,6 +117,74 @@ describe("player deed worksite and building filters", () => {
       incompatiblePlotDefinitions: 2,
       buildings: { mill: 1, furnace: 1, Unknown: 1 },
     });
+  });
+
+  it("does not flag Land 2.0 deeds whose deed-level worksite_type is null", () => {
+    // mavs-sl shapes: the name lives in worksiteDetail and structure_type
+    const keep = deed(
+      { worksite_type: "KEEP", token_symbol: "TAX" },
+      {
+        worksite_type: null,
+        structure_type: "KEEP",
+        resource_symbol: "TAX",
+        land_stats: '{ "resources": ["wood"] }',
+      }
+    );
+    const outpost = deed(
+      { worksite_type: "Outpost", token_symbol: "ESSENCE" },
+      {
+        worksite_type: null,
+        structure_type: "Outpost",
+        resource_symbol: "ESSENCE",
+        land_stats: '{ "resources": ["ore"] }',
+      }
+    );
+    const farm = deed(
+      { worksite_type: "Grain Farm", token_symbol: "GRAIN" },
+      {
+        worksite_type: null,
+        structure_type: "Grain Farm",
+        resource_symbol: "GRAIN",
+        land_stats: '{ "resources": ["grain"] }',
+      }
+    );
+
+    expect(summarizeDeedsData([keep, outpost, farm])).toMatchObject({
+      incompatiblePlotDefinitions: 0,
+      worksites: { KEEP: 1, Outpost: 1, "Grain Farm": 1 },
+    });
+  });
+
+  it("counts construction and buildings apart from worksites", () => {
+    const worksiteBuild = deed(
+      { worksite_type: "", is_construction: true },
+      { worksite_type: null, structure_type: "Construction" }
+    );
+    const buildingBuild = deed(
+      { worksite_type: "", is_construction: true },
+      {
+        worksite_type: null,
+        structure_type: "Construction",
+        building_type: "mill",
+      }
+    );
+    const mill = deed(
+      {},
+      {
+        worksite_type: null,
+        structure_type: "Mill",
+        building_type: "mill",
+        worksiteDetail: null,
+        buildingDetail: { building_type: "mill" },
+      }
+    );
+
+    expect(
+      summarizeDeedsData([worksiteBuild, buildingBuild, mill])
+    ).toMatchObject({ worksites: { Construction: 1 }, buildings: { mill: 2 } });
+    expect(
+      summarizeDeedsData([worksiteBuild, buildingBuild, mill]).worksites
+    ).toEqual({ Construction: 1 });
   });
 
   it("uses the detail worksite in summaries and production rows, with legacy fallback", () => {
@@ -128,12 +212,33 @@ describe("player deed worksite and building filters", () => {
       "Ore Mine": 1,
       "Grain Farm": 1,
       "Logging Camp": 1,
-      unknown: 1,
-      "": 1,
+      unknown: 2,
     });
     expect(toProductionRow(updated, 0).worksiteType).toBe("Ore Mine");
     expect(toProductionRow(legacy, 0).worksiteType).toBe("Grain Farm");
     expect(toProductionRow(detailOnly, 0).worksiteType).toBe("Logging Camp");
+  });
+
+  it("reads a lone deed's worksite from structure_type, never a building or construction", () => {
+    const plot = (fields: Record<string, string | null>) =>
+      getPlotWorksiteType({
+        worksite_type: null,
+        structure_type: null,
+        building_type: null,
+        ...fields,
+      });
+    expect(plot({ structure_type: "KEEP" })).toBe("KEEP");
+    expect(plot({ structure_type: "Outpost" })).toBe("Outpost");
+    expect(plot({ structure_type: "Grain Farm" })).toBe("Grain Farm");
+    expect(plot({ structure_type: "Construction" })).toBeNull();
+    expect(plot({ structure_type: "Mill", building_type: "mill" })).toBeNull();
+    expect(
+      plot({ structure_type: "Construction", building_type: "mill" })
+    ).toBeNull();
+    expect(plot({ worksite_type: "Quarry", structure_type: null })).toBe(
+      "Quarry"
+    );
+    expect(plot({})).toBeNull();
   });
 
   it("filters by worksite detail without rewriting the deed and attaches building details", async () => {

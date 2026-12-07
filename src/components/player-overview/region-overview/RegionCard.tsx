@@ -1,4 +1,8 @@
+import OreEstimateWarning, {
+  isEstimatedOre,
+} from "@/components/planning/output/OreEstimateWarning";
 import { resourceIconSrc } from "@/lib/shared/resourceIcons";
+import { ResourceWithDEC } from "@/types/productionInfo";
 import {
   Avatar,
   Box,
@@ -34,19 +38,40 @@ export const RegionCard: React.FC<Props> = ({ data }) => {
   const getColor = (value: number) =>
     value > 0 ? "green" : value < 0 ? "red" : "gray";
 
+  // The individual ores are an estimate (minimum-case split per plot).
+  const oreRows: ResourceWithDEC[] = data.resources
+    .filter((res) => isEstimatedOre(res.name) && res.produce !== 0)
+    .map((res) => ({
+      resource: res.name as ResourceWithDEC["resource"],
+      amount: res.produce,
+      buyPriceDEC: 0,
+      sellPriceDEC: 0,
+    }));
+
   return (
-    <Box sx={{ width: "600px", flexShrink: 0 }}>
-      <Card variant="outlined" sx={{ width: "100%", mb: 3 }}>
+    // Sized to its columns, never wider than the screen: narrower screens
+    // scroll the table horizontally.
+    <Box sx={{ maxWidth: "100%", minWidth: 0 }}>
+      <Card variant="outlined" sx={{ mb: 3 }}>
         <CardContent>
-          <Typography variant="h6" gutterBottom>
-            {data.title}
-          </Typography>
+          <Box display="flex" alignItems="center" gap={0.5} mb={1}>
+            <Typography variant="h6">{data.title}</Typography>
+            {oreRows.length > 0 && (
+              <OreEstimateWarning
+                rows={oreRows}
+                rowsTitle={
+                  data.totals
+                    ? "All regions (minimum case, net per hour)"
+                    : "This region (minimum case, per hour)"
+                }
+              />
+            )}
+          </Box>
 
           <Box
             display="grid"
             gridTemplateColumns={`140px repeat(${data.resources.length}, minmax(70px, 1fr))`}
-            minWidth={0} // allow children to shrink if needed
-            overflow="auto"
+            sx={{ overflowX: "auto", pb: 1 }}
             gap={1}
             alignItems="center"
           >
