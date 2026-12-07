@@ -84,6 +84,8 @@ export const SPL_VAPI = {
 
   // Building work orders (queue of a player's own and placed orders)
   LAND_BUILDING_WORK_ORDERS_LIVE: "/land/buildings/wo/live",
+  /** `?player[&limit&offset]`: the player's claimed work orders, last claimed first. */
+  LAND_BUILDING_WORK_ORDER_HISTORY: "/land/buildings/wo/history",
   /** Buildings (own and rentable) that can make an item, with SPL's queue estimate. */
   LAND_BUILDING_CANDIDATES: "/land/buildings/candidate",
   /** `?player[&resource]`: every region holding that resource, or all resources. */

@@ -3,6 +3,10 @@
 import ConfigurePanel from "@/components/land-manager/production/ConfigurePanel";
 import RegionResourceSummary from "@/components/land-manager/harvest/RegionResourceSummary";
 import { useAsyncData } from "@/hooks/useAsyncData";
+import {
+  getWorkOrderHistorySeen,
+  markWorkOrderHistorySeen,
+} from "@/lib/backend/actions/land-manager/work-order-history-actions";
 import { useProductionPlotActions } from "@/hooks/useProductionPlotActions";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
 import {
@@ -11,8 +15,15 @@ import {
   getBuildingsPageData,
   getFindBuildingsData,
   getRunningOrdersData,
+  getWorkOrderHistory,
   type RunningOrdersData,
 } from "@/lib/frontend/land-buildings-data";
+import {
+  countUnreadOrders,
+  seenMarkOf,
+  UNREAD_COUNT_PAGE,
+  type WorkOrderSeenMark,
+} from "@/lib/shared/buildings/work-order-history";
 import { minAllowedWorkOrderPp } from "@/lib/shared/buildings/building-staking-rules";
 import {
   roundQty,
@@ -31,6 +42,7 @@ import {
 import { Refresh as RefreshIcon } from "@mui/icons-material";
 import {
   Alert,
+  Box,
   Button,
   ButtonGroup,
   CircularProgress,
@@ -41,7 +53,7 @@ import {
   Typography,
 } from "@mui/material";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import BuildingFilterToggle from "./BuildingFilterToggle";
 import BuildingTable, { type BuildingAction } from "./BuildingTable";
 import BulkSettingsDialog from "./BulkSettingsDialog";
@@ -50,6 +62,7 @@ import ItemPicker from "./ItemPicker";
 import PlaceWorkOrderLive from "./PlaceWorkOrderLive";
 import RegionPicker from "./RegionPicker";
 import SpeedUpWorkOrderDialog from "./SpeedUpWorkOrderDialog";
+import WorkOrderHistory from "./WorkOrderHistory";
 import {
   type BuildingRow,
   type BuildingSort,
@@ -69,8 +82,11 @@ import {
  *   rentable ones), from SPL's candidate search.
  * - `queue`: every building where you have a work order, running or
  *   finished and not yet claimed (yours and other players').
+ * - `history`: the work orders you claimed (`wo/history`), with a badge for
+ *   the ones claimed since you last looked.
  */
-type BuildingsTab = "mine" | "all" | "queue";
+type BuildingsTab = "mine" | "all" | "queue" | "history";
+const TABS: BuildingsTab[] = ["mine", "all", "queue", "history"];
 
 /** Everything the page is driven by; kept in the URL so a link reproduces it. */
 interface ViewState {
@@ -104,10 +120,9 @@ function parseQty(value: string | null): number {
 function readView(params: URLSearchParams, regions: RegionOption[]): ViewState {
   const sortKey = params.get("sort") as BuildingSortKey | null;
   return {
-    tab:
-      params.get("view") === "all" || params.get("view") === "queue"
-        ? (params.get("view") as BuildingsTab)
-        : "mine",
+    tab: TABS.includes(params.get("view") as BuildingsTab)
+      ? (params.get("view") as BuildingsTab)
+      : "mine",
     item: params.get("item"),
     qty: parseQty(params.get("qty")),
     region: findRegionOption(regions, params.get("region")),
@@ -197,6 +212,13 @@ export default function BuildingsPage({
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
   const findMode = view.tab === "all";
+  const historyMode = view.tab === "history";
+  /**
+   * The item search reads the own buildings alongside for the bulk actions.
+   * The history doesn't: it has no bulk actions, and the own reads cost a
+   * plot read per building.
+   */
+  const ownAlongside = findMode;
 
   // The quantity is committed on blur/Enter, not per keystroke (one SPL read each).
   // Follows the URL too (back/forward, an opened link).
@@ -217,15 +239,17 @@ export default function BuildingsPage({
     net: view.qty,
   });
 
-  const loadKey = findMode
-    ? view.item
-      ? `buildings|find|${view.item}|${orderQty}|${view.region?.uid ?? ""}`
-      : null
-    : `buildings|${view.tab}`;
+  const loadKey = historyMode
+    ? null
+    : findMode
+      ? view.item
+        ? `buildings|find|${view.item}|${orderQty}|${view.region?.uid ?? ""}`
+        : null
+      : `buildings|${view.tab}`;
   // Refresh and the reload after an action read live (CLAUDE.md); a view
   // change or a remount may use the in-tab memo.
-  const freshRef = useRef({ main: false, own: false });
-  const takeFresh = (which: "main" | "own") => {
+  const freshRef = useRef({ main: false, own: false, history: false });
+  const takeFresh = (which: "main" | "own" | "history") => {
     const fresh = freshRef.current[which];
     freshRef.current[which] = false;
     return fresh;
@@ -264,10 +288,11 @@ export default function BuildingsPage({
   // The previous view's data stays around while the next one loads; it must
   // not be drawn with the new view's filters (it flickered the wrong table).
   const data = loaded?.key === loadKey ? loaded : null;
-  // The item search has no own-building reads; the bulk actions (settings,
-  // claiming) read them alongside (memoised, the same as "My buildings").
+  // The item search and the history have no own-building reads; the bulk
+  // actions (settings, claiming) read them alongside (memoised, the same as
+  // "My buildings").
   const ownSource = useAsyncData<Loaded>(
-    findMode ? "buildings|own-for-bulk" : null,
+    ownAlongside ? "buildings|own-for-bulk" : null,
     async () => ({
       key: "buildings|own-for-bulk",
       kind: "own",
@@ -275,11 +300,56 @@ export default function BuildingsPage({
     }),
     { errorMessage: "Failed to load your buildings" }
   );
-  const bulkData = findMode ? (ownSource.data ?? null) : data;
+  const bulkData = ownAlongside ? (ownSource.data ?? null) : data;
 
   const [selected, setSelected] = useState<string[]>([]);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const { auth, allRegions, config, refreshKey } = useLandManagerContext();
+
+  // History badge: claimed orders newer than the player's seen mark (DB),
+  // counted on the first history page. Read on every view.
+  const username = auth.username?.toLowerCase() ?? null;
+  const unread = useAsyncData(
+    username ? `buildings|history-unread|${username}` : null,
+    async () => {
+      const fresh = takeFresh("history");
+      const [seen, first] = await Promise.all([
+        getWorkOrderHistorySeen(),
+        getWorkOrderHistory({ limit: UNREAD_COUNT_PAGE, offset: 0 }, fresh),
+      ]);
+      return { seen, newest: seenMarkOf(first.orders), orders: first.orders };
+    },
+    {
+      errorMessage: "Failed to load the work order history",
+      keepPreviousData: true,
+    }
+  );
+  const unreadCount = unread.data
+    ? countUnreadOrders(unread.data.orders, unread.data.seen)
+    : 0;
+  // What was unread when the history was opened stays marked "New" while it
+  // is open (the mark itself moves on at once).
+  const [newSince, setNewSince] = useState<{
+    mark: WorkOrderSeenMark | null;
+  } | null>(null);
+  // Leaving the history (tab, back button) ends that: nothing is new any more.
+  if (!historyMode && newSince) setNewSince(null);
+  const [historyRefresh, setHistoryRefresh] = useState(0);
+  const unreadData = unread.data;
+  const mutateUnread = unread.mutate;
+  useEffect(() => {
+    if (!historyMode || !unreadData?.newest || unreadCount === 0) return;
+    const before = unreadData.seen;
+    void markWorkOrderHistorySeen(unreadData.newest)
+      .then((stored) => {
+        setNewSince((current) => current ?? { mark: before });
+        mutateUnread({ ...unreadData, seen: stored });
+      })
+      .catch(() => {
+        // Not marked: the badge stays and is tried again on the next read.
+      });
+  }, [historyMode, unreadData, unreadCount, mutateUnread]);
+
   const actions = useProductionPlotActions({
     username: auth.username ?? "",
     onSuccess: () => {
@@ -336,9 +406,11 @@ export default function BuildingsPage({
   const claimable = toClaim.length;
   const busy = !player || actions.busy;
   const readLive = (silent: boolean) => {
-    freshRef.current = { main: true, own: findMode };
-    void refetch({ silent });
-    if (findMode) void ownSource.refetch({ silent });
+    freshRef.current = { main: !historyMode, own: ownAlongside, history: true };
+    if (!historyMode) void refetch({ silent });
+    if (ownAlongside) void ownSource.refetch({ silent });
+    void unread.refetch({ silent: true });
+    if (historyMode) setHistoryRefresh((n) => n + 1);
   };
   const reload = () => readLive(true);
 
@@ -361,26 +433,52 @@ export default function BuildingsPage({
           <ToggleButton value="mine">My buildings</ToggleButton>
           <ToggleButton value="all">All buildings</ToggleButton>
           <ToggleButton value="queue">My queue</ToggleButton>
+          <ToggleButton value="history" title="Work order history">
+            History
+            {unreadCount > 0 && (
+              <Box
+                component="span"
+                aria-label={`${unreadCount} new`}
+                sx={{
+                  ml: 0.75,
+                  px: 0.75,
+                  minWidth: 20,
+                  lineHeight: "20px",
+                  borderRadius: 10,
+                  bgcolor: "error.main",
+                  color: "error.contrastText",
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
+                {unreadCount >= UNREAD_COUNT_PAGE ? "99+" : unreadCount}
+              </Box>
+            )}
+          </ToggleButton>
         </ToggleButtonGroup>
-        <ButtonGroup variant="outlined" size="small">
-          <Button
-            disabled={busy || ownRows.length === 0}
-            onClick={() => setDialog({ kind: "bulkSettings" })}
-          >
-            Change settings ({ownRows.length})
-          </Button>
-          <Button
-            disabled={busy || claimable === 0}
-            onClick={() => setDialog({ kind: "claim" })}
-          >
-            Claim finished work orders{claimable > 0 ? ` (${claimable})` : ""}
-          </Button>
-        </ButtonGroup>
+        {!historyMode && (
+          <ButtonGroup variant="outlined" size="small">
+            <Button
+              disabled={busy || ownRows.length === 0}
+              onClick={() => setDialog({ kind: "bulkSettings" })}
+            >
+              Change settings ({ownRows.length})
+            </Button>
+            <Button
+              disabled={busy || claimable === 0}
+              onClick={() => setDialog({ kind: "claim" })}
+            >
+              Claim finished work orders{claimable > 0 ? ` (${claimable})` : ""}
+            </Button>
+          </ButtonGroup>
+        )}
         <Button
           size="small"
           startIcon={<RefreshIcon />}
           onClick={() => readLive(false)}
-          disabled={loading || ownSource.loading || actions.busy}
+          disabled={
+            loading || ownSource.loading || unread.loading || actions.busy
+          }
         >
           Refresh
         </Button>
@@ -411,11 +509,13 @@ export default function BuildingsPage({
             />
           </>
         )}
-        <RegionPicker
-          regions={regions}
-          value={view.region}
-          onChange={(region) => setView({ region })}
-        />
+        {!historyMode && (
+          <RegionPicker
+            regions={regions}
+            value={view.region}
+            onChange={(region) => setView({ region })}
+          />
+        )}
       </Stack>
       {view.tab === "mine" && (
         <BuildingFilterToggle
@@ -434,7 +534,18 @@ export default function BuildingsPage({
           {error ?? data?.data.error ?? ownSource.error}
         </Alert>
       )}
-      {findMode && !view.item ? (
+      {historyMode ? (
+        username &&
+        (unread.data || unread.error) && (
+          <WorkOrderHistory
+            key={historyRefresh}
+            player={username}
+            regions={regions}
+            newSince={newSince ? newSince.mark : (unread.data?.seen ?? null)}
+            fresh={historyRefresh > 0}
+          />
+        )
+      ) : findMode && !view.item ? (
         <Typography variant="body2" color="text.secondary">
           Pick what to make to see every building that can do it: yours and
           other players&apos; buildings that are up for rent.

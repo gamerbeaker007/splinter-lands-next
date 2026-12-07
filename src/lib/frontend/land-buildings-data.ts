@@ -2,6 +2,7 @@
 
 import { createBrowserCache } from "@/lib/frontend/browser-cache";
 import { loadPlayerDeeds } from "@/lib/frontend/land-production-data";
+import { lookupTxOutcome } from "@/lib/frontend/settledTxOutcomes";
 import { splBrowser } from "@/lib/frontend/spl-browser-api";
 import { getSplSession } from "@/lib/frontend/splSession";
 import { mapRegionDataToDeedComplete } from "@/lib/shared/deedMapping";
@@ -14,6 +15,7 @@ import type {
   SplCurrentBuilding,
   SplDeedSummary,
   SplOwnedResource,
+  SplWorkOrderHistory,
 } from "@/types/spl/buildingWorkOrders";
 import pLimit from "p-limit";
 
@@ -25,7 +27,8 @@ import pLimit from "p-limit";
  * - the orders the player placed anywhere (`wo/live`: claiming, running view),
  * - SPL's candidate search for an item (`/land/buildings/candidate`),
  * - other players' deeds the player has orders on (`/land/deeds/:plotId`),
- * - where the player holds an order's inputs (`/land/resources/owned`).
+ * - where the player holds an order's inputs (`/land/resources/owned`),
+ * - the player's claimed orders (`wo/history`) and who claimed them (tx lookup).
  * Memoised per tab and dropped by `invalidatePlayerBrowserCaches` after a
  * broadcast; `fresh` reads the current state.
  */
@@ -43,6 +46,8 @@ const candidatesCache =
 const deedCache = createBrowserCache<SplDeedSummary | null>(DEED_TTL_MS);
 /** Resources move with every harvest and order; short like the other live reads. */
 const ownedResourceCache = createBrowserCache<SplOwnedResource[]>(30_000);
+/** Claims only add to it; a page is re-read when the cache expires or on Refresh. */
+const historyCache = createBrowserCache<SplWorkOrderHistory>(30_000);
 /** Plot reads in flight at once, so a large estate doesn't burst SPL. */
 const PLOT_CONCURRENCY = 5;
 
@@ -300,4 +305,56 @@ export async function getOwnedResources(
     balances,
     regions: [...regions.values()].sort((a, b) => a.number - b.number),
   };
+}
+
+/** One page of the player's claimed work orders, last claimed first. */
+export async function getWorkOrderHistory(
+  page: { limit: number; offset: number },
+  fresh = false
+): Promise<SplWorkOrderHistory & { player: string }> {
+  const player = sessionPlayer();
+  if (!player) throw new Error("Not authenticated");
+  const key = `${player}:wo-history|${page.offset}|${page.limit}`;
+  if (fresh) historyCache.invalidate(`${player}:wo-history|`);
+  const history = await historyCache(key, () =>
+    splBrowser.fetchBuildingWorkOrderHistory(player, page)
+  );
+  return { ...history, player };
+}
+
+export interface WorkOrderClaim {
+  /** Who signed the claiming tx. */
+  claimer: string;
+  /**
+   * Finished at once with Time Crystals and claimed in the placing tx
+   * (`place_work_order`), not by a separate claim.
+   */
+  instant: boolean;
+}
+
+/**
+ * Who claimed each tx (`claim_trx_id` of a history page), a few lookups at
+ * a time. A settled tx never changes: each is looked up once per tab
+ * (`lookupTxOutcome`). A tx that can't be read is left out.
+ */
+export async function getWorkOrderClaims(
+  trxIds: string[]
+): Promise<Record<string, WorkOrderClaim>> {
+  const limit = pLimit(PLOT_CONCURRENCY);
+  const entries = await Promise.all(
+    [...new Set(trxIds)].map((trxId) =>
+      limit(async () => {
+        const outcome = await lookupTxOutcome(trxId).catch(() => null);
+        if (outcome?.status !== "success" || !outcome.signer) return null;
+        return [
+          trxId,
+          {
+            claimer: outcome.signer,
+            instant: outcome.result.op === "place_work_order",
+          },
+        ] as const;
+      })
+    )
+  );
+  return Object.fromEntries(entries.filter((entry) => entry !== null));
 }

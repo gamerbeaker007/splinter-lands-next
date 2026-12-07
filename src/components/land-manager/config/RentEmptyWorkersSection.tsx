@@ -207,6 +207,34 @@ export default function RentEmptyWorkersSection({
       >
         <Stack>
           <Typography variant="body2" fontWeight="bold">
+            Include buildings
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Also fill empty worker slots on building plots. A building only gets
+            workers whose base PP fits under its cap (the lower of its level and
+            foreman cap); one without a foreman is skipped. Rented cards are
+            never staked on a building that is for rent or has other
+            players&apos; work orders queued, and no foreman is rented for a
+            building (it already has its foreman).
+          </Typography>
+        </Stack>
+        <Switch
+          checked={rental.include_buildings}
+          onChange={(e) =>
+            onChange({ ...rental, include_buildings: e.target.checked })
+          }
+          size="small"
+        />
+      </Stack>
+
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        mt={2}
+      >
+        <Stack>
+          <Typography variant="body2" fontWeight="bold">
             Land renters only (Renew Rentals)
           </Typography>
           <Typography variant="caption" color="text.secondary">

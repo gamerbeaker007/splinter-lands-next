@@ -68,3 +68,17 @@ CREATE TABLE "building_detail" (
 
 -- AddForeignKey
 ALTER TABLE "building_detail" ADD CONSTRAINT "building_detail_deed_uid_fkey" FOREIGN KEY ("deed_uid") REFERENCES "deed"("deed_uid") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- CreateTable
+CREATE TABLE "land_work_order_history_seen" (
+    "player" TEXT NOT NULL,
+    "last_seen_claim_date" TIMESTAMPTZ(3) NOT NULL,
+    "last_seen_work_order_id" INTEGER NOT NULL,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "land_work_order_history_seen_pkey" PRIMARY KEY ("player")
+);
+
+-- AlterTable: Find Workers "Include buildings" (rent and buy), off by default.
+ALTER TABLE "land_manager_config" ADD COLUMN "rental_include_buildings" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN "buy_include_buildings" BOOLEAN NOT NULL DEFAULT false;

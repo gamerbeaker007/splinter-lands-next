@@ -451,5 +451,8 @@ export function parseTrxInfo(
   const op = (input.op as string | undefined) ?? trxInfo.type;
   const parser = PARSERS[op];
   if (!parser) return { status: "pending" };
-  return parser(outer, trxInfo);
+  const outcome = parser(outer, trxInfo);
+  return outcome.status === "success" && trxInfo.player
+    ? { ...outcome, signer: trxInfo.player }
+    : outcome;
 }

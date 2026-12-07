@@ -84,6 +84,7 @@ function defaultStrategySummary(
       : "no minimum PP",
     `foil ≥ ${foilLabel(config.min_foil)}`,
     config.terrain_boost_only ? "terrain boost required" : "any terrain boost",
+    config.include_buildings ? "buildings included" : "buildings skipped",
   ];
 }
 

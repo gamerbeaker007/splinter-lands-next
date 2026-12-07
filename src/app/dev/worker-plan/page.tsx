@@ -147,6 +147,7 @@ async function RentalPlanDevContent({
     terrain_boost_only: terrainOnly,
     rental_batch_size: Number(params.batch ?? 3),
     land_renters_only: false,
+    include_buildings: false,
   };
 
   const buyConfig: BuyConfig = {
@@ -157,6 +158,7 @@ async function RentalPlanDevContent({
     min_foil: Number(params.min_foil ?? 0),
     terrain_boost_only: terrainOnly,
     buy_batch_size: Number(params.batch ?? 3),
+    include_buildings: false,
   };
 
   // ── Quick-launch link (all params explicit for easy editing in URL bar) ──────

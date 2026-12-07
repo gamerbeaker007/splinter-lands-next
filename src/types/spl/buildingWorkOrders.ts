@@ -170,3 +170,53 @@ export interface SplOwnedResource {
   resource_symbol: string;
   amount: number;
 }
+
+/**
+ * One claimed work order (`GET vapi /land/buildings/wo/history?player=`),
+ * last claimed first. Quantities are the order's split: what the player got
+ * and every fee taken from `total_quantity`.
+ */
+export interface SplWorkOrderHistoryEntry {
+  work_order_id: number;
+  work_order_owner: string;
+  /** "LR" (a resource, lands in the destination region) or "PB" (an item, lands in the balance). */
+  item_type: string;
+  item_symbol: string;
+  /** Null for items (PB). */
+  destination_region_uid: string | null;
+  building_type: string;
+  building_level: number;
+  building_owner: string;
+  plot_id: number;
+  min_allowed_work_order_pp: number;
+  total_pp_spent: number;
+  time_crystal_pp_spent: number;
+  time_crystals_used: number;
+  total_quantity: number;
+  player_quantity: number;
+  uncaptured_tax_quantity: number;
+  castle_tax_quantity: number;
+  keep_tax_quantity: number;
+  transport_fee_quantity: number;
+  rental_fee_quantity: number;
+  work_order_created_date: string;
+  /** When the building started on it (after the queue ahead of it). */
+  work_order_start_date: string;
+  /** When it finished (sped up by Time Crystals: earlier than the original). */
+  work_order_end_date: string;
+  work_order_original_start_date: string;
+  work_order_original_end_date: string;
+  work_order_claim_date: string;
+  /**
+   * The claiming tx: `claim_work_orders` (by the player, or the building
+   * owner settling renters' orders) or `place_work_order` (finished
+   * instantly with Time Crystals and claimed right away).
+   */
+  claim_trx_id: string;
+}
+
+export interface SplWorkOrderHistory {
+  /** All claimed orders of the player (the page holds at most `limit`). */
+  total_count: number;
+  orders: SplWorkOrderHistoryEntry[];
+}

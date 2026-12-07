@@ -355,4 +355,9 @@ export interface BuildingOpTrxData {
 export type TrxLookupOutcome =
   | { status: "pending" }
   | { status: "failed"; error: string }
-  | { status: "success"; result: SplTrxResult };
+  | {
+      status: "success";
+      result: SplTrxResult;
+      /** Who signed the transaction (`trx_info.player`). */
+      signer?: string;
+    };

@@ -4,9 +4,13 @@ import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import WorkerCardPicksCell, {
   WorkerMode,
 } from "@/components/land-manager/production/rental-actions/WorkerCardPicksCell";
-import { projectWorkerPlanPlot } from "@/components/land-manager/production/worker-actions/workerScoring";
+import {
+  projectBuildingWorkerPlanPlot,
+  projectWorkerPlanPlot,
+} from "@/components/land-manager/production/worker-actions/workerScoring";
 import { getDeedWorksiteType, parseLandStatsResources } from "@/lib/filters";
 import { formatFixed, formatInt } from "@/lib/formatters";
+import { buildingRulesApply } from "@/lib/shared/buildings/building-staking-rules";
 import { CalculationUnavailableError } from "@/lib/shared/costCalc";
 import {
   dec_icon_url,
@@ -233,7 +237,26 @@ export default function WorkerPlotResultCard({
 }: Readonly<Props>) {
   let projection: ReturnType<typeof projectWorkerPlanPlot> | null = null;
   let projectionError: string | null = null;
-  if (prices && currentWorkers) {
+  // A building makes PP for work orders, not resources: its estimate is the
+  // PP/h it works its queue with.
+  const isBuilding = buildingRulesApply(deed);
+  let buildingProjection: ReturnType<
+    typeof projectBuildingWorkerPlanPlot
+  > | null = null;
+  if (isBuilding && currentWorkers) {
+    try {
+      buildingProjection = projectBuildingWorkerPlanPlot(
+        deed,
+        currentWorkers,
+        item.picks,
+        emptySlots
+      );
+    } catch (error) {
+      if (!(error instanceof CalculationUnavailableError)) throw error;
+      projectionError = error.message;
+    }
+  }
+  if (!isBuilding && prices && currentWorkers) {
     try {
       projection = projectWorkerPlanPlot(
         deed,
@@ -268,7 +291,8 @@ export default function WorkerPlotResultCard({
       resource: rate.resource,
       amount: rate.amount - (currentProduced.get(rate.resource) ?? 0),
     })) ?? [];
-  const selectedPPByUid = projection?.selectedPPByUid ?? {};
+  const selectedPPByUid =
+    projection?.selectedPPByUid ?? buildingProjection?.selectedPPByUid ?? {};
   const selectedTotalDec = item.picks.reduce(
     (sum, pick) => sum + pick.total_dec,
     0
@@ -377,7 +401,38 @@ export default function WorkerPlotResultCard({
                 </>
               )}
             </Stack>
-            {projection ? (
+            {buildingProjection ? (
+              <Stack spacing={0.6}>
+                <Stack direction="row" gap={0.75} alignItems="center">
+                  <Typography variant="caption" color="text.secondary">
+                    Estimated production:
+                  </Typography>
+                  <Typography variant="body2" fontWeight={700}>
+                    {formatInt(buildingProjection.nextPpPerHour)} PP/h
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    (now {formatInt(buildingProjection.currentPpPerHour)} PP/h)
+                  </Typography>
+                </Stack>
+                <Stack direction="row" gap={0.75} alignItems="center">
+                  <Typography variant="caption" color="text.secondary">
+                    Expected increase:
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    fontWeight={700}
+                    color="success.main"
+                  >
+                    +
+                    {formatInt(
+                      buildingProjection.nextPpPerHour -
+                        buildingProjection.currentPpPerHour
+                    )}{" "}
+                    PP/h
+                  </Typography>
+                </Stack>
+              </Stack>
+            ) : projection ? (
               <Stack spacing={0.6}>
                 <Stack direction="row" gap={0.75} alignItems="center">
                   <Typography variant="caption" color="text.secondary">

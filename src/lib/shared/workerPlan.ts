@@ -1,4 +1,6 @@
 import { calcLandPpPerBcx } from "@/lib/frontend/utils/plannerCalcs";
+import { isForeman } from "@/lib/shared/buildings/foreman";
+import type { BuildingPlotLimit } from "@/lib/shared/workerPlanBuildings";
 import {
   determineLandBoosts,
   determineCardMaxBCX,
@@ -396,16 +398,23 @@ async function buildScoredPairs<Ctx>(
 /**
  * Greedy assignment from the globally sorted pair list (best value first). A
  * pair is assigned when the listing hasn't been picked, the plot still has an
- * empty slot, and it stays within the total DEC budget.
+ * empty slot, and it stays within the total DEC budget. On a building plot
+ * (`buildingLimits`) the card's base PP must also fit in the base PP the
+ * building can still use (above the cap it would be paid for and wasted),
+ * and no foreman is assigned (the building has one; rented ones SPL refuses).
  */
 function greedyAssign(
   cardDetails: SplCardDetails[],
   pairs: ScoredPair[],
   eligible: WorkerEligiblePlot[],
-  maxTotalDec: number
+  maxTotalDec: number,
+  buildingLimits: Map<string, BuildingPlotLimit>
 ): Map<string, WorkerPlanPick[]> {
   const remainingSlots = new Map(
     eligible.map((p) => [p.deed_uid, p.empty_slots])
+  );
+  const remainingBasePp = new Map(
+    [...buildingLimits].map(([deedUid, limit]) => [deedUid, limit.basePpRoom])
   );
   const pickedCards = new Set<string>();
   const picksByDeed = new Map(
@@ -419,7 +428,21 @@ function greedyAssign(
     if (remaining <= 0) continue;
     if (runningTotal + pair.pricing.total_dec > maxTotalDec) continue;
 
-    picksByDeed.get(pair.plot.deed_uid)!.push(buildPick(pair, cardDetails));
+    const pick = buildPick(pair, cardDetails);
+    const limit = buildingLimits.get(pair.plot.deed_uid);
+    if (limit) {
+      const room = remainingBasePp.get(pair.plot.deed_uid) ?? 0;
+      if (pair.land_base_pp > room) continue;
+      if (
+        limit.noForemen &&
+        isForeman({ edition: pick.edition, landBoosts: pick.land_boosts })
+      ) {
+        continue;
+      }
+      remainingBasePp.set(pair.plot.deed_uid, room - pair.land_base_pp);
+    }
+
+    picksByDeed.get(pair.plot.deed_uid)!.push(pick);
     remainingSlots.set(pair.plot.deed_uid, remaining - 1);
     pickedCards.add(pair.listing.uid);
     runningTotal += pair.pricing.total_dec;
@@ -439,7 +462,9 @@ function greedyAssign(
 export async function buildWorkerPlan<Ctx>(
   eligible: WorkerEligiblePlot[],
   caps: PlanCaps,
-  strategy: WorkerPlanStrategy<Ctx>
+  strategy: WorkerPlanStrategy<Ctx>,
+  /** Building plots among `eligible` (see `selectWorkerPlots`). */
+  buildingLimits: Map<string, BuildingPlotLimit> = new Map()
 ): Promise<WorkerPlanBase & { ctx: Ctx | null }> {
   const warnings: string[] = [];
 
@@ -505,7 +530,13 @@ export async function buildWorkerPlan<Ctx>(
     return empty(ctx);
   }
 
-  const picksByDeed = greedyAssign(cardDetails, pairs, batched, maxTotalDec);
+  const picksByDeed = greedyAssign(
+    cardDetails,
+    pairs,
+    batched,
+    maxTotalDec,
+    buildingLimits
+  );
 
   for (const item of items) {
     const picks = picksByDeed.get(item.plot.deed_uid) ?? [];
@@ -513,7 +544,12 @@ export async function buildWorkerPlan<Ctx>(
     item.slots_filled = picks.length;
     item.slots_skipped = item.plot.empty_slots - picks.length;
     item.plot_total_dec = picks.reduce((s, p) => s + p.total_dec, 0);
-    if (item.slots_skipped > 0 && picks.length === 0) {
+    if (item.slots_skipped > 0 && buildingLimits.has(item.plot.deed_uid)) {
+      item.skip_reason =
+        picks.length === 0
+          ? "no listing fits the building's base PP cap (or budget exhausted)"
+          : "building's base PP cap reached (or budget exhausted)";
+    } else if (item.slots_skipped > 0 && picks.length === 0) {
       item.skip_reason = "no matching listings or budget exhausted";
     } else if (item.slots_skipped > 0) {
       item.skip_reason =
@@ -676,18 +712,20 @@ export function buyPlanCaps(config: BuyConfig): PlanCaps {
 export async function buildRentalPlanWith(
   eligible: WorkerEligiblePlot[],
   config: RentalConfig,
-  strategy: WorkerPlanStrategy<SeasonDaysResult>
+  strategy: WorkerPlanStrategy<SeasonDaysResult>,
+  buildings: BuildingPlotSelectionLike = NO_BUILDINGS
 ): Promise<RentalPlan> {
   const base = await buildWorkerPlan(
     eligible,
     rentalPlanCaps(config),
-    strategy
+    strategy,
+    buildings.limits
   );
   return {
     config,
     items: base.items,
     totals: base.totals,
-    warnings: base.warnings,
+    warnings: [...buildings.warnings, ...base.warnings],
     rental_days: base.ctx?.rental_days ?? null,
     rental_days_source: base.ctx?.source ?? "",
   };
@@ -697,16 +735,33 @@ export async function buildRentalPlanWith(
 export async function buildBuyPlanWith(
   eligible: WorkerEligiblePlot[],
   config: BuyConfig,
-  strategy: WorkerPlanStrategy<number>
+  strategy: WorkerPlanStrategy<number>,
+  buildings: BuildingPlotSelectionLike = NO_BUILDINGS
 ): Promise<BuyPlan> {
-  const base = await buildWorkerPlan(eligible, buyPlanCaps(config), strategy);
+  const base = await buildWorkerPlan(
+    eligible,
+    buyPlanCaps(config),
+    strategy,
+    buildings.limits
+  );
   return {
     config,
     items: base.items,
     totals: base.totals,
-    warnings: base.warnings,
+    warnings: [...buildings.warnings, ...base.warnings],
   };
 }
+
+/** The building part of `selectWorkerPlots` the plan builders take. */
+export interface BuildingPlotSelectionLike {
+  limits: Map<string, BuildingPlotLimit>;
+  warnings: string[];
+}
+
+const NO_BUILDINGS: BuildingPlotSelectionLike = {
+  limits: new Map(),
+  warnings: [],
+};
 
 /** A plan plus where each plot's picks will be staked. */
 export interface WorkerExecutionPlan<P extends RentalPlan | BuyPlan> {

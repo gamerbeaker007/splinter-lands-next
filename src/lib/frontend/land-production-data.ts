@@ -42,6 +42,12 @@ import {
   type RentedCardsList,
 } from "@/lib/shared/rentals";
 import { calcTaxProductionInfo } from "@/lib/shared/taxProduction";
+import { buildingRulesApply } from "@/lib/shared/buildings/building-staking-rules";
+import {
+  type BuildingPlotSelection,
+  type BuildingPlotState,
+  selectWorkerPlots,
+} from "@/lib/shared/workerPlanBuildings";
 import {
   computeWorkerEligibility,
   filterEligiblePlots,
@@ -65,6 +71,7 @@ import {
   RentalConfig,
   RentalPlan,
   WorkerEligibilityResult,
+  WorkerEligiblePlot,
   WorkerPlanPlotCard,
 } from "@/types/landManager";
 import type { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
@@ -633,14 +640,64 @@ export async function getRenewRentalPlan(): Promise<RenewRentalPlan> {
  * from the server) → empty slots per plot. `fresh` re-reads the deeds, for
  * the re-plan right before broadcast.
  */
+/**
+ * The plots a Find Workers run may fill (`selectWorkerPlots`). Rentals read
+ * each building plot live (is it for rent, other players' orders queued?):
+ * only when buildings are included, a few reads at a time.
+ */
+async function workerPlots(
+  eligible: WorkerEligiblePlot[],
+  includeBuildings: boolean,
+  rental: boolean
+): Promise<BuildingPlotSelection> {
+  const player = sessionPlayer() ?? "";
+  const buildingPlotIds = includeBuildings
+    ? eligible.filter(buildingRulesApply).map((plot) => plot.plot_id)
+    : [];
+  let buildingStates: Record<number, BuildingPlotState | null> | undefined;
+  if (rental) {
+    const limit = pLimit(STAKE_ASSETS_CONCURRENCY);
+    buildingStates = Object.fromEntries(
+      await Promise.all(
+        buildingPlotIds.map((plotId) =>
+          limit(async () => {
+            const building = await splBrowser
+              .fetchBuildingPlot(plotId)
+              .then((plot) => plot.current_building)
+              .catch(() => null);
+            const state: BuildingPlotState | null = building
+              ? {
+                  isRentable: building.is_rentable,
+                  workOrders: building.work_orders,
+                }
+              : null;
+            return [plotId, state] as const;
+          })
+        )
+      )
+    );
+  }
+  return selectWorkerPlots(eligible, {
+    includeBuildings,
+    player,
+    nowMs: Date.now(),
+    buildingStates,
+  });
+}
+
 export async function getRentalExecutionPlan(
   rental: RentalConfig = DEFAULT_RENTAL_CONFIG,
   filteredDeedUids?: string[],
   fresh = false
 ): Promise<RentalExecutionPlan> {
   const { eligible } = await getWorkerEligibility(fresh);
-  const plan = await buildRentalPlanWith(
+  const plots = await workerPlots(
     filterEligiblePlots(eligible, filteredDeedUids),
+    rental.include_buildings,
+    true
+  );
+  const plan = await buildRentalPlanWith(
+    plots.plots,
     rental,
     {
       label: "rental",
@@ -654,7 +711,8 @@ export async function getRentalExecutionPlan(
           rentalType: "season",
         }),
       priceListing: priceRentalListing,
-    }
+    },
+    plots
   );
   return { plan, ...(await fetchEmptySlotsByDeed(plan)) };
 }
@@ -666,8 +724,13 @@ export async function getBuyExecutionPlan(
   fresh = false
 ): Promise<BuyExecutionPlan> {
   const { eligible } = await getWorkerEligibility(fresh);
-  const plan = await buildBuyPlanWith(
+  const plots = await workerPlots(
     filterEligiblePlots(eligible, filteredDeedUids),
+    buy.include_buildings,
+    false
+  );
+  const plan = await buildBuyPlanWith(
+    plots.plots,
     buy,
     {
       label: "buy",
@@ -682,7 +745,8 @@ export async function getBuyExecutionPlan(
           level: 99,
         }),
       priceListing: priceBuyListing,
-    }
+    },
+    plots
   );
   return { plan, ...(await fetchEmptySlotsByDeed(plan)) };
 }

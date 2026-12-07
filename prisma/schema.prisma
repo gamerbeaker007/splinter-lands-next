@@ -73,21 +73,21 @@ model ResourceHubMetrics {
   last_updated_date  DateTime
 
   // Added By myself
-  dec_price        Float
-  dec_usd_value    Float
-  grain_equivalent Float?
-  factor           Float?
+  dec_price            Float
+  dec_usd_value        Float
+  grain_equivalent     Float?
+  factor               Float?
   is_external_resource Boolean?
   // DEC burned by the trade hub fee over the last 24 h (dec_volume_1 times the
   // burned share of the fee at the time the row was written).
-  burned_dec       Float?
+  burned_dec           Float?
 
   @@id([date, token_symbol])
   @@map("resource_hub_metrics")
 }
 
 model PlayerProductionSummary {
-  player                  String @id
+  player                  String   @id
   total_harvest_pp        Float
   total_base_pp_after_cap Float
   count                   Int
@@ -301,54 +301,53 @@ model StakingDetail {
 }
 
 model PlayerTradeHubPosition {
-  date                        DateTime @db.Date
-  player                      String
-  token                       String   // DEC-GRAIN
-  balance                     Float
-  total_fees_earned_dec       Float
-  total_fees_earned_resource  Float
-  fees_earned_dec_1           Float
-  fees_earned_resource_1      Float
-  fees_earned_dec_30          Float
-  fees_earned_resource_30     Float
+  date                       DateTime @db.Date
+  player                     String
+  token                      String // DEC-GRAIN
+  balance                    Float
+  total_fees_earned_dec      Float
+  total_fees_earned_resource Float
+  fees_earned_dec_1          Float
+  fees_earned_resource_1     Float
+  fees_earned_dec_30         Float
+  fees_earned_resource_30    Float
 
-  share_percentage            Float   // calculated as balance / ResourceHubMetrics.totalShares * 100
-  resource_quantity           Float
-  dec_quantity                Float
+  share_percentage  Float // calculated as balance / ResourceHubMetrics.totalShares * 100
+  resource_quantity Float
+  dec_quantity      Float
 
   @@id([date, player, token])
   @@map("player_trade_hub_position")
-
 }
 
 model DailyBurnedTokenBalance {
-  date         DateTime @db.Date
-  player       String
-  token        String
-  balance      Decimal  @db.Decimal(30, 6)
+  date    DateTime @db.Date
+  player  String
+  token   String
+  balance Decimal  @db.Decimal(30, 6)
 
   @@id([date, player, token])
   @@map("daily_burned_token_balance")
 }
 
 model PlayerCardEditionSummary {
-  date               DateTime @db.Date
-  player             String
-  card_set           String   // e.g. "chaos", "alpha", "rebellion"
-  total_cards        Int     @default(0)
-  foil_regular       Int     @default(0)
-  foil_gold          Int     @default(0)  // foil type 1
-  foil_gold_arcane   Int     @default(0)  // foil type 2
-  foil_black         Int     @default(0)  // foil type 3
-  foil_black_arcane  Int     @default(0)  // foil type 4
-  land_base_pp       Int     @default(0)
-  owned              Int     @default(0)
-  rented             Int     @default(0)
-  delegated          Int     @default(0)
-  alteration         Int     @default(0) // The number of cards that are eligible for alterations (Skin Factory).
-  glint_recovery     Int     @default(0) // The number of cards that are eligible for glint recovery (Glint Bombs).
-  fortune_seeker     Int     @default(0) // The number of cards that are eligible for fortune seeker.
-  rarity_level_counts Json               // { "common": { "1": { "regular": 5, "gold arcane": 2 }, "2": {} }, "rare": { ... } }
+  date                DateTime @db.Date
+  player              String
+  card_set            String // e.g. "chaos", "alpha", "rebellion"
+  total_cards         Int      @default(0)
+  foil_regular        Int      @default(0)
+  foil_gold           Int      @default(0) // foil type 1
+  foil_gold_arcane    Int      @default(0) // foil type 2
+  foil_black          Int      @default(0) // foil type 3
+  foil_black_arcane   Int      @default(0) // foil type 4
+  land_base_pp        Int      @default(0)
+  owned               Int      @default(0)
+  rented              Int      @default(0)
+  delegated           Int      @default(0)
+  alteration          Int      @default(0) // The number of cards that are eligible for alterations (Skin Factory).
+  glint_recovery      Int      @default(0) // The number of cards that are eligible for glint recovery (Glint Bombs).
+  fortune_seeker      Int      @default(0) // The number of cards that are eligible for fortune seeker.
+  rarity_level_counts Json // { "common": { "1": { "regular": 5, "gold arcane": 2 }, "2": {} }, "rare": { ... } }
 
   @@id([date, player, card_set])
   @@map("player_card_edition_summary")
@@ -356,8 +355,8 @@ model PlayerCardEditionSummary {
 
 model WorkerRun {
   id          String    @id @default(cuid())
-  job_type    String    // "daily" | "weekly"
-  status      String    // "running" | "completed" | "failed"
+  job_type    String // "daily" | "weekly"
+  status      String // "running" | "completed" | "failed"
   started_at  DateTime  @default(now())
   finished_at DateTime?
   duration_ms Int?
@@ -367,10 +366,10 @@ model WorkerRun {
 }
 
 model Log {
-  id        String   @id @default(cuid())
-  level     String   // "info" | "warn" | "error"
-  message   String
-  meta      Json?
+  id         String   @id @default(cuid())
+  level      String // "info" | "warn" | "error"
+  message    String
+  meta       Json?
   created_at DateTime @default(now())
 
   @@index([level])
@@ -379,82 +378,97 @@ model Log {
 }
 
 model LandStakeDecLog {
-  date             DateTime @db.Date
-  player           String
-  runs             Int      @default(1)
-  succeeded_json   Json     @default("{}")    // { region_uid: amount } broadcast & confirmed
-  failed_json      Json     @default("{}")    // { region_uid: amount } attempted but failed
-  total_succeeded  Float    @default(0)
-  total_failed     Float    @default(0)
-  error            String?
-  transactions     String[] @default([])
-  updated_at       DateTime @updatedAt
+  date            DateTime @db.Date
+  player          String
+  runs            Int      @default(1)
+  succeeded_json  Json     @default("{}") // { region_uid: amount } broadcast & confirmed
+  failed_json     Json     @default("{}") // { region_uid: amount } attempted but failed
+  total_succeeded Float    @default(0)
+  total_failed    Float    @default(0)
+  error           String?
+  transactions    String[] @default([])
+  updated_at      DateTime @updatedAt
 
   @@id([date, player])
   @@map("land_stake_dec_log")
 }
 
 model LandUnstakeDecLog {
-  date             DateTime @db.Date
-  player           String
-  runs             Int      @default(1)
-  succeeded_json   Json     @default("{}")    // { region_uid: amount } broadcast & confirmed
-  failed_json      Json     @default("{}")    // { region_uid: amount } attempted but failed
-  total_succeeded  Float    @default(0)
-  total_failed     Float    @default(0)
-  error            String?
-  transactions     String[] @default([])
-  updated_at       DateTime @updatedAt
+  date            DateTime @db.Date
+  player          String
+  runs            Int      @default(1)
+  succeeded_json  Json     @default("{}") // { region_uid: amount } broadcast & confirmed
+  failed_json     Json     @default("{}") // { region_uid: amount } attempted but failed
+  total_succeeded Float    @default(0)
+  total_failed    Float    @default(0)
+  error           String?
+  transactions    String[] @default([])
+  updated_at      DateTime @updatedAt
 
   @@id([date, player])
   @@map("land_unstake_dec_log")
 }
 
 model LandManagerConfig {
-  player                          String   @id
-  enabled_regions                 Int[]
-  make_harvestable_strategies     String[] @default(["pool", "transfer", "swap", "buy_dec"])
-  donation_enabled                Boolean  @default(true)
-  donation_pct                    Int      @default(2)
-  donation_daily_caps_json        Json     @default("{\"GRAIN\":40000,\"WOOD\":10000,\"STONE\":4000,\"IRON\":1000}")
-  post_harvest_strategy           String   @default("accumulate")
-  post_harvest_excluded_resources String[] @default([])
-  post_harvest_sell_pct           Int      @default(0)
-  post_harvest_pool_pct           Int      @default(100)
-  post_harvest_transfer_region_uid String?
-  top_up_pool_strategies          String[] @default(["use_owned_dec", "swap_resource", "sell_resource", "buy_resources"])
-  rental_strategy                   String  @default("highest_pp_per_dec")
-  rental_max_total_dec              Int     @default(0)
-  rental_max_dec_per_day_per_worker Int     @default(0)
-  rental_min_land_base_pp           Int     @default(0)
-  rental_min_foil                   Int     @default(0)
-  rental_terrain_boost_only         Boolean @default(false)
-  rental_batch_size                 Int?    @default(10)
-  rental_land_renters_only          Boolean @default(false)
-  buy_strategy                      String  @default("highest_pp_per_dec")
-  buy_max_total_dec                 Int     @default(0)
-  buy_max_dec_per_worker            Int     @default(0)
-  buy_min_land_base_pp              Int     @default(0)
-  buy_min_foil                      Int     @default(0)
-  buy_terrain_boost_only            Boolean @default(false)
-  buy_batch_size                    Int     @default(10)
-  created_at                      DateTime @default(now())
-  updated_at                      DateTime @updatedAt
+  player                            String   @id
+  enabled_regions                   Int[]
+  make_harvestable_strategies       String[] @default(["pool", "transfer", "swap", "buy_dec"])
+  donation_enabled                  Boolean  @default(true)
+  donation_pct                      Int      @default(2)
+  donation_daily_caps_json          Json     @default("{\"GRAIN\":40000,\"WOOD\":10000,\"STONE\":4000,\"IRON\":1000}")
+  post_harvest_strategy             String   @default("accumulate")
+  post_harvest_excluded_resources   String[] @default([])
+  post_harvest_sell_pct             Int      @default(0)
+  post_harvest_pool_pct             Int      @default(100)
+  post_harvest_transfer_region_uid  String?
+  top_up_pool_strategies            String[] @default(["use_owned_dec", "swap_resource", "sell_resource", "buy_resources"])
+  rental_strategy                   String   @default("highest_pp_per_dec")
+  rental_max_total_dec              Int      @default(0)
+  rental_max_dec_per_day_per_worker Int      @default(0)
+  rental_min_land_base_pp           Int      @default(0)
+  rental_min_foil                   Int      @default(0)
+  rental_terrain_boost_only         Boolean  @default(false)
+  rental_batch_size                 Int?     @default(10)
+  rental_land_renters_only          Boolean  @default(false)
+  rental_include_buildings          Boolean  @default(false)
+  buy_strategy                      String   @default("highest_pp_per_dec")
+  buy_max_total_dec                 Int      @default(0)
+  buy_max_dec_per_worker            Int      @default(0)
+  buy_min_land_base_pp              Int      @default(0)
+  buy_min_foil                      Int      @default(0)
+  buy_terrain_boost_only            Boolean  @default(false)
+  buy_batch_size                    Int      @default(10)
+  buy_include_buildings             Boolean  @default(false)
+  created_at                        DateTime @default(now())
+  updated_at                        DateTime @updatedAt
 
   @@map("land_manager_config")
 }
 
+// What the player has seen of their work order history (the Buildings page's
+// History badge). A watermark, not a list of ids: the history is sorted by
+// claim date and claims are only ever added, so everything claimed after the
+// newest order the player has seen is unread.
+model LandWorkOrderHistorySeen {
+  player                  String   @id
+  last_seen_claim_date    DateTime @db.Timestamptz(3)
+  last_seen_work_order_id Int
+  updated_at              DateTime @updatedAt
+
+  @@map("land_work_order_history_seen")
+}
+
 model LandHarvestLog {
-  date                 DateTime @db.Date
-  player               String
-  runs                 Int      @default(1)
-  resources_json       Json     // { GRAIN: total, WOOD: total, … } summed across all runs today
-  donations_json       Json     @default("{}")  // { GRAIN: donationTotal, … } donations successfully paid
-  unpaid_donations_json Json    @default("{}")  // { GRAIN: donationTotal, … } donations owed but not paid (cancelled/failed)
-  donation_error       String?                  // last error or cancellation reason when unpaid_donations_json is non-empty
-  harvest_transactions String[]                 // txIds from the harvest phase
-  donation_transactions String[] @default([])   // txIds from the donation-payment phase
-  updated_at           DateTime @updatedAt
+  date                  DateTime @db.Date
+  player                String
+  runs                  Int      @default(1)
+  resources_json        Json // { GRAIN: total, WOOD: total, … } summed across all runs today
+  donations_json        Json     @default("{}") // { GRAIN: donationTotal, … } donations successfully paid
+  unpaid_donations_json Json     @default("{}") // { GRAIN: donationTotal, … } donations owed but not paid (cancelled/failed)
+  donation_error        String? // last error or cancellation reason when unpaid_donations_json is non-empty
+  harvest_transactions  String[] // txIds from the harvest phase
+  donation_transactions String[] @default([]) // txIds from the donation-payment phase
+  updated_at            DateTime @updatedAt
 
   @@id([date, player])
   @@map("land_harvest_log")
@@ -464,7 +478,7 @@ model LandMakeHarvestableLog {
   date         DateTime @db.Date
   player       String
   runs         Int      @default(1)
-  actions_json Json     // array of ActionSummary, merged/summed by (type,from_region,to_region,from_symbol,to_symbol)
+  actions_json Json // array of ActionSummary, merged/summed by (type,from_region,to_region,from_symbol,to_symbol)
   transactions String[] // one txId per successful broadcast
   updated_at   DateTime @updatedAt
 
@@ -476,7 +490,7 @@ model LandPostHarvestLog {
   date         DateTime @db.Date
   player       String
   runs         Int      @default(1)
-  actions_json Json     // array of PostHarvestActionSummary, merged by (type, region_uid, symbol)
+  actions_json Json // array of PostHarvestActionSummary, merged by (type, region_uid, symbol)
   transactions String[]
   updated_at   DateTime @updatedAt
 
@@ -496,16 +510,16 @@ model LandTopUpPoolRun {
 }
 
 model LandMythicHarvestLog {
-  date              DateTime @db.Date
-  player            String
-  runs              Int      @default(1)
-  results_json      Json                     // array of MythicHarvestResult
-  donations_json    Json     @default("{}")  // { token: total } donations successfully paid
-  unpaid_donations_json Json @default("{}")  // { token: total } donations owed but not paid
-  donation_error    String?                  // last donation error or cancellation reason
-  transactions      String[]                 // txIds from tax_collection ops
+  date                  DateTime @db.Date
+  player                String
+  runs                  Int      @default(1)
+  results_json          Json // array of MythicHarvestResult
+  donations_json        Json     @default("{}") // { token: total } donations successfully paid
+  unpaid_donations_json Json     @default("{}") // { token: total } donations owed but not paid
+  donation_error        String? // last donation error or cancellation reason
+  transactions          String[] // txIds from tax_collection ops
   donation_transactions String[] @default([]) // txIds from donation-payment ops
-  updated_at        DateTime @updatedAt
+  updated_at            DateTime @updatedAt
 
   @@id([date, player])
   @@map("land_mythic_harvest_log")
@@ -531,12 +545,12 @@ model LandCustomPlanItem {
   id              String         @id @default(uuid())
   plan_id         String
   sequence        Int
-  action_type     String         // transfer | pool | buy | sell | swap
+  action_type     String // transfer | pool | buy | sell | swap
   from_region_uid String?
   to_region_uid   String?
   from_resource   String?
   to_resource     String?
-  amount_type     String         // pct | abs
+  amount_type     String // pct | abs
   amount          Int
   plan            LandCustomPlan @relation(fields: [plan_id], references: [id], onDelete: Cascade)
 
@@ -564,17 +578,17 @@ model LandWorkerLog {
   player                String
   runs                  Int      @default(1)
   // ── Rental flow ──
-  rented_count          Int      @default(0)   // total cards rented across all runs today
-  rent_total_dec        Float    @default(0)   // total DEC spent renting across all runs today
-  rent_transactions     String[] @default([])  // txIds from sm_market_rent ops
+  rented_count          Int      @default(0) // total cards rented across all runs today
+  rent_total_dec        Float    @default(0) // total DEC spent renting across all runs today
+  rent_transactions     String[] @default([]) // txIds from sm_market_rent ops
   // ── Purchase flow ──
-  bought_count          Int      @default(0)   // total cards bought across all runs today
-  buy_total_dec         Float    @default(0)   // total DEC spent buying across all runs today
-  buy_total_usd         Float    @default(0)   // total USD value of cards bought across all runs today
-  purchase_transactions String[] @default([])  // txIds from sm_market_purchase ops
+  bought_count          Int      @default(0) // total cards bought across all runs today
+  buy_total_dec         Float    @default(0) // total DEC spent buying across all runs today
+  buy_total_usd         Float    @default(0) // total USD value of cards bought across all runs today
+  purchase_transactions String[] @default([]) // txIds from sm_market_purchase ops
   // ── Shared staking (cards staked as workers from either flow) ──
-  staked_count          Int      @default(0)   // total cards staked across all runs today
-  stake_transactions    String[] @default([])  // txIds from staking ops
+  staked_count          Int      @default(0) // total cards staked across all runs today
+  stake_transactions    String[] @default([]) // txIds from staking ops
   updated_at            DateTime @updatedAt
 
   @@id([date, player])

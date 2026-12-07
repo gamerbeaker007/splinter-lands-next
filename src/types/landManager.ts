@@ -389,6 +389,12 @@ export interface RentalConfig {
    * currently staked on a land plot (stake_plot = 0).
    */
   land_renters_only: boolean;
+  /**
+   * When true, building plots get workers too (within the building's base PP
+   * cap; for rentals only buildings that are not for rent and have no other
+   * players' orders queued). Off by default: buildings are skipped.
+   */
+  include_buildings: boolean;
 }
 
 export const DEFAULT_RENTAL_CONFIG: RentalConfig = {
@@ -400,6 +406,7 @@ export const DEFAULT_RENTAL_CONFIG: RentalConfig = {
   terrain_boost_only: false,
   rental_batch_size: 10,
   land_renters_only: false,
+  include_buildings: false,
 };
 
 export const WORKER_BATCH_SIZE_MIN = 1;
@@ -443,6 +450,8 @@ export interface BuyConfig {
   terrain_boost_only: boolean;
   /** Max plots to process per run (1..100). */
   buy_batch_size: number;
+  /** When true, building plots get workers too (within the building's base PP cap). */
+  include_buildings: boolean;
 }
 
 export const DEFAULT_BUY_CONFIG: BuyConfig = {
@@ -453,6 +462,7 @@ export const DEFAULT_BUY_CONFIG: BuyConfig = {
   min_foil: 0,
   terrain_boost_only: false,
   buy_batch_size: 10,
+  include_buildings: false,
 };
 
 // === Worker eligibility (computed from region data) ===

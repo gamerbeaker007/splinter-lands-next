@@ -24,6 +24,7 @@ import type {
   SplBuildingPlot,
   SplBuildingWorkOrders,
   SplDeedSummary,
+  SplWorkOrderHistory,
 } from "@/types/spl/buildingWorkOrders";
 import type { SplLandPool, SplPlayerPoolPosition } from "@/types/spl/landPools";
 import type { SplMarketListing } from "@/types/spl/marketListing";
@@ -413,6 +414,21 @@ export function createSplReads(get: SplGet) {
       time_crystal_value: data.time_crystal_value ?? 0,
       orders: Array.isArray(data.orders) ? data.orders : [],
     };
+  }
+
+  /** One page of the player's claimed work orders, last claimed first. */
+  async function fetchBuildingWorkOrderHistory(
+    player: string,
+    page: { limit: number; offset: number }
+  ): Promise<SplWorkOrderHistory> {
+    const data = vapiData(
+      await get("vapi", SPL_VAPI.LAND_BUILDING_WORK_ORDER_HISTORY, {
+        params: { player, limit: page.limit, offset: page.offset },
+      })
+    ) as Partial<SplWorkOrderHistory> | null | undefined;
+    if (!data) throw new Error(INVALID);
+    const orders = Array.isArray(data.orders) ? data.orders : [];
+    return { total_count: data.total_count ?? orders.length, orders };
   }
 
   /**
@@ -894,6 +910,7 @@ export function createSplReads(get: SplGet) {
     fetchLastBlock,
     fetchRegionDataPlayer,
     fetchBuildingWorkOrders,
+    fetchBuildingWorkOrderHistory,
     fetchBuildingPlot,
     fetchBuildingCandidates,
     fetchOwnedResource,
