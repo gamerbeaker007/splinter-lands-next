@@ -5,6 +5,7 @@ export type RegionSummary = {
   worksites: Record<string, number>;
   buildings: Record<string, number>;
   incompatiblePlotDefinitions: number;
+  incompatibleLand2Plots: number;
   players: Record<string, number>;
   rarities: Record<string, number>;
   deedTypes: Record<string, number>;

@@ -76,6 +76,31 @@ describe("deed production enrichment", () => {
 });
 
 describe("player deed worksite and building filters", () => {
+  it("counts legacy research and aura plots without the corresponding building once", () => {
+    const deeds = [
+      deed({ worksite_type: "Research Hut" }, { resource_symbol: "RESEARCH" }),
+      deed({ worksite_type: "Aura Lab" }, { resource_symbol: "AURA" }),
+      deed({}, { resource_symbol: "research", worksiteDetail: null }),
+      deed({}, { resource_symbol: "AURA", building_type: "tower" }),
+      deed(
+        {},
+        {
+          resource_symbol: null,
+          structure_type: "Research Hut",
+          worksiteDetail: null,
+        }
+      ),
+      deed({}, { resource_symbol: "RESEARCH", building_type: "tower" }),
+      deed(
+        {},
+        { resource_symbol: "AURA", buildingDetail: { building_type: "aura" } }
+      ),
+      deed({ worksite_type: "Ore Mine" }, { resource_symbol: "IRON" }),
+    ];
+
+    expect(summarizeDeedsData(deeds).incompatibleLand2Plots).toBe(5);
+  });
+
   it("counts Land 1.75 resource/land_stats mismatches and each building once", () => {
     const ore = '{ "resources": ["ore"] }';
     const grain = '{ "resources": ["grain"] }';

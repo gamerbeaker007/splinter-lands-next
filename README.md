@@ -47,6 +47,9 @@ buildings, with a theoretical maximum of 50,000 DEC per plot. Building stake is
 already covered and is not included in the Land Manager's worksite stake and
 unstake actions. Region and player summaries use the deed snapshot, so filtered
 views still include the full worksite pool for each represented player/region.
+The region summary separately counts legacy research and aura plots without
+their corresponding Land 2.0 building. They transition on their first harvest;
+an Ore Mine reporting IRON alone does not establish a pending transition.
 
 Resource supply snapshots use the aggregate SPL supply endpoint: `in_region`
 and `in_lp` are stored separately and `total_supply` is their sum, including

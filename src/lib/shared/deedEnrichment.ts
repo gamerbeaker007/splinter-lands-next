@@ -60,6 +60,7 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   let totalDecSaved = 0;
   let totalDeeds = 0;
   let incompatiblePlotDefinitions = 0;
+  let incompatibleLand2Plots = 0;
   let totalRawPP = 0;
   let totalBoostedPP = 0;
   let countEnergized = 0;
@@ -100,6 +101,17 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
     }
 
     if (isIncompatibleDeedDefinition(deed)) incompatiblePlotDefinitions += 1;
+
+    const resource = deed.resource_symbol?.toUpperCase();
+    const worksite = getDeedWorksiteType(deed) || deed.structure_type;
+    const building = buildingType?.toLowerCase();
+    if (
+      ((resource === "RESEARCH" || worksite === "Research Hut") &&
+        building !== "tower") ||
+      ((resource === "AURA" || worksite === "Aura Lab") && building !== "aura")
+    ) {
+      incompatibleLand2Plots += 1;
+    }
 
     if (isBuildingPlot) {
       const building = buildingType || "Unknown";
@@ -213,6 +225,7 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
     worksites: worksiteCounts,
     buildings: buildingCounts,
     incompatiblePlotDefinitions,
+    incompatibleLand2Plots,
     players: playerCounts,
     rarities: rarityCounts,
     deedTypes: deedTypeCounts,

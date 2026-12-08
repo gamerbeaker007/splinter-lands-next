@@ -13,6 +13,7 @@ import Typography from "@mui/material/Typography";
 type WorksiteTypeTileProps = {
   data: Record<string, number>;
   incompatiblePlotDefinitions?: number;
+  incompatibleLand2Plots?: number;
 };
 
 const orderedKeys = [...worksiteTypeOptions, "Construction", "unknown"];
@@ -20,6 +21,7 @@ const orderedKeys = [...worksiteTypeOptions, "Construction", "unknown"];
 export default function WorksiteTypeTile({
   data,
   incompatiblePlotDefinitions,
+  incompatibleLand2Plots,
 }: WorksiteTypeTileProps) {
   return (
     <Paper elevation={3} sx={{ p: 2, borderRadius: 3 }}>
@@ -46,9 +48,16 @@ export default function WorksiteTypeTile({
       </Box>
       {incompatiblePlotDefinitions !== undefined && (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-          Incompatible plot definitions: {incompatiblePlotDefinitions}. The
+          Land 1.75 incompatible plots: {incompatiblePlotDefinitions}. The
           deed&apos;s resource is a terrain resource (grain, wood, stone, ore)
-          its land stats don&apos;t allow, a Land 1.75 leftover.
+          its land stats don&apos;t allow.
+        </Typography>
+      )}
+      {incompatibleLand2Plots !== undefined && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          Land 2.0 incompatible plots: {incompatibleLand2Plots}. Legacy Research
+          Hut or Aura Lab plots without the corresponding Runology Tower or Aura
+          Lab building transition at their first harvest.
         </Typography>
       )}
     </Paper>

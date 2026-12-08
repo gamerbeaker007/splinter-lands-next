@@ -32,9 +32,11 @@ describe("summary counts", () => {
       createElement(WorksiteTypeTile, {
         data: {},
         incompatiblePlotDefinitions: 0,
+        incompatibleLand2Plots: 0,
       })
     );
-    expect(markup).toContain("Incompatible plot definitions: 0");
+    expect(markup).toContain("Land 1.75 incompatible plots: 0");
+    expect(markup).toContain("Land 2.0 incompatible plots: 0");
   });
 
   it("shows building names and counts, including unfamiliar types", () => {

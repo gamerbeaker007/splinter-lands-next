@@ -55,6 +55,7 @@ export default function SummaryPage() {
             <WorksiteTypeTile
               data={summary.worksites ?? {}}
               incompatiblePlotDefinitions={summary.incompatiblePlotDefinitions}
+              incompatibleLand2Plots={summary.incompatibleLand2Plots}
             />
             <BuildingTypeTile data={summary.buildings} />
             <DeedTypeTile data={summary.deedTypes ?? {}} />
