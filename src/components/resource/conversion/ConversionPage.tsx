@@ -4,7 +4,6 @@ import { useTradeHubPrices } from "@/hooks/useTradeHubPrices";
 import type { BuildingCatalog } from "@/lib/shared/buildings/building-catalog";
 import { Box } from "@mui/material";
 import { ResourceCalculator } from "./calculator/ResourceCalculator";
-import { ResourceFactorSection } from "./factor/ResourceFactorSection";
 import { TradeHubPriceCards } from "./TradeHubPriceCards";
 
 export function ConversionPage({ catalog }: { catalog: BuildingCatalog }) {
@@ -21,7 +20,6 @@ export function ConversionPage({ catalog }: { catalog: BuildingCatalog }) {
         fetchPrices={() => fetchPrices()}
         catalog={catalog}
       />
-      <ResourceFactorSection />
     </Box>
   );
 }

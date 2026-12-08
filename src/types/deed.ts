@@ -1,20 +1,16 @@
 import { BuildingDetail, StakingDetail } from "@/generated/prisma/client";
-import type {
-  DeedData,
-  RawDeed,
-  WorksiteData,
-} from "@/types/RawRegionDataResponse";
+import type { DeedRecord, SplDeed, WorksiteRecord } from "@/types/spl/deeds";
 import { StakedAssets } from "./stakedAssets";
 import { ProgressInfo } from "./progressInfo";
 import { ProductionInfo } from "@/types/productionInfo";
 
-export type DeedComplete = DeedData & {
+export type DeedComplete = DeedRecord & {
   buildingDetail: BuildingDetail | null;
-  worksiteDetail: WorksiteData | null;
+  worksiteDetail: WorksiteRecord | null;
   stakingDetail: StakingDetail | null;
   stakedAssets?: StakedAssets;
   progressInfo?: ProgressInfo;
   productionInfo?: ProductionInfo;
 };
 
-export type DeedWithStakedAssets = RawDeed & { stakedAssets: StakedAssets };
+export type DeedWithStakedAssets = SplDeed & { stakedAssets: StakedAssets };

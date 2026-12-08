@@ -110,8 +110,6 @@ export async function getInactivityAnalysis(
     >();
 
     deedsWithRewards.forEach((deed) => {
-      if (!deed.player) return;
-
       if (!playerMap.has(deed.player)) {
         playerMap.set(deed.player, {
           totalDeeds: 0,

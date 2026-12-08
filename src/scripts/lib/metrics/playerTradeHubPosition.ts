@@ -21,9 +21,7 @@ export async function computeAndStorePlayerHubPosition(today: Date) {
     select: { player: true },
   });
 
-  const playerNames: string[] = players
-    .filter((p) => p.player !== null)
-    .map((p) => p.player as string);
+  const playerNames = players.map((p) => p.player);
   // .slice(0, 10); // enable for debug purposes
 
   const metrics = await fetchLandResourcesPools();

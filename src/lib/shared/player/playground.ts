@@ -29,7 +29,7 @@ import {
   PlaygroundData,
   PlaygroundDeed,
 } from "@/types/playground";
-import { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
+import { SplDeedsResponse } from "@/types/spl/deeds";
 import { SplCardDetails } from "@/types/splCardDetails";
 import { SplPlayerCardCollection } from "@/types/splPlayerCardDetails";
 
@@ -39,7 +39,7 @@ import { SplPlayerCardCollection } from "@/types/splPlayerCardDetails";
  */
 export function buildPlaygroundData(
   player: string,
-  regionData: RawRegionDataResponse,
+  regionData: SplDeedsResponse,
   cardCollection: SplPlayerCardCollection[],
   cardDetails: SplCardDetails[]
 ): PlaygroundData {

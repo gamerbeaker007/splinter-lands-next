@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import {
   findCatalogBuilding,
-  mapBuildingsStatic,
+  mapBuildingCatalog,
 } from "@/lib/shared/buildings/building-catalog";
 import buildingsStatic from "@/lib/shared/fixtures/buildingsStatic.json";
 import type { SplBuildingsStaticResponse } from "@/types/spl/buildingsStatic";
 
 const mill = findCatalogBuilding(
-  mapBuildingsStatic((buildingsStatic as SplBuildingsStaticResponse).data),
+  mapBuildingCatalog((buildingsStatic as SplBuildingsStaticResponse).data),
   "mill"
 );
 

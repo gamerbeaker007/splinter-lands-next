@@ -4,7 +4,9 @@ import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
 import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
+  defaultPlotPp,
   findCatalogBuilding,
+  levelNumbers,
   workOrderDiscount,
   type BuildingCatalog,
 } from "@/lib/shared/buildings/building-catalog";
@@ -60,7 +62,9 @@ export default function BuildingProductionCalculator({
   const [buildingLevel, setBuildingLevel] = useState(1);
   const [productNames, setProductNames] = useState(["Lathemeal"]);
   const [quantity, setQuantity] = useState("1");
-  const [plotPp, setPlotPp] = useState("20000");
+  const [plotPp, setPlotPp] = useState(() =>
+    defaultPlotPp(findCatalogBuilding(catalog, buildingId))
+  );
 
   const affinity = affinities.find((item) => item.id === affinityId)!;
   const building = findCatalogBuilding(catalog, buildingId);
@@ -171,7 +175,7 @@ export default function BuildingProductionCalculator({
                 });
               }}
             >
-              {[1, 2, 3, 4, 5].map((level) => (
+              {levelNumbers(building).map((level) => (
                 <MenuItem key={level} value={level}>
                   <BuildingImageLabel
                     image={building.image}

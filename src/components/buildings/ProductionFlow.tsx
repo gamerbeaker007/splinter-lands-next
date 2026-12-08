@@ -1,9 +1,11 @@
 "use client";
 
 import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
-import type {
-  BuildingCatalog,
-  ProductionItem,
+import {
+  findCatalogBuilding,
+  levelNumbers,
+  type BuildingCatalog,
+  type ProductionItem,
 } from "@/lib/shared/buildings/building-catalog";
 import {
   affinities,
@@ -181,13 +183,11 @@ function FlowBranch({
                   }
                   sx={{ minWidth: 160 }}
                 >
-                  {[1, 2, 3, 4, 5]
-                    .filter((level) => level >= (node.minimumLevel ?? 1))
-                    .map((level) => (
-                      <MenuItem key={level} value={level}>
-                        Level {level}
-                      </MenuItem>
-                    ))}
+                  {(node.levelOptions ?? []).map((level) => (
+                    <MenuItem key={level} value={level}>
+                      Level {level}
+                    </MenuItem>
+                  ))}
                 </TextField>
                 {building.id !== "mill" && (
                   <TextField
@@ -557,7 +557,9 @@ export default function ProductionFlow({
                   }
                   sx={{ minWidth: 150 }}
                 >
-                  {[1, 2, 3, 4, 5].map((level) => (
+                  {levelNumbers(
+                    findCatalogBuilding(catalog, blueprintBuilding)
+                  ).map((level) => (
                     <MenuItem key={level} value={level}>
                       Level {level}
                     </MenuItem>

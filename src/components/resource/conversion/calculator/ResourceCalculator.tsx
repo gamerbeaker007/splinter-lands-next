@@ -7,30 +7,34 @@ import {
 } from "@/components/resource/conversion/calculator/userResourceConversion";
 import { ResourceIconToggleGroup } from "@/components/resource/ResourceIconToggleGroup";
 import {
-  craftedItemPresets,
+  keepWholeSymbols,
+  productionPresets,
+  scalePreset,
   type ResourcePreset,
 } from "@/constants/conversion/presets";
 import type { BuildingCatalog } from "@/lib/shared/buildings/building-catalog";
 import {
+  affinities,
   splSymbolNames,
   type AffinityId,
 } from "@/lib/shared/buildings/building-data";
+import { formatNumber } from "@/lib/formatters";
 import { TRADE_HUB_FEE_PCT } from "@/lib/shared/statics";
 import { Prices } from "@/types/price";
-import { Refresh } from "@mui/icons-material";
+import { InfoOutlined, Refresh } from "@mui/icons-material";
 import {
   Alert,
   AlertTitle,
   Box,
   Button,
-  Checkbox,
   FormControlLabel,
-  Stack,
+  MenuItem,
+  Switch,
+  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
 import { useMemo, useState } from "react";
-import { FaInfoCircle } from "react-icons/fa";
 import { PriceImpactCalculatorWrapper } from "../swap/PriceImpactCalculatorWrapper";
 import { calculatorResources, resourceIconSrc } from "./calculatorResources";
 import { ResourceInput } from "./ResourceInput";
@@ -46,6 +50,14 @@ type Props = {
   catalog: BuildingCatalog;
 };
 
+/** The number in `text` when it is above 0, else null. */
+function positiveNumber(text: string): number | null {
+  const value = Number(text);
+  return text.trim() !== "" && Number.isFinite(value) && value > 0
+    ? value
+    : null;
+}
+
 export function ResourceCalculator({
   prices,
   pools,
@@ -54,23 +66,25 @@ export function ResourceCalculator({
   fetchPrices,
   catalog,
 }: Props) {
+  const [quantity, setQuantity] = useState("1");
   const [affinity, setAffinity] = useState<AffinityId>("life");
   const [baseOnly, setBaseOnly] = useState(true);
   const [activePreset, setActivePreset] = useState<string | null>(null);
-  // Unticked: anything with its own trade hub pool (planks, bars, stones,
-  // foods) is bought as-is instead of being broken down.
+  const qty = positiveNumber(quantity) ?? 1;
+  // Off: pooled inputs (planks, bars, stones, foods) and Research are kept
+  // whole instead of being broken down (`keepWholeSymbols`).
   const presetsFor = (nextAffinity: AffinityId, nextBaseOnly: boolean) =>
-    craftedItemPresets(
+    productionPresets(
       catalog,
       nextAffinity,
-      nextBaseOnly ? undefined : new Set(pools)
+      nextBaseOnly ? undefined : keepWholeSymbols(pools)
     );
   const presets = useMemo(
     () =>
-      craftedItemPresets(
+      productionPresets(
         catalog,
         affinity,
-        baseOnly ? undefined : new Set(pools)
+        baseOnly ? undefined : keepWholeSymbols(pools)
       ),
     [catalog, affinity, baseOnly, pools]
   );
@@ -102,7 +116,8 @@ export function ResourceCalculator({
     setDecExtra(0);
   };
 
-  const applyPreset = (preset: ResourcePreset) => {
+  const applyPreset = (unit: ResourcePreset, units = qty) => {
+    const preset = scalePreset(unit, units);
     setActivePreset(preset.name);
     setResourcesInput(preset.input);
     setSelectedResources(
@@ -111,8 +126,14 @@ export function ResourceCalculator({
     setDecExtra(preset.decExtra);
   };
 
-  // Re-apply the chosen preset with the new recipe settings.
-  const changeSettings = (nextAffinity: AffinityId, nextBaseOnly: boolean) => {
+  // Re-apply the chosen preset with the new quantity or recipe settings.
+  const changeSettings = (next: {
+    affinity?: AffinityId;
+    baseOnly?: boolean;
+    qty?: number;
+  }) => {
+    const nextAffinity = next.affinity ?? affinity;
+    const nextBaseOnly = next.baseOnly ?? baseOnly;
     setAffinity(nextAffinity);
     setBaseOnly(nextBaseOnly);
     const preset = activePreset
@@ -120,7 +141,7 @@ export function ResourceCalculator({
           (p) => p.name === activePreset
         )
       : undefined;
-    if (preset) applyPreset(preset);
+    if (preset) applyPreset(preset, next.qty ?? qty);
   };
 
   const clear = () => {
@@ -141,12 +162,63 @@ export function ResourceCalculator({
         flexDirection="column"
         gap={2}
       >
-        <Stack
-          display="flex"
-          justifyContent="center"
-          alignItems="center"
-          gap={2}
-        >
+        <Box display="flex" flexWrap="wrap" alignItems="center" gap={2}>
+          <Tooltip
+            title="How many of the preset item to make; the preset amounts are multiplied by it."
+            placement="top"
+          >
+            <TextField
+              size="small"
+              type="number"
+              label="Quantity"
+              value={quantity}
+              error={positiveNumber(quantity) === null}
+              onChange={(event) => {
+                setQuantity(event.target.value);
+                const next = positiveNumber(event.target.value);
+                if (next !== null) changeSettings({ qty: next });
+              }}
+              slotProps={{ htmlInput: { min: 1, step: 1 } }}
+              sx={{ width: 110 }}
+            />
+          </Tooltip>
+          <Tooltip
+            title="Plot affinity of every building in the recipe (as on the Production Flow page). It decides the food, stone and magical resource used."
+            placement="top"
+          >
+            <TextField
+              select
+              size="small"
+              label="Plot affinity"
+              value={affinity}
+              onChange={(event) =>
+                changeSettings({ affinity: event.target.value as AffinityId })
+              }
+              sx={{ minWidth: 180 }}
+            >
+              {affinities.map((entry) => (
+                <MenuItem key={entry.id} value={entry.id}>
+                  {entry.name} · {entry.terrains}
+                </MenuItem>
+              ))}
+            </TextField>
+          </Tooltip>
+          <Tooltip
+            title="On: presets break every input down to base resources. Off: inputs with their own trade hub pool (planks, bars, elemental stones and foods) are bought as-is, and Research is kept whole (it has no price, so the totals leave it out)."
+            placement="top"
+          >
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={baseOnly}
+                  onChange={(event) =>
+                    changeSettings({ baseOnly: event.target.checked })
+                  }
+                />
+              }
+              label="Base resources only"
+            />
+          </Tooltip>
           <Button
             size="small"
             variant="outlined"
@@ -156,33 +228,24 @@ export function ResourceCalculator({
           >
             {loading ? "Refreshing..." : "Refresh Prices"}
           </Button>
-        </Stack>
-
-        <ResourcePresets
-          presets={presets}
-          affinity={affinity}
-          onAffinityChange={(next) => changeSettings(next, baseOnly)}
-          onSelect={applyPreset}
-          onClear={clear}
-        />
-        <Box display="flex" justifyContent="center">
           <Tooltip
-            title="Ticked: presets break every input down to base resources. Unticked: inputs with their own trade hub pool (planks, bars, elemental stones and foods) are bought as-is."
+            title={`Trade hub prices, including the ${TRADE_HUB_FEE_PCT}% fee in the calculations.`}
             placement="top"
           >
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={baseOnly}
-                  onChange={(event) =>
-                    changeSettings(affinity, event.target.checked)
-                  }
-                />
-              }
-              label="Base resources only"
+            <InfoOutlined
+              color="info"
+              aria-label="Price info"
+              sx={{ cursor: "help" }}
             />
           </Tooltip>
         </Box>
+
+        <ResourcePresets
+          presets={presets}
+          active={activePreset}
+          onSelect={applyPreset}
+          onClear={clear}
+        />
 
         {error && (
           <Alert severity="error">
@@ -191,9 +254,14 @@ export function ResourceCalculator({
           </Alert>
         )}
         {missing.length > 0 && (
-          <Alert severity="warning">
-            No trade hub price for {missing.map(label).join(", ")}: the pool is
-            missing or has no liquidity. Deselect it to see a total.
+          <Alert severity="info">
+            No trade hub price for{" "}
+            {missing
+              .map(
+                (res) => `${label(res)} (${formatNumber(resourcesInput[res])})`
+              )
+              .join(", ")}
+            : the totals leave {missing.length === 1 ? "it" : "them"} out.
           </Alert>
         )}
 
@@ -204,6 +272,7 @@ export function ResourceCalculator({
           <ResourceIconToggleGroup
             label="Calculator resources"
             grouped
+            justifyContent="flex-start"
             options={resources.map((resource) => ({
               value: resource,
               resource,
@@ -212,6 +281,8 @@ export function ResourceCalculator({
             }))}
             value={selectedResources}
             onChange={(value) => {
+              // A manual change no longer matches the preset.
+              setActivePreset(null);
               setSelectedResources(value);
               setDecExtra(0);
             }}
@@ -246,23 +317,6 @@ export function ResourceCalculator({
             loading={loading}
           />
         </Box>
-
-        <Alert
-          severity="info"
-          icon={<FaInfoCircle />}
-          sx={{
-            mt: 2,
-            mb: 2,
-            whiteSpace: "pre-line",
-            borderRadius: 2,
-            fontSize: "0.9rem",
-            maxWidth: 600,
-          }}
-        >
-          <AlertTitle sx={{ fontWeight: "bold" }}>Info</AlertTitle>
-          Trade Hub prices, include the {TRADE_HUB_FEE_PCT}% fee in the
-          calculations.
-        </Alert>
       </Box>
       <Box display="flex" flexDirection="row" flexWrap={"wrap"} gap={2}>
         {/* Price Impact Calculator - Separate data source */}

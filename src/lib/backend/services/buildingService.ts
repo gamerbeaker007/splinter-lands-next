@@ -1,58 +1,53 @@
 import { fetchBuildingsStatic } from "@/lib/backend/api/spl/spl-land-api";
 import { cache } from "@/lib/backend/cache/cache";
 import {
-  mapBuildingsStatic,
+  mapBuildingCatalog,
   type BuildingCatalog,
 } from "@/lib/shared/buildings/building-catalog";
-import {
-  mapWorkOrderCatalog,
-  type WorkOrderCatalog,
-} from "@/lib/shared/buildings/work-order-catalog";
+import { mapBuildingStatic } from "@/lib/shared/buildings/building-static";
+import type { WorkOrderCatalog } from "@/lib/shared/buildings/work-order-catalog";
 
 const CACHE_KEY = "buildings-static";
-const WORK_ORDER_CACHE_KEY = "buildings-work-order-catalog";
 /** Static game data: a week. The admin "Clear Cache" or a restart refreshes it. */
 const TTL_SECONDS = 7 * 24 * 60 * 60;
 
-let inFlight: Promise<BuildingCatalog> | null = null;
-let workOrderInFlight: Promise<WorkOrderCatalog> | null = null;
+type BuildingCatalogs = {
+  workOrder: WorkOrderCatalog;
+  display: BuildingCatalog;
+};
+
+let inFlight: Promise<BuildingCatalogs> | null = null;
 
 /**
- * Recipes, queue sizes and PP discounts per building for placing work orders
- * (SPL `/land/buildings/static`, server-cached, shared by every visitor).
+ * SPL `/land/buildings/static`, fetched once, mapped once for both views and
+ * shared by every visitor. A failed fetch throws and is not cached.
  */
-export async function getWorkOrderCatalog(): Promise<WorkOrderCatalog> {
-  const cached = cache.get<WorkOrderCatalog>(WORK_ORDER_CACHE_KEY);
-  if (cached) return cached;
-
-  workOrderInFlight ??= fetchBuildingsStatic()
-    .then((data) => {
-      const catalog = mapWorkOrderCatalog(data);
-      cache.set(WORK_ORDER_CACHE_KEY, catalog, TTL_SECONDS);
-      return catalog;
-    })
-    .finally(() => {
-      workOrderInFlight = null;
-    });
-  return workOrderInFlight;
-}
-
-/**
- * SPL `/land/buildings/static`, mapped to the /buildings catalog and shared by
- * every visitor. A failed fetch throws and is not cached.
- */
-export async function getBuildingCatalog(): Promise<BuildingCatalog> {
-  const cached = cache.get<BuildingCatalog>(CACHE_KEY);
+async function getBuildingCatalogs(): Promise<BuildingCatalogs> {
+  const cached = cache.get<BuildingCatalogs>(CACHE_KEY);
   if (cached) return cached;
 
   inFlight ??= fetchBuildingsStatic()
     .then((data) => {
-      const catalog = mapBuildingsStatic(data);
-      cache.set(CACHE_KEY, catalog, TTL_SECONDS);
-      return catalog;
+      const workOrder = mapBuildingStatic(data);
+      const catalogs = {
+        workOrder,
+        display: mapBuildingCatalog(data, workOrder),
+      };
+      cache.set(CACHE_KEY, catalogs, TTL_SECONDS);
+      return catalogs;
     })
     .finally(() => {
       inFlight = null;
     });
   return inFlight;
+}
+
+/** Recipes, queue sizes and PP discounts per building, for placing work orders. */
+export async function getWorkOrderCatalog(): Promise<WorkOrderCatalog> {
+  return (await getBuildingCatalogs()).workOrder;
+}
+
+/** The /buildings display catalog: names, construction costs, blueprints. */
+export async function getBuildingCatalog(): Promise<BuildingCatalog> {
+  return (await getBuildingCatalogs()).display;
 }

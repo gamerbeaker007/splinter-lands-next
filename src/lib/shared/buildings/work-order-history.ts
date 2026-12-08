@@ -1,3 +1,4 @@
+import { hoursBetweenMs } from "@/lib/shared/buildings/work-order-estimate";
 import type { SplWorkOrderHistoryEntry } from "@/types/spl/buildingWorkOrders";
 
 /**
@@ -102,7 +103,7 @@ export interface WorkOrderTimes {
 }
 
 const hoursBetween = (from: string, to: string) =>
-  Math.max(0, (Date.parse(to) - Date.parse(from)) / 3_600_000);
+  hoursBetweenMs(Date.parse(from), Date.parse(to));
 
 export function workOrderTimes(
   order: SplWorkOrderHistoryEntry

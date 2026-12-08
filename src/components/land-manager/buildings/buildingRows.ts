@@ -10,12 +10,12 @@ import {
 } from "@/lib/shared/buildings/work-order-estimate";
 import { TAX_RATE } from "@/lib/shared/statics";
 import type { DeedComplete } from "@/types/deed";
+import type { SplDeed } from "@/types/spl/deeds";
 import type {
   SplBuildingCandidate,
   SplBuildingPlotOrder,
   SplBuildingWorkOrder,
   SplCurrentBuilding,
-  SplDeedSummary,
 } from "@/types/spl/buildingWorkOrders";
 
 /**
@@ -236,7 +236,17 @@ export function rowFromCandidate(
 
 /** Another player's building the player has an order on (from its deed). */
 export function rowFromDeed(
-  deed: SplDeedSummary,
+  deed: Pick<
+    SplDeed,
+    | "plot_id"
+    | "player"
+    | "building_type"
+    | "deed_type"
+    | "region_uid"
+    | "region_number"
+    | "tract_number"
+    | "plot_number"
+  >,
   settings: SplCurrentBuilding | null,
   context: RowContext
 ): BuildingRow {

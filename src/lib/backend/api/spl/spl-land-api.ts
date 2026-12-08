@@ -1,5 +1,5 @@
 import { SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
-import { parseRegionDataResponse } from "@/lib/shared/spl/splReads";
+import { parseDeedsResponse } from "@/lib/shared/spl/splReads";
 import { Assets } from "@/types/planner/market/market";
 import { ResourceSupplyResponse } from "@/types/resourceSupplyResponse";
 import type {
@@ -28,7 +28,7 @@ export async function fetchRegionData(region: number) {
     params: { region_number: region },
   });
 
-  return parseRegionDataResponse(
+  return parseDeedsResponse(
     res.data,
     `Invalid region ${region} response from Splinterlands API`
   );
@@ -141,5 +141,5 @@ export async function fetchMarketLandData() {
 
   const res = await splLandClient.get(url, { params });
 
-  return parseRegionDataResponse(res.data).deeds;
+  return parseDeedsResponse(res.data).deeds;
 }

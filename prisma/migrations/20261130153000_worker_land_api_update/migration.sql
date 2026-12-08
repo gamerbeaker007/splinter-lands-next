@@ -40,13 +40,17 @@ UPDATE "resource_hub_metrics"
 SET "burned_dec" = COALESCE("dec_volume_1", 0) *
   CASE WHEN "date" < DATE '2026-12-15' THEN 0.05 ELSE 0.025 END;
 
+-- AlterTable
+-- The worker rewrites every deed on its next run (details cascade), so rows
+-- without a player can go before the column becomes required.
+DELETE FROM "deed" WHERE "player" IS NULL;
 ALTER TABLE "deed"
   ADD COLUMN "building_type" TEXT,
   ADD COLUMN "project_type" TEXT,
   ADD COLUMN "structure_type" TEXT,
   DROP COLUMN "worksite_type",
   ALTER COLUMN "player" SET NOT NULL;
-  
+
 -- AlterTable
 ALTER TABLE "staking_detail" ADD COLUMN     "building_dec_staked" DOUBLE PRECISION,
 ADD COLUMN     "foreman_base_pp_cap" DOUBLE PRECISION;

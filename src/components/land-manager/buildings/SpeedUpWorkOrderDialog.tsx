@@ -3,7 +3,9 @@
 import { resourceName } from "@/components/resource/ResourceLabel";
 import { formatHours, formatInt, formatNumber } from "@/lib/formatters";
 import {
+  hoursBetweenMs,
   maxUsefulTimeCrystals,
+  MS_PER_HOUR,
   remainingOrderPp,
 } from "@/lib/shared/buildings/work-order-estimate";
 import { buildSpeedUpWorkOrderOp } from "@/lib/shared/operations/opBuilders";
@@ -56,16 +58,14 @@ export default function SpeedUpWorkOrderDialog({
   const maxCrystals = maxUsefulTimeCrystals(remainingPp, row.timeCrystalPp);
   const used = Math.min(maxCrystals, Math.max(0, Math.floor(crystals) || 0));
 
-  const hoursLeft = order
-    ? Math.max(0, (Date.parse(order.end_date) - now) / 3_600_000)
-    : 0;
+  const hoursLeft = order ? hoursBetweenMs(now, Date.parse(order.end_date)) : 0;
   const savedHours =
     row.ppPerHour > 0
       ? Math.min(remainingPp, used * row.timeCrystalPp) / row.ppPerHour
       : 0;
   // Never before the order ahead ends (queue rule).
   const floorHours = ahead
-    ? Math.max(0, (Date.parse(ahead.end_date) - now) / 3_600_000)
+    ? hoursBetweenMs(now, Date.parse(ahead.end_date))
     : 0;
   const newHours = Math.max(floorHours, hoursLeft - savedHours);
 
@@ -126,7 +126,8 @@ export default function SpeedUpWorkOrderDialog({
                 </Typography>
                 <Typography variant="caption" fontSize={10}>
                   #{o.id} ·{" "}
-                  {formatHours((Date.parse(o.end_date) - now) / 3_600_000)} left
+                  {formatHours((Date.parse(o.end_date) - now) / MS_PER_HOUR)}{" "}
+                  left
                 </Typography>
               </ToggleButton>
             ))}

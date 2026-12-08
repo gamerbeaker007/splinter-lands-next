@@ -1,6 +1,7 @@
 import {
   findBlueprint,
   findCatalogBuilding,
+  levelNumbers,
   workOrderDiscount,
   type BuildingCatalog,
   type ProductionItem,
@@ -22,6 +23,8 @@ export type FlowNode = {
   building?: BuildingId;
   level?: number;
   minimumLevel?: number;
+  /** The building's levels that can make this item (minimumLevel and up). */
+  levelOptions?: number[];
   pp?: number;
   source?: string;
   inputs: FlowNode[];
@@ -133,6 +136,7 @@ export function buildProductionFlow(
       item.building === "runology-tower" ? towerMinimum : 1
     );
     const level = Math.max(config?.level ?? 1, minimumLevel);
+    const building = findCatalogBuilding(catalog, item.building);
     const recipe = item.recipes[config?.affinity ?? "life"];
     const inputs = new Map<string, number>([
       [recipe.food.name, recipe.food.amount * amount],
@@ -147,14 +151,10 @@ export function buildProductionFlow(
       building: item.building,
       level,
       minimumLevel,
-      pp:
-        recipe.pp *
-        amount *
-        (1 -
-          workOrderDiscount(
-            findCatalogBuilding(catalog, item.building),
-            level
-          )),
+      levelOptions: levelNumbers(building).filter(
+        (option) => option >= minimumLevel
+      ),
+      pp: recipe.pp * amount * (1 - workOrderDiscount(building, level)),
       inputs: [...inputs]
         .filter(([, inputAmount]) => inputAmount > 0)
         .map(([resource, inputAmount]) =>

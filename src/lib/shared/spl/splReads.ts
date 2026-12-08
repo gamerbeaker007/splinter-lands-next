@@ -2,10 +2,7 @@ import type { PlayerTradeHubPosition } from "@/generated/prisma/client";
 import { SPL_API, SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
 import type { SplGet } from "@/lib/shared/spl/splTransport";
 import { parseTrxInfo } from "@/lib/shared/spl/trxLookupParser";
-import type {
-  RawDeed,
-  RawRegionDataResponse,
-} from "@/types/RawRegionDataResponse";
+import type { SplDeed, SplDeedsResponse } from "@/types/spl/deeds";
 import type { RegionLiquidityInfo } from "@/types/regionLiquidityInfo";
 import type { SplDeedHarvestActionsResponse } from "@/types/deedHarvest";
 import type { SplDeedProjectsResponse } from "@/types/deedProjects";
@@ -51,7 +48,7 @@ import type { StakedAssets } from "@/types/stakedAssets";
 // ── Shared types ─────────────────────────────────────────────────────────────
 
 /** A single available (unstaked) stake item, with whatever metadata the API returns. */
-export interface RawAvailableStakeItem {
+export interface SplAvailableStakeItem {
   uid: string;
   name: string | null;
   rarity: string | null;
@@ -64,7 +61,7 @@ export interface RawAvailableStakeItem {
  * only place that carries the human-readable `name` and `boost` per
  * `item_detail_id` — which is embedded in every UID (`I-<item_detail_id>-...`).
  */
-export interface RawGroupedStakeItem {
+export interface SplGroupedStakeItem {
   itemDetailId: number;
   name: string | null;
   itemCount: number;
@@ -77,7 +74,7 @@ export interface RawGroupedStakeItem {
  * `name` embeds the card uid), so the group identifies one assignable card; the
  * uid itself comes from `fetchAvailableStakeCards`.
  */
-export interface RawGroupedStakeCard {
+export interface SplGroupedStakeCard {
   cardDetailId: number;
   bcx: number;
   gold: boolean;
@@ -87,7 +84,7 @@ export interface RawGroupedStakeCard {
 }
 
 /** A single available (stakeable) card, with the uid the grouped endpoint omits. */
-export interface RawAvailableStakeCard {
+export interface SplAvailableStakeCard {
   uid: string;
   cardDetailId: number;
   bcx: number;
@@ -227,53 +224,55 @@ function vapiData(body: unknown): unknown {
   return (body as { data?: unknown } | null)?.data;
 }
 
-/** Validate the deed-list envelope before sharing its rows with consumers. */
-export function parseRegionDataResponse(
+/** Body of a vapi `{ status: "success", data }` envelope; throws otherwise. */
+function vapiSuccessData(body: unknown, errorMessage = INVALID): unknown {
+  if ((body as { status?: unknown } | null)?.status !== "success") {
+    throw new Error(errorMessage);
+  }
+  return vapiData(body);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+const DEED_DETAIL_LISTS = [
+  "building_details",
+  "worksite_details",
+  "staking_details",
+] as const;
+
+/**
+ * Validate a `/land/deeds` list response (player, region or market): every
+ * deed has a player, and every detail list is an array (null only when there
+ * are no deeds, normalised to []).
+ */
+export function parseDeedsResponse(
   body: unknown,
   errorMessage = INVALID
-): RawRegionDataResponse {
+): SplDeedsResponse {
+  const data = vapiSuccessData(body, errorMessage);
   if (
-    !body ||
-    typeof body !== "object" ||
-    !("status" in body) ||
-    body.status !== "success" ||
-    !("data" in body) ||
-    !body.data ||
-    typeof body.data !== "object"
+    !isRecord(data) ||
+    !Array.isArray(data.deeds) ||
+    !data.deeds.every(
+      (deed) => isRecord(deed) && typeof deed.player === "string"
+    )
   ) {
     throw new Error(errorMessage);
   }
-  const data = body.data as Record<string, unknown>;
-  if (!Array.isArray(data.deeds)) throw new Error(errorMessage);
-  if (
-    data.deeds.some(
-      (deed: unknown) =>
-        !deed ||
-        typeof deed !== "object" ||
-        !("player" in deed) ||
-        typeof deed.player !== "string"
-    )
-  )
-    throw new Error(errorMessage);
   const empty = data.deeds.length === 0;
-  for (const key of [
-    "building_details",
-    "worksite_details",
-    "staking_details",
-  ]) {
+  for (const key of DEED_DETAIL_LISTS) {
     if (!Array.isArray(data[key]) && !(empty && data[key] === null)) {
       throw new Error(errorMessage);
     }
   }
   return {
-    deeds: data.deeds as RawRegionDataResponse["deeds"],
-    building_details: (data.building_details ??
-      []) as RawRegionDataResponse["building_details"],
-    worksite_details: (data.worksite_details ??
-      []) as RawRegionDataResponse["worksite_details"],
-    staking_details: (data.staking_details ??
-      []) as RawRegionDataResponse["staking_details"],
-  };
+    deeds: data.deeds,
+    building_details: data.building_details ?? [],
+    worksite_details: data.worksite_details ?? [],
+    staking_details: data.staking_details ?? [],
+  } as SplDeedsResponse;
 }
 
 /** API-level error even on HTTP 200 (`{ error: "..." }`). */
@@ -429,8 +428,8 @@ export function createSplReads(get: SplGet) {
 
   async function fetchRegionDataPlayer(
     player: string
-  ): Promise<RawRegionDataResponse> {
-    return parseRegionDataResponse(
+  ): Promise<SplDeedsResponse> {
+    return parseDeedsResponse(
       await get("vapi", SPL_VAPI.LAND_DEEDS, { params: { player } })
     );
   }
@@ -472,29 +471,18 @@ export function createSplReads(get: SplGet) {
   /**
    * One raw SPL deed by plot id. Null when SPL doesn't know the plot.
    */
-  async function fetchDeed(plotId: number): Promise<RawDeed | null> {
-    const body = await get("vapi", SPL_VAPI.LAND_DEED(plotId));
-    if (
-      !body ||
-      typeof body !== "object" ||
-      !("status" in body) ||
-      body.status !== "success"
-    )
-      throw new Error(INVALID);
-    const data = vapiData(body);
+  async function fetchDeed(plotId: number): Promise<SplDeed | null> {
+    const data = vapiSuccessData(await get("vapi", SPL_VAPI.LAND_DEED(plotId)));
     if (data == null) return null;
     if (
-      typeof data !== "object" ||
-      Array.isArray(data) ||
-      !("deed_uid" in data) ||
+      !isRecord(data) ||
       typeof data.deed_uid !== "string" ||
-      !("player" in data) ||
       typeof data.player !== "string" ||
-      !("plot_id" in data) ||
       data.plot_id !== plotId
-    )
+    ) {
       throw new Error(INVALID);
-    return data as RawDeed;
+    }
+    return data as SplDeed;
   }
 
   /** Every region where the player holds `resource`, or all resources if omitted. */
@@ -652,7 +640,7 @@ export function createSplReads(get: SplGet) {
     stakeTypeUid: string,
     offset = 0,
     limit = 100
-  ): Promise<RawGroupedStakeItem[]> {
+  ): Promise<SplGroupedStakeItem[]> {
     const data = vapiData(
       await get("vapi", SPL_VAPI.LAND_STAKE_ITEMS_GROUPED(stakeTypeUid), {
         params: {
@@ -689,7 +677,7 @@ export function createSplReads(get: SplGet) {
     stakeTypeUid: string,
     offset = 0,
     limit = 100
-  ): Promise<RawAvailableStakeItem[]> {
+  ): Promise<SplAvailableStakeItem[]> {
     const data = vapiData(
       await get("vapi", SPL_VAPI.LAND_STAKE_ITEMS_AVAILABLE(stakeTypeUid), {
         params: { deedUid: '""', player, offset, limit },
@@ -736,7 +724,7 @@ export function createSplReads(get: SplGet) {
     deedUid: string,
     offset = 0,
     limit = 100
-  ): Promise<RawGroupedStakeCard[]> {
+  ): Promise<SplGroupedStakeCard[]> {
     const data = vapiData(
       await get("vapi", SPL_VAPI.LAND_STAKE_CARDS_GROUPED(stakeTypeUid), {
         params: {
@@ -787,7 +775,7 @@ export function createSplReads(get: SplGet) {
     },
     offset = 0,
     limit = 100
-  ): Promise<RawAvailableStakeCard[]> {
+  ): Promise<SplAvailableStakeCard[]> {
     const data = vapiData(
       await get("vapi", SPL_VAPI.LAND_STAKE_CARDS_AVAILABLE(stakeTypeUid), {
         params: {

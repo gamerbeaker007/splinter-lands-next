@@ -3,10 +3,12 @@
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { loadStakedAssets } from "@/lib/frontend/player-data";
 import {
+  BUILDING_HOURS_DEFAULT,
   BUILDING_HOURS_MAX,
   BUILDING_HOURS_MIN,
   BUILDING_ITEMS_MAX,
   BUILDING_ITEMS_MIN,
+  BUILDING_RENT_PERCENT_DEFAULT,
   BUILDING_RENT_PERCENT_MAX,
   buildingSettingsIssues,
   buildingSettingsWarning,
@@ -58,16 +60,18 @@ export default function BulkSettingsDialog({
   const initial = buildings[0]?.settings ?? null;
   const [isRentable, setIsRentable] = useState(initial?.is_rentable ?? false);
   const [rentPercent, setRentPercent] = useState(
-    initial ? Math.round(initial.rent_percent * 1000) / 10 : 5
+    initial
+      ? Math.round(initial.rent_percent * 1000) / 10
+      : BUILDING_RENT_PERCENT_DEFAULT
   );
   const [minItems, setMinItems] = useState(
-    initial?.min_items_in_work_order ?? 1
+    initial?.min_items_in_work_order ?? BUILDING_ITEMS_MIN
   );
   const [maxItems, setMaxItems] = useState(
-    initial?.max_items_in_work_order ?? 100000
+    initial?.max_items_in_work_order ?? BUILDING_ITEMS_MAX
   );
   const [maxHours, setMaxHours] = useState(
-    initial?.max_work_order_hours ?? 720
+    initial?.max_work_order_hours ?? BUILDING_HOURS_DEFAULT
   );
   const tx = useTxBroadcast(player, onDone);
 

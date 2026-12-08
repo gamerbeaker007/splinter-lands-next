@@ -9,6 +9,7 @@ import {
   type RegionOption,
 } from "@/lib/shared/regions/regionOptions";
 import { resourceIconUrl } from "@/lib/shared/resourceIcons";
+import { TAX_RATE } from "@/lib/shared/statics";
 import {
   Box,
   Button,
@@ -147,10 +148,10 @@ export default function ClaimWorkOrdersDialog({
             </Box>
           ))}
           <Typography variant="caption" color="text.secondary">
-            Amounts are after the 10% kingdom tax, transport fee and rent.
-            Resources land in the order&apos;s destination region, items in your
-            balance. Work orders can&apos;t be claimed one by one: this claims
-            every finished order.
+            Amounts are after the {TAX_RATE * 100}% kingdom tax, transport fee
+            and rent. Resources land in the order&apos;s destination region,
+            items in your balance. Work orders can&apos;t be claimed one by one:
+            this claims every finished order.
           </Typography>
         </Stack>
       </DialogContent>

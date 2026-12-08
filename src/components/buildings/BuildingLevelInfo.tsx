@@ -17,6 +17,12 @@ export default function BuildingLevelInfo({
         base PP cap of {level.basePpCap.toLocaleString("en-US")} before bonuses
         and room for {level.maxQueueSize} queued work orders.
       </Typography>
+      {level.ppBoost !== 0 && (
+        <Typography variant="body2">
+          SPL lists a work-order PP boost of {level.ppBoost} for this level; it
+          is not included in the estimates here.
+        </Typography>
+      )}
       <Typography variant="body2">
         A foreman is required and occupies a worker slot; the foreman&apos;s
         limit can reduce the effective base PP cap.{" "}

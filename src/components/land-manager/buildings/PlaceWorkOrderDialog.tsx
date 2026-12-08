@@ -1,9 +1,14 @@
 "use client";
 
+import BlueprintPicker, {
+  type BlueprintPickerBuilding,
+} from "@/components/buildings/BlueprintPicker";
 import { resourceName } from "@/components/resource/ResourceLabel";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { getOwnedResources } from "@/lib/frontend/land-buildings-data";
 import { getCinderBalance } from "@/lib/frontend/land-data";
+import { buildingDefinitions } from "@/lib/shared/buildings/building-data";
+import { blueprintTargets } from "@/lib/shared/buildings/building-static";
 import {
   isRecipeSpecialized,
   levelInfo,
@@ -97,6 +102,35 @@ function lockReason(
     return "Not specialised";
   }
   return null;
+}
+
+type BlueprintTargets = ReturnType<typeof blueprintTargets>;
+
+/** The blueprint recipes as picker options, by the building they construct. */
+function blueprintOptions(
+  blueprints: WorkOrderRecipe[],
+  targets: BlueprintTargets,
+  disabledReason: (recipe: WorkOrderRecipe) => string | null
+): BlueprintPickerBuilding[] {
+  return buildingDefinitions.flatMap((building) => {
+    const levels = blueprints
+      .filter((r) => targets.get(r.symbol)?.shorthand === building.shorthand)
+      .map((r) => ({
+        level: targets.get(r.symbol)!.level,
+        disabledReason: disabledReason(r),
+      }))
+      .sort((a, b) => a.level - b.level);
+    return levels.length > 0
+      ? [
+          {
+            key: building.shorthand,
+            name: building.name,
+            image: building.image,
+            levels,
+          },
+        ]
+      : [];
+  });
 }
 
 interface Need {
@@ -204,6 +238,11 @@ export default function PlaceWorkOrderDialog({
   const tx = useTxBroadcast(player, onPlaced);
 
   const recipe = recipes.find((r) => r.symbol === symbol);
+  // Runology Tower blueprints are picked by target building and level.
+  const targets = blueprintTargets(catalog);
+  const items = recipes.filter((r) => !targets.has(r.symbol));
+  const blueprints = recipes.filter((r) => targets.has(r.symbol));
+  const selectedBlueprint = targets.get(symbol);
   // Finished orders keep their spot until they are claimed.
   const maxQueue = target.maxQueueSize ?? level?.maxQueueSize;
   const queueFull = maxQueue !== undefined && target.queue.length >= maxQueue;
@@ -427,7 +466,7 @@ export default function PlaceWorkOrderDialog({
             onChange={(_, next: string | null) => next && setSymbol(next)}
             sx={{ flexWrap: "wrap", gap: 0.5 }}
           >
-            {recipes.map((r) => {
+            {items.map((r) => {
               const reason = lockReason(r, recipes, target);
               return (
                 <ToggleButton
@@ -454,6 +493,33 @@ export default function PlaceWorkOrderDialog({
               );
             })}
           </ToggleButtonGroup>
+          {blueprints.length > 0 && (
+            <BlueprintPicker
+              buildings={blueprintOptions(blueprints, targets, (r) =>
+                r.unlocksAt > target.level
+                  ? `needs ${building?.name ?? "building"} level ${r.unlocksAt}`
+                  : lockReason(r, recipes, target)
+              )}
+              value={
+                selectedBlueprint
+                  ? {
+                      building: selectedBlueprint.shorthand,
+                      level: selectedBlueprint.level,
+                    }
+                  : null
+              }
+              disabled={tx.busy}
+              onSelect={(choice) => {
+                const next = blueprints.find((r) => {
+                  const t = targets.get(r.symbol);
+                  return (
+                    t?.shorthand === choice.building && t.level === choice.level
+                  );
+                });
+                if (next) setSymbol(next.symbol);
+              }}
+            />
+          )}
           <Stack direction="row" spacing={2}>
             <TextField
               size="small"

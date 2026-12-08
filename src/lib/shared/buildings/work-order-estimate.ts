@@ -21,6 +21,18 @@ export const WORK_ORDER_QTY_DECIMALS = 3;
 export const WORK_ORDER_MIN_QTY = 1;
 export const WORK_ORDER_MAX_QTY = 100_000;
 
+/** Rationing Lite adds its food discount while base PP is at most this. */
+export const RATIONING_LITE_MAX_BASE_PP = 20_000;
+/** SPL never lets the food discount go below -99%. */
+export const MIN_FOOD_DISCOUNT = -0.99;
+
+export const MS_PER_HOUR = 3_600_000;
+
+/** Hours from `fromMs` to `toMs`, never negative. */
+export function hoursBetweenMs(fromMs: number, toMs: number): number {
+  return Math.max(0, (toMs - fromMs) / MS_PER_HOUR);
+}
+
 /** To 3 decimals, as SPL sends quantities. */
 export function roundQty(n: number): number {
   return Number(n.toFixed(WORK_ORDER_QTY_DECIMALS));
@@ -38,7 +50,8 @@ export function ceilQty(n: number): number {
 /**
  * The food discount a building's workers get, as SPL's Work Orders screen
  * applies it: `grain_food_discount`, plus `lite_food_discount` while the base
- * PP is at most 20,000 (Rationing Lite); never below -99%. Negative = less.
+ * PP is at most `RATIONING_LITE_MAX_BASE_PP` (Rationing Lite); never below
+ * `MIN_FOOD_DISCOUNT`. Negative = less.
  */
 export function workOrderFoodDiscount(staking: {
   grain_food_discount?: number | null;
@@ -46,10 +59,12 @@ export function workOrderFoodDiscount(staking: {
   total_base_pp_after_cap?: number | null;
 }): number {
   let discount = staking.grain_food_discount ?? 0;
-  if ((staking.total_base_pp_after_cap ?? Infinity) <= 20_000) {
+  if (
+    (staking.total_base_pp_after_cap ?? Infinity) <= RATIONING_LITE_MAX_BASE_PP
+  ) {
     discount = roundQty(discount + (staking.lite_food_discount ?? 0));
   }
-  return Math.max(-0.99, discount);
+  return Math.max(MIN_FOOD_DISCOUNT, discount);
 }
 
 /**
@@ -141,7 +156,7 @@ export function workOrderFood(
 /** The `max_end_date` for an order whose estimate is `totalHours`. */
 export function maxEndDateFor(now: Date, totalHours: number): Date {
   return new Date(
-    now.getTime() + totalHours * 3_600_000 * MAX_END_FACTOR + MAX_END_EXTRA_MS
+    now.getTime() + totalHours * MS_PER_HOUR * MAX_END_FACTOR + MAX_END_EXTRA_MS
   );
 }
 
@@ -161,7 +176,7 @@ export function isOrderFinished(order: QueuedOrder, now: number): boolean {
 /** Hours until the last order in the queue ends (0 when nothing is running). */
 export function queueWaitHours(queue: QueuedOrder[], now: number): number {
   const last = Math.max(now, ...queue.map(endMs));
-  return (last - now) / 3_600_000;
+  return hoursBetweenMs(now, last);
 }
 
 /**
@@ -185,10 +200,7 @@ export function remainingOrderPp(
     new Date(order.start_date).getTime(),
     new Date(order.last_pp_update).getTime() || 0
   );
-  const workedHours = Math.max(
-    0,
-    (Math.min(now, endMs(order)) - started) / 3_600_000
-  );
+  const workedHours = hoursBetweenMs(started, Math.min(now, endMs(order)));
   return Math.max(
     0,
     order.pp_required - order.total_pp_spent - workedHours * ppPerHour

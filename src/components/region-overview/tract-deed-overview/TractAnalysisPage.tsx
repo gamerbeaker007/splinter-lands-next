@@ -96,7 +96,7 @@ export default function TractAnalysisPage() {
 
   const tractData = deeds?.reduce(
     (acc, deed) => {
-      const player = deed.player ?? "Unknown";
+      const player = deed.player;
       const worksiteType = (getDeedWorksiteType(deed) ?? "") as WorksiteType;
       const resource = deed.worksiteDetail?.token_symbol as Resource;
       const rewardsPerHour = deed.worksiteDetail?.rewards_per_hour ?? 0;

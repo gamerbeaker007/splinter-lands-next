@@ -1,26 +1,30 @@
 import {
+  mapBuildingStatic,
+  type BuildingLevelStats,
+  type BuildingRecipe,
+  type BuildingStaticCatalog,
+  type BuildingToken,
+} from "@/lib/shared/buildings/building-static";
+import {
   affinities,
   buildingDefinitions,
   splSymbolNames,
   type AffinityId,
   type BuildingId,
 } from "@/lib/shared/buildings/building-data";
-import type {
-  SplBuildingLevel,
-  SplBuildingRecipe,
-  SplBuildingStatic,
-  SplBuildingTokenAmount,
-} from "@/types/spl/buildingsStatic";
+import type { SplBuildingStatic } from "@/types/spl/buildingsStatic";
 
 /**
- * The building numbers the /buildings pages work with, mapped from SPL
- * `/land/buildings/static` (`mapBuildingsStatic`). Pure, so the server maps
- * once (`buildingService`) and the client pages receive the small result.
+ * The display view of SPL `/land/buildings/static` for the /buildings pages.
+ * Levels and recipes come from the shared mapping (`building-static.ts`);
+ * this adds what only these pages show: app ids and images, names instead of
+ * symbols, construction costs and blueprints. Pure, so the server maps once
+ * (`buildingService`) and the client pages receive the small result.
  *
- * All costs are resolved per affinity (read from the affinity's first biome)
- * and keyed by display name (`splSymbolNames`), so callers never special-case
- * an affinity: e.g. neutral Research simply has no magical resource and 0.2
- * Essence.
+ * All costs are resolved per affinity (read from the affinity's first biome
+ * SPL lists) and keyed by display name (`splSymbolNames`), so callers never
+ * special-case an affinity: e.g. neutral Research simply has no magical
+ * resource and 0.2 Essence.
  */
 
 /** Display name → amount, in API order. */
@@ -41,14 +45,7 @@ export type Recipe = {
   inputs: ResourceAmounts;
 };
 
-export type BuildingLevel = {
-  level: number;
-  constructionPp: number;
-  workerSlots: number;
-  maxQueueSize: number;
-  basePpCap: number;
-  /** Fraction off work-order PP (0.1 = 10% off). */
-  workOrderPpDiscount: number;
+export type BuildingLevel = BuildingLevelStats & {
   /** Display name of the blueprint consumed when building this level. */
   blueprint: string | null;
   /** Construction cost excluding PP and the blueprint, food included. */
@@ -84,23 +81,19 @@ export type BuildingCatalog = {
   blueprints: BlueprintItem[];
 };
 
-const definitionByShorthand = new Map<
-  string,
-  (typeof buildingDefinitions)[number]
->(buildingDefinitions.map((definition) => [definition.shorthand, definition]));
-
-function pickBiome<T extends { biome: string }>(
-  entries: T[],
-  affinityId: AffinityId
+/** The first entry SPL lists for one of the affinity's biomes. */
+function pickBiome<T>(
+  affinityId: AffinityId,
+  byBiome: (biome: string) => T | undefined
 ): T | undefined {
   const biomes: readonly string[] = affinities.find(
     (affinity) => affinity.id === affinityId
   )!.biomes;
-  return entries.find((entry) => biomes.includes(entry.biome));
-}
-
-function addAmount(target: ResourceAmounts, name: string, amount: number) {
-  target[name] = (target[name] ?? 0) + amount;
+  for (const biome of biomes) {
+    const entry = byBiome(biome);
+    if (entry !== undefined) return entry;
+  }
+  return undefined;
 }
 
 function perAffinity<T>(build: (affinityId: AffinityId) => T): PerAffinity<T> {
@@ -109,130 +102,120 @@ function perAffinity<T>(build: (affinityId: AffinityId) => T): PerAffinity<T> {
   ) as PerAffinity<T>;
 }
 
-/** Blueprint (and permit) symbols: the PB costs of a level that aren't a known token. */
-function blueprintSymbolOf(level: SplBuildingLevel): string | undefined {
-  return level.cost_per_biome[0]?.construction_cost.find(
-    (cost) => cost.type === "PB" && !(cost.symbol in splSymbolNames)
-  )?.symbol;
-}
-
-export function mapBuildingsStatic(data: SplBuildingStatic[]): BuildingCatalog {
+/**
+ * `base` is the shared mapping of the same `data`; pass it when it is already
+ * mapped (the server maps once for both views).
+ */
+export function mapBuildingCatalog(
+  data: SplBuildingStatic[],
+  base: BuildingStaticCatalog = mapBuildingStatic(data)
+): BuildingCatalog {
   // Buildings the app has no definition (id/image) for are skipped; the app's
   // own order is kept so the pages don't reshuffle when the API order changes.
-  const known = data
-    .flatMap((building) => {
-      const definition = definitionByShorthand.get(building.shorthand);
-      return definition ? [{ building, definition }] : [];
-    })
-    .sort(
-      (a, b) =>
-        buildingDefinitions.indexOf(a.definition) -
-        buildingDefinitions.indexOf(b.definition)
-    );
+  const known = buildingDefinitions.flatMap((definition) => {
+    const raw = data.find((entry) => entry.shorthand === definition.shorthand);
+    const building = base[definition.shorthand];
+    return raw && building ? [{ raw, building, definition }] : [];
+  });
 
   const blueprintTargets = new Map<
     string,
     { name: string; building: BuildingId; level: number }
   >();
   for (const { building, definition } of known) {
-    for (const level of building.levels) {
-      const symbol = blueprintSymbolOf(level);
-      if (symbol) {
-        blueprintTargets.set(symbol, {
-          name: `${definition.name} Blueprint (Level ${level.level})`,
+    for (const { level, blueprintSymbol } of building.levels) {
+      if (blueprintSymbol) {
+        blueprintTargets.set(blueprintSymbol, {
+          name: `${definition.name} Blueprint (Level ${level})`,
           building: definition.id,
-          level: level.level,
+          level,
         });
       }
     }
   }
   const nameOf = (symbol: string) =>
     blueprintTargets.get(symbol)?.name ?? splSymbolNames[symbol] ?? symbol;
-  const amountsOf = (tokens: SplBuildingTokenAmount[], skip?: string) => {
+  const amountsOf = (tokens: BuildingToken[], skip?: string) => {
     const amounts: ResourceAmounts = {};
     for (const token of tokens) {
-      if (token.symbol !== skip)
-        addAmount(amounts, nameOf(token.symbol), token.qty);
+      if (token.symbol === skip) continue;
+      const name = nameOf(token.symbol);
+      amounts[name] = (amounts[name] ?? 0) + token.qty;
     }
     return amounts;
   };
 
   const buildings: CatalogBuilding[] = known.map(
-    ({ building, definition }) => ({
+    ({ raw, building, definition }) => ({
       id: definition.id,
       name: building.name || definition.name,
       image: definition.image,
-      canSpecialize: building.can_specialize,
-      levels: [...building.levels]
-        .sort((a, b) => a.level - b.level)
-        .map((level) => {
-          const blueprintSymbol = blueprintSymbolOf(level);
-          return {
-            level: level.level,
-            constructionPp: level.construction_pp_required,
-            workerSlots: level.worker_slots,
-            maxQueueSize: level.max_queue_size,
-            basePpCap: level.total_base_pp_cap,
-            workOrderPpDiscount: Math.abs(level.work_order_pp_discount),
-            blueprint: blueprintSymbol ? nameOf(blueprintSymbol) : null,
-            constructionCosts: perAffinity((affinityId) => {
-              const cost = pickBiome(level.cost_per_biome, affinityId);
-              if (!cost) {
-                throw new Error(
-                  `No ${affinityId} construction cost for ${building.shorthand} level ${level.level}`
-                );
-              }
-              const [dec, ...rest] = Object.entries(
-                amountsOf(cost.construction_cost, blueprintSymbol)
+      canSpecialize: building.canSpecialize,
+      levels: building.levels.map((stats) => {
+        const level = raw.levels.find((entry) => entry.level === stats.level)!;
+        const blueprintSymbol = stats.blueprintSymbol ?? undefined;
+        return {
+          ...stats,
+          blueprint: blueprintSymbol ? nameOf(blueprintSymbol) : null,
+          constructionCosts: perAffinity((affinityId) => {
+            const cost = pickBiome(affinityId, (biome) =>
+              level.cost_per_biome.find((entry) => entry.biome === biome)
+            );
+            if (!cost) {
+              throw new Error(
+                `No ${affinityId} construction cost for ${building.shorthand} level ${level.level}`
               );
-              // DEC first, then food, then materials (the construction table order).
-              return Object.fromEntries([
-                ...(dec ? [dec] : []),
-                [
-                  nameOf(cost.food_symbol),
-                  level.construction_pp_required / CONSTRUCTION_PP_PER_FOOD,
-                ],
-                ...rest,
-              ]);
-            }),
-          };
-        }),
+            }
+            const [dec, ...rest] = Object.entries(
+              amountsOf(cost.construction_cost, blueprintSymbol)
+            );
+            // DEC first, then food, then materials (the construction table order).
+            return Object.fromEntries([
+              ...(dec ? [dec] : []),
+              [
+                nameOf(cost.food_symbol),
+                stats.constructionPp / CONSTRUCTION_PP_PER_FOOD,
+              ],
+              ...rest,
+            ]);
+          }),
+        };
+      }),
     })
   );
 
   const productionItems: ProductionItem[] = [];
   const blueprints: BlueprintItem[] = [];
   for (const { building, definition } of known) {
+    const recipesByAffinity = perAffinity(
+      (affinityId) =>
+        pickBiome(affinityId, (biome) => building.recipesByBiome[biome]) ?? []
+    );
     const seen = new Set<string>();
-    for (const level of [...building.levels].sort(
-      (a, b) => a.level - b.level
-    )) {
-      const recipesByAffinity = perAffinity(
-        (affinityId) =>
-          pickBiome(level.recipes_per_biome, affinityId)?.recipes ?? []
-      );
-      const outputs = new Set(
-        Object.values(recipesByAffinity).flatMap((recipes) =>
-          recipes.map((recipe) => recipe.output_symbol)
-        )
+    for (const { level } of building.levels) {
+      // Outputs this level unlocks, in affinity order.
+      const outputs = Object.values(recipesByAffinity).flatMap((recipes) =>
+        recipes
+          .filter((recipe) => recipe.unlocksAt === level)
+          .map((recipe) => recipe.symbol)
       );
       for (const output of outputs) {
         if (seen.has(output)) continue;
         seen.add(output);
         const recipes = perAffinity((affinityId) => {
-          const recipe: SplBuildingRecipe | undefined = recipesByAffinity[
+          const recipe: BuildingRecipe | undefined = recipesByAffinity[
             affinityId
-          ].find((entry) => entry.output_symbol === output);
+          ].find((entry) => entry.symbol === output);
           if (!recipe) {
             throw new Error(
               `No ${affinityId} recipe for ${output} in ${building.shorthand}`
             );
           }
           return {
-            pp: recipe.pp_required,
+            pp: recipe.ppRequired,
             food: {
-              name: nameOf(recipe.food_symbol),
-              amount: recipe.food_required,
+              name: nameOf(recipe.foodSymbol),
+              amount: recipe.foodPerUnit,
             },
             inputs: amountsOf(recipe.inputs),
           };
@@ -240,7 +223,7 @@ export function mapBuildingsStatic(data: SplBuildingStatic[]): BuildingCatalog {
         const item = {
           name: nameOf(output),
           building: definition.id,
-          unlocksAt: level.level,
+          unlocksAt: level,
           recipes,
         };
         const target = blueprintTargets.get(output);
@@ -279,13 +262,22 @@ export function findBlueprint(
   );
 }
 
+/** The building's level numbers from the API, lowest first. */
+export function levelNumbers(building: CatalogBuilding): number[] {
+  return building.levels.map((entry) => entry.level);
+}
+
+/** Default plot PP for the calculators: the building's lowest level base PP cap. */
+export function defaultPlotPp(building: CatalogBuilding): string {
+  return String(building.levels[0]?.basePpCap ?? 0);
+}
+
 /** Work-order PP discount of a building at a level (0 when unknown). */
 export function workOrderDiscount(
   building: CatalogBuilding,
   level: number
 ): number {
   return (
-    building.levels.find((entry) => entry.level === level)
-      ?.workOrderPpDiscount ?? 0
+    building.levels.find((entry) => entry.level === level)?.ppDiscount ?? 0
   );
 }

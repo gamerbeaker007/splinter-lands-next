@@ -76,7 +76,7 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   let totalBloodlinesBoostPP = 0;
 
   for (const deed of deeds) {
-    const player = deed.player!;
+    const player = deed.player;
     const regionUid = deed.region_uid!;
     const key = `${regionUid}-${player}`;
     const stats = JSON.parse(deed.stats?.toString() ?? "{}");

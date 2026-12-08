@@ -3,7 +3,7 @@ import {
   WorkerEligibilityResult,
   WorkerEligiblePlot,
 } from "@/types/landManager";
-import { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
+import { SplDeedsResponse } from "@/types/spl/deeds";
 
 /**
  * Splits plots that have room for more workers into powered eligible plots and
@@ -12,7 +12,7 @@ import { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
  * deed read.
  */
 export function computeWorkerEligibility(
-  regionData: RawRegionDataResponse | null
+  regionData: SplDeedsResponse | null
 ): WorkerEligibilityResult {
   if (!regionData || regionData.deeds.length === 0)
     return { eligible: [], unpoweredSkipped: [] };

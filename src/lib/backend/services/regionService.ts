@@ -54,16 +54,7 @@ export async function getRegionSummary(
 export async function getUniquePlayerCountFromBlob() {
   const blob = await getCachedRegionDataSSR();
 
-  const uniquePlayers = new Set<string>();
-
-  for (const deed of blob) {
-    const player = deed.player ?? deed.player ?? null;
-    if (player) {
-      uniquePlayers.add(player);
-    }
-  }
-
-  return uniquePlayers.size;
+  return new Set(blob.map((deed) => deed.player)).size;
 }
 
 export async function getActiveDeedCountByRegion(
@@ -265,7 +256,7 @@ export function calculateRegionTax(
     ensureTractBucket(region, tractNumber);
 
     if (resource === "TAX") {
-      const player = deed.player!;
+      const player = deed.player;
       const captureRate = deed.worksiteDetail?.captured_tax_rate ?? 0;
       if (worksiteType === "CASTLE") {
         region.castleOwner = {

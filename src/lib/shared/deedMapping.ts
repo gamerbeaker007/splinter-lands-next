@@ -1,9 +1,9 @@
 import { DeedComplete } from "@/types/deed";
-import { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
+import { SplDeedsResponse } from "@/types/spl/deeds";
 
 /** Joins each deed with its worksite and staking detail rows. */
 export function mapRegionDataToDeedComplete(
-  data: RawRegionDataResponse
+  data: SplDeedsResponse
 ): DeedComplete[] {
   if (Object.entries(data.deeds).length === 0) return [];
 

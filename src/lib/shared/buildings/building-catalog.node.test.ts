@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultPlotPp,
   findBlueprint,
   findCatalogBuilding,
-  mapBuildingsStatic,
+  levelNumbers,
+  mapBuildingCatalog,
 } from "@/lib/shared/buildings/building-catalog";
 import {
   affinities,
@@ -15,11 +17,11 @@ import type { SplBuildingsStaticResponse } from "@/types/spl/buildingsStatic";
 
 // Fixture: vapi /land/buildings/static (2026-12-01), trimmed to the first
 // biome of each affinity — the only ones the mapper reads.
-const catalog = mapBuildingsStatic(
+const catalog = mapBuildingCatalog(
   (buildingsStatic as SplBuildingsStaticResponse).data
 );
 
-describe("mapBuildingsStatic", () => {
+describe("mapBuildingCatalog", () => {
   it("maps every known building with five levels in the app's order", () => {
     expect(catalog.buildings.map((building) => building.id)).toEqual(
       buildingDefinitions.map((building) => building.id)
@@ -110,9 +112,14 @@ describe("mapBuildingsStatic", () => {
 
   it("maps work-order discounts and level limits", () => {
     const foundry = findCatalogBuilding(catalog, "foundry");
-    expect(foundry.levels.map((level) => level.workOrderPpDiscount)).toEqual([
+    expect(foundry.levels.map((level) => level.ppDiscount)).toEqual([
       0, 0.1, 0.2, 0.3, 0.5,
     ]);
+    expect(foundry.levels.map((level) => level.ppBoost)).toEqual([
+      0, 0, 0, 0, 0,
+    ]);
+    expect(levelNumbers(foundry)).toEqual([1, 2, 3, 4, 5]);
+    expect(defaultPlotPp(foundry)).toBe(String(foundry.levels[0].basePpCap));
     expect(foundry.levels.map((level) => level.workerSlots)).toEqual([
       10, 20, 30, 40, 50,
     ]);

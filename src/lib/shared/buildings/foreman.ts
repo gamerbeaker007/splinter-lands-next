@@ -4,7 +4,7 @@ import type { LandBoost } from "@/types/planner/domain";
 /**
  * Foremen (whitepaper "Foremen" → building level limits). A building only
  * uses base PP up to the lower of two caps:
- * - its level's cap (20k per level, `WorkOrderLevel.basePpCap`), and
+ * - its level's cap (20k per level, `BuildingLevelStats.basePpCap`), and
  * - its foreman's cap: 100k × CC / max CC of the card's foil (black foil
  *   always 100k). The best foreman counts; the others are ordinary workers.
  * Without a foreman the building's PP is 0. Foremen use a normal worker slot,

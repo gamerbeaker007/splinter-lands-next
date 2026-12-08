@@ -147,21 +147,6 @@ export interface SplBuildingCandidates {
   buildings: SplBuildingCandidate[];
 }
 
-/** The fields of `GET vapi /land/deeds/:plotId` the buildings views use. */
-export interface SplDeedSummary {
-  plot_id: number;
-  deed_uid: string;
-  player: string;
-  region_uid: string;
-  region_number: number;
-  tract_number: number;
-  plot_number: number;
-  /** Decides the recipes ("River", "Forest", ...). */
-  deed_type: string | null;
-  tax_rate: string | null;
-  building_type: string | null;
-}
-
 /** `GET vapi /land/resources/owned?player[&resource]` — regional resource balances. */
 export interface SplOwnedResource {
   region_uid: string;

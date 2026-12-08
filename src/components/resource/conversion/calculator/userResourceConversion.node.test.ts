@@ -49,6 +49,17 @@ describe("resource conversion", () => {
     expect(sell.dec).toBeCloseTo(TRADE_HUB_FEE);
   });
 
+  it("leaves unpriced resources out of the total instead of blocking it", () => {
+    const { buy, sell } = convert(
+      { WOOD: 2, CINDER: 50, RESEARCH: 3 },
+      ["WOOD", "CINDER", "RESEARCH"],
+      4,
+      { WOOD: 9, RESEARCH: 0, SPS: 2 }
+    );
+    expect(buy.dec).toBeCloseTo((2 * 9) / TRADE_HUB_FEE + 4);
+    expect(sell.dec).toBeCloseTo(2 * 9 * TRADE_HUB_FEE);
+  });
+
   it("does not display a zero total for missing AURA pricing", () => {
     const { buy, sell } = convert({ AURA: 10 }, ["AURA"], 0, { SPS: 2 });
     expect(buy).toEqual({ dec: null, sps: null });

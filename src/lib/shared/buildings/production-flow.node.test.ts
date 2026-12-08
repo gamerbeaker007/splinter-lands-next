@@ -5,11 +5,11 @@ import {
   getWorksitePlotDescription,
   sumBaseResources,
 } from "@/lib/shared/buildings/production-flow";
-import { mapBuildingsStatic } from "@/lib/shared/buildings/building-catalog";
+import { mapBuildingCatalog } from "@/lib/shared/buildings/building-catalog";
 import buildingsStatic from "@/lib/shared/fixtures/buildingsStatic.json";
 import type { SplBuildingsStaticResponse } from "@/types/spl/buildingsStatic";
 
-const catalog = mapBuildingsStatic(
+const catalog = mapBuildingCatalog(
   (buildingsStatic as SplBuildingsStaticResponse).data
 );
 

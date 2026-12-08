@@ -73,6 +73,7 @@ export function ResourceIconToggleGroup<T extends string>({
   onChange,
   label,
   grouped = false,
+  justifyContent = "center",
 }: {
   /** `image` overrides the icon looked up from `resource`. */
   options: readonly Option<T>[];
@@ -80,6 +81,8 @@ export function ResourceIconToggleGroup<T extends string>({
   onChange: (value: T[]) => void;
   label: string;
   grouped?: boolean;
+  /** Placement of the groups in their row. */
+  justifyContent?: "center" | "flex-start";
 }) {
   if (!grouped) {
     return (
@@ -95,7 +98,7 @@ export function ResourceIconToggleGroup<T extends string>({
   const groups = groupResources([...new Set(options.map((o) => o.resource))]);
 
   return (
-    <Box display="flex" flexWrap="wrap" gap={2} justifyContent="center">
+    <Box display="flex" flexWrap="wrap" gap={2} justifyContent={justifyContent}>
       {groups.map((group) => {
         const groupOptions = group.symbols.flatMap((symbol) =>
           options.filter((o) => o.resource === symbol)

@@ -6,7 +6,11 @@ import {
   levelInfo,
   type WorkOrderCatalog,
 } from "@/lib/shared/buildings/work-order-catalog";
-import { isOrderFinished } from "@/lib/shared/buildings/work-order-estimate";
+import {
+  hoursBetweenMs,
+  isOrderFinished,
+  MS_PER_HOUR,
+} from "@/lib/shared/buildings/work-order-estimate";
 import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { getLandManagerProductionLink } from "@/lib/utils/deedUtil";
 import {
@@ -219,7 +223,7 @@ export default function BuildingTable({
             const freeHours =
               row.queueEndsAtMs === null
                 ? null
-                : Math.max(0, (row.queueEndsAtMs - nowMs) / 3_600_000);
+                : hoursBetweenMs(nowMs, row.queueEndsAtMs);
             const s = row.settings;
             const level = levelInfo(catalog[row.shorthand], row.level);
             const overCap =
@@ -323,9 +327,9 @@ export default function BuildingTable({
                         const finished = isOrderFinished(order, nowMs);
                         const running =
                           !finished && Date.parse(order.start_date) <= nowMs;
-                        const left = Math.max(
-                          0,
-                          (Date.parse(order.end_date) - nowMs) / 3_600_000
+                        const left = hoursBetweenMs(
+                          nowMs,
+                          Date.parse(order.end_date)
                         );
                         const mine = order.player === player;
                         return (
@@ -380,7 +384,7 @@ export default function BuildingTable({
                     <TableCell>
                       {row.orderReadyMs === null
                         ? "–"
-                        : formatHours((row.orderReadyMs - nowMs) / 3_600_000)}
+                        : formatHours((row.orderReadyMs - nowMs) / MS_PER_HOUR)}
                     </TableCell>
                   )}
                   <TableCell>{formatInt(row.speed)}</TableCell>

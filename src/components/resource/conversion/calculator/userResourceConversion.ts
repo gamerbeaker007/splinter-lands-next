@@ -3,7 +3,10 @@ import { Mode } from "@/types/mode";
 import { Prices } from "@/types/price";
 import { useMemo } from "react";
 
-/** Selected resources with an amount but no trade hub price. */
+/**
+ * Selected resources with an amount but no trade hub price. A price of 0
+ * (RESEARCH, which can't be traded) counts as none: it must not read as free.
+ */
 export function unpricedResources(
   resourcesInput: Record<string, number>,
   selectedResources: readonly string[],
@@ -11,7 +14,7 @@ export function unpricedResources(
 ): string[] {
   if (!prices) return [];
   return selectedResources.filter(
-    (res) => (resourcesInput[res] ?? 0) !== 0 && !Number.isFinite(prices[res])
+    (res) => (resourcesInput[res] ?? 0) !== 0 && !((prices[res] ?? 0) > 0)
   );
 }
 
@@ -26,13 +29,20 @@ function conversionTotal(
   prices: Prices | null
 ): ConversionTotal {
   if (!prices) return { dec: null, sps: null };
-  // A missing price must not read as a free resource.
-  if (unpricedResources(resourcesInput, selectedResources, prices).length)
+  // Unpriced resources (Cinder, Research, crafted items, blueprints) are left
+  // out of the total; the calculator names them. A selection with nothing
+  // priced has no total rather than reading as free.
+  const unpriced = new Set(
+    unpricedResources(resourcesInput, selectedResources, prices)
+  );
+  const priced = selectedResources.filter(
+    (res) => !unpriced.has(res) && (resourcesInput[res] ?? 0) !== 0
+  );
+  if (unpriced.size > 0 && priced.length === 0 && decExtra === 0)
     return { dec: null, sps: null };
   const dec =
-    selectedResources.reduce(
-      (sum, res) =>
-        sum + calcDECPrice(mode, res, resourcesInput[res] || 0, prices),
+    priced.reduce(
+      (sum, res) => sum + calcDECPrice(mode, res, resourcesInput[res], prices),
       0
     ) + decExtra;
   return { dec, sps: dec / prices.SPS };

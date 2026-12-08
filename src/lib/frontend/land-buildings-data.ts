@@ -8,12 +8,12 @@ import { getSplSession } from "@/lib/frontend/splSession";
 import { mapRegionDataToDeedComplete } from "@/lib/shared/deedMapping";
 import type { RegionOption } from "@/lib/shared/regions/regionOptions";
 import type { DeedComplete } from "@/types/deed";
+import type { SplDeed } from "@/types/spl/deeds";
 import type {
   SplBuildingCandidate,
   SplBuildingCandidates,
   SplBuildingWorkOrders,
   SplCurrentBuilding,
-  SplDeedSummary,
   SplOwnedResource,
   SplWorkOrderHistory,
 } from "@/types/spl/buildingWorkOrders";
@@ -43,7 +43,7 @@ const buildingPlotCache = createBrowserCache<SplCurrentBuilding | null>(
 );
 const candidatesCache =
   createBrowserCache<SplBuildingCandidates>(WORK_ORDERS_TTL_MS);
-const deedCache = createBrowserCache<SplDeedSummary | null>(DEED_TTL_MS);
+const deedCache = createBrowserCache<SplDeed | null>(DEED_TTL_MS);
 /** Resources move with every harvest and order; short like the other live reads. */
 const ownedResourceCache = createBrowserCache<SplOwnedResource[]>(30_000);
 /** Claims only add to it; a page is re-read when the cache expires or on Refresh. */
@@ -68,7 +68,7 @@ export interface BuildingsPageData {
 
 export interface RunningOrdersData extends BuildingsPageData {
   /** Other players' buildings the player has an order on (finished or not). */
-  otherDeeds: SplDeedSummary[];
+  otherDeeds: SplDeed[];
 }
 
 export interface FindBuildingsData {
@@ -200,7 +200,7 @@ export async function getRunningOrdersData(
   return {
     ...own,
     plots: { ...own.plots, ...plots },
-    otherDeeds: deeds.filter((deed): deed is SplDeedSummary => deed !== null),
+    otherDeeds: deeds.filter((deed): deed is SplDeed => deed !== null),
     error: own.error ?? unreadError(otherPlotIds, plots),
   };
 }

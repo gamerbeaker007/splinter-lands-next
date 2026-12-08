@@ -4,8 +4,10 @@ import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
 import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
+  defaultPlotPp,
   findBlueprint,
   findCatalogBuilding,
+  levelNumbers,
   workOrderDiscount,
   type BuildingCatalog,
 } from "@/lib/shared/buildings/building-catalog";
@@ -58,7 +60,9 @@ export default function BlueprintProductionCalculator({
   const [blueprintLevel, setBlueprintLevel] = useState(1);
   const [affinityId, setAffinityId] = useState<AffinityId>("life");
   const [quantity, setQuantity] = useState("1");
-  const [plotPp, setPlotPp] = useState("20000");
+  const [plotPp, setPlotPp] = useState(() =>
+    defaultPlotPp(findCatalogBuilding(catalog, "runology-tower"))
+  );
 
   const tower = findCatalogBuilding(catalog, "runology-tower");
   const building = findCatalogBuilding(catalog, buildingId);
@@ -128,7 +132,7 @@ export default function BlueprintProductionCalculator({
               )}
               onChange={(event) => setTowerLevel(Number(event.target.value))}
             >
-              {[1, 2, 3, 4, 5].map((level) => (
+              {levelNumbers(tower).map((level) => (
                 <MenuItem key={level} value={level}>
                   <BuildingImageLabel
                     image={tower.image}
@@ -212,7 +216,7 @@ export default function BlueprintProductionCalculator({
                 setBlueprintLevel(Number(event.target.value))
               }
             >
-              {[1, 2, 3, 4, 5].map((level) => (
+              {levelNumbers(building).map((level) => (
                 <MenuItem key={level} value={level}>
                   <BuildingImageLabel
                     image="blueprint.png"

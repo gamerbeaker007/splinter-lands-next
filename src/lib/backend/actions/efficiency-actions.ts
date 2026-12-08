@@ -25,7 +25,7 @@ function aggregateStakingInfo(
   const seenPairs = new Set<string>();
 
   for (const deed of regionData) {
-    const player = deed.player!;
+    const player = deed.player;
     const regionUid = deed.region_uid!;
     const key = `${regionUid}-${player}`;
 

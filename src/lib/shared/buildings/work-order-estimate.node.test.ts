@@ -14,10 +14,8 @@ import {
   workOrderQtyForNet,
   WORK_ORDER_TIME_CRYSTAL_PP,
 } from "@/lib/shared/buildings/work-order-estimate";
-import {
-  mapWorkOrderCatalog,
-  recipesAtLevel,
-} from "@/lib/shared/buildings/work-order-catalog";
+import { mapBuildingStatic } from "@/lib/shared/buildings/building-static";
+import { recipesAtLevel } from "@/lib/shared/buildings/work-order-catalog";
 import {
   buildClaimWorkOrdersOp,
   buildPlaceWorkOrderOp,
@@ -72,7 +70,7 @@ const mill: SplBuildingStatic = {
 };
 
 describe("work order catalog", () => {
-  const catalog = mapWorkOrderCatalog([mill]);
+  const catalog = mapBuildingStatic([mill]);
 
   it("accumulates recipes by level and reads the discount as a positive fraction", () => {
     expect(
@@ -95,7 +93,7 @@ describe("work order catalog", () => {
 describe("work order estimate", () => {
   // Order 220 on SPL: 50 PIE (400 PP each) in a level 2 Mill (-10%) on a
   // 42,000 PP plot needed 18,000 PP and ran 25.7 minutes.
-  const catalog = mapWorkOrderCatalog([mill]);
+  const catalog = mapBuildingStatic([mill]);
   const pie = {
     ...recipesAtLevel(catalog.mill, "Tundra", 2)[0],
     ppRequired: 400,

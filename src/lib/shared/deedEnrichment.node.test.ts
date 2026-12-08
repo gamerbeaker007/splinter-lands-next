@@ -1,10 +1,5 @@
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { StakingDetail, WorksiteDetail } from "@/generated/prisma/client";
-import type {
-  DeedData,
-  RawDeed,
-  RawWorksiteDetail,
-} from "@/types/RawRegionDataResponse";
 import { toProductionRow } from "@/components/land-manager/production/productionTypes";
 import { filterDeeds, getPlotWorksiteType } from "@/lib/filters";
 import { DeedComplete } from "@/types/deed";
@@ -29,17 +24,6 @@ const deed = (worksite: Partial<WorksiteDetail>, extra = {}) =>
     stakingDetail: { total_base_pp_after_cap: 100_000 } as StakingDetail,
     ...extra,
   }) as DeedComplete;
-
-it("types SPL timestamps separately from database timestamps", () => {
-  expectTypeOf<RawDeed["created_date"]>().toEqualTypeOf<string | null>();
-  expectTypeOf<RawWorksiteDetail["projected_end"]>().toEqualTypeOf<
-    string | null
-  >();
-  expectTypeOf<DeedData["created_date"]>().toEqualTypeOf<
-    Date | string | null
-  >();
-  expectTypeOf<RawDeed["player"]>().toEqualTypeOf<string>();
-});
 
 describe("deed production enrichment", () => {
   it("prices the after-tax ore split using the planner's minimum case", async () => {

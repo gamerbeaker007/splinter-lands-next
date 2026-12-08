@@ -1,4 +1,4 @@
-import type { RawDeed } from "@/types/RawRegionDataResponse";
+import type { SplDeed } from "@/types/spl/deeds";
 import { getPlotWorksiteType } from "@/lib/filters";
 import { determineCardInfo, findCardElement } from "@/lib/utils/cardUtil";
 import { CardSetNameLandValid, editionMap } from "@/types/editions";
@@ -102,7 +102,7 @@ export function getLowestCardPriceList(
 }
 
 export function getLowestDeedPriceList(
-  deeds: RawDeed[]
+  deeds: SplDeed[]
 ): LowestDeedPriceEntry[] {
   const map = new Map<string, LowestDeedPriceEntry>();
   for (const deed of deeds) {

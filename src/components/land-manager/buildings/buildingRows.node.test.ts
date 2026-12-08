@@ -128,14 +128,12 @@ describe("rows from a deed (running orders)", () => {
     const row = rowFromDeed(
       {
         plot_id: 202,
-        deed_uid: "I-110",
         player: "cryptomancer",
         region_uid: "PR-PNW-1",
         region_number: 1,
         tract_number: 3,
         plot_number: 2,
         deed_type: "River",
-        tax_rate: "0.10",
         building_type: null,
       },
       { ...live, building_type: "mill" } as SplCurrentBuilding,

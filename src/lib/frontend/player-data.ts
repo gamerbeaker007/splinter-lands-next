@@ -40,7 +40,7 @@ import { PlayerLandCard } from "@/types/playerLandCard";
 import { PlayerOverview } from "@/types/playerOverview";
 import { PlaygroundData } from "@/types/playground";
 import { Prices } from "@/types/price";
-import { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
+import { SplDeedsResponse } from "@/types/spl/deeds";
 import { PlayerRegionDataType } from "@/types/resource";
 import { SplCardDetails } from "@/types/splCardDetails";
 import { SplPlayerCardCollection } from "@/types/splPlayerCardDetails";
@@ -63,7 +63,7 @@ import pLimit from "p-limit";
 const PLAYER_TTL_MS = 60_000;
 const SHARED_TTL_MS = 10 * 60_000;
 
-const deedsCache = createBrowserCache<RawRegionDataResponse>(PLAYER_TTL_MS);
+const deedsCache = createBrowserCache<SplDeedsResponse>(PLAYER_TTL_MS);
 const collectionCache =
   createBrowserCache<SplPlayerCardCollection[]>(PLAYER_TTL_MS);
 const stakedAssetsCache = createBrowserCache<StakedAssets>(PLAYER_TTL_MS);
@@ -81,9 +81,7 @@ const normalize = (player: string) => player.trim().toLowerCase();
 // ── Raw reads (memoized per tab) ─────────────────────────────────────────────
 
 /** `/land/deeds?player=` — the player's deeds with worksite / staking rows. */
-export function loadPlayerRegionRaw(
-  player: string
-): Promise<RawRegionDataResponse> {
+export function loadPlayerRegionRaw(player: string): Promise<SplDeedsResponse> {
   const p = normalize(player);
   return deedsCache(`${p}:deeds`, () => splBrowser.fetchRegionDataPlayer(p));
 }
@@ -250,10 +248,7 @@ export function enrichDeedsWithStakedAssets(
   return Promise.all(
     deeds.map(async (deed) => {
       try {
-        const stakedAssets = await loadStakedAssets(
-          deed.player ?? "",
-          deed.deed_uid
-        );
+        const stakedAssets = await loadStakedAssets(deed.player, deed.deed_uid);
         return { ...deed, stakedAssets };
       } catch (err) {
         console.error("Error enriching deed", deed.deed_uid, err);

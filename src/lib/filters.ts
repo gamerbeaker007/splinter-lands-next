@@ -1,6 +1,7 @@
 import { getBiomeModifiersFromStakingDetail } from "@/lib/utils/cardUtil";
 import { Deed, WorksiteDetail } from "@/generated/prisma/client";
 import { DeedComplete } from "@/types/deed";
+import type { SplDeed } from "@/types/spl/deeds";
 import { FilterInput } from "@/types/filters";
 import {
   titleModifiers,
@@ -97,7 +98,7 @@ export function getDeedWorksiteType(deed: {
  * without a building (not "Construction", not a building name).
  */
 export function getPlotWorksiteType(
-  deed: Pick<Deed, "structure_type" | "building_type">
+  deed: Pick<SplDeed, "structure_type" | "building_type">
 ): string | null {
   const structure = deed.structure_type;
   if (structure && !deed.building_type && KNOWN_WORKSITE_NAMES.has(structure))

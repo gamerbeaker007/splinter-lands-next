@@ -19,7 +19,7 @@ vi.mock("@/components/ui/graph/FullscreenPlotWrapper", () => ({
 }));
 
 import { useResourceChartSelection } from "@/components/resource/ResourceChartFilter";
-import { ResourceFactorChart } from "@/components/resource/conversion/factor/ResourceFactorChart";
+import { ResourceFactorChart } from "@/components/resource/history/ResourceFactorChart";
 import TradeHubVolumeChart from "@/components/resource/trade-hub/TradeHubVolumeChart";
 import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { computeTradeHubDaily } from "@/lib/shared/tradeHubHistoryPeriod";

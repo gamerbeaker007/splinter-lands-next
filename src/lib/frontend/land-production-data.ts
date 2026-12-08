@@ -74,7 +74,7 @@ import {
   WorkerEligiblePlot,
   WorkerPlanPlotCard,
 } from "@/types/landManager";
-import type { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
+import type { SplDeedsResponse } from "@/types/spl/deeds";
 import type { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import type { StakedAssets } from "@/types/stakedAssets";
 import type { RegionTax } from "@/types/regionTax";
@@ -114,13 +114,13 @@ function memo<T>(
 // ── Deeds ─────────────────────────────────────────────────────────────────
 
 const DEEDS_TTL_MS = 15_000;
-const deedsCache = createBrowserCache<RawRegionDataResponse>(DEEDS_TTL_MS);
+const deedsCache = createBrowserCache<SplDeedsResponse>(DEEDS_TTL_MS);
 
 /** The logged-in player's raw deed data (`/land/deeds?player=`). */
 export function loadPlayerDeeds(
   player: string,
   fresh = false
-): Promise<RawRegionDataResponse> {
+): Promise<SplDeedsResponse> {
   return memo(deedsCache, `${player}:deeds|`, fresh, () =>
     splBrowser.fetchRegionDataPlayer(player)
   );

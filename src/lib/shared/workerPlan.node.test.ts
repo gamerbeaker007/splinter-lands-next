@@ -18,9 +18,10 @@ import {
   SplMarketListingGrouped,
 } from "@/types/spl/marketListing";
 import { SplCardDetails } from "@/types/splCardDetails";
+import type { SplDeed } from "@/types/spl/deeds";
 import { describe, expect, it } from "vitest";
 
-function makePlot(index: number): WorkerEligiblePlot {
+function makeDeed(index: number): SplDeed {
   return {
     deed_uid: `plot-${index}`,
     map_name: "praetoria",
@@ -65,6 +66,12 @@ function makePlot(index: number): WorkerEligiblePlot {
     time_crystal_value: null,
     rarity_sort_value: null,
     is_construction: false,
+  };
+}
+
+function makePlot(index: number): WorkerEligiblePlot {
+  return {
+    ...makeDeed(index),
     buildingDetail: null,
     worksiteDetail: null,
     stakingDetail: null,
@@ -151,12 +158,7 @@ describe("worker plan batch size", () => {
 
   it("counts unpowered plots only when they otherwise have worker slots available", () => {
     const result = computeWorkerEligibility({
-      deeds: [makePlot(1), makePlot(2), makePlot(3)].map((plot) => ({
-        ...plot,
-        created_date: null,
-        unlock_date: null,
-        market_updated_date: null,
-      })),
+      deeds: [makeDeed(1), makeDeed(2), makeDeed(3)],
       building_details: [
         { deed_uid: "plot-2", building_type: "mill", building_level: 2 },
       ] as BuildingDetail[],

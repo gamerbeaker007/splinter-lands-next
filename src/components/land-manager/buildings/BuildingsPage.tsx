@@ -451,7 +451,9 @@ export default function BuildingsPage({
                   fontWeight: 600,
                 }}
               >
-                {unreadCount >= UNREAD_COUNT_PAGE ? "99+" : unreadCount}
+                {unreadCount >= UNREAD_COUNT_PAGE
+                  ? `${UNREAD_COUNT_PAGE - 1}+`
+                  : unreadCount}
               </Box>
             )}
           </ToggleButton>

@@ -4,7 +4,9 @@ import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
 import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
 import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
+  defaultPlotPp,
   findCatalogBuilding,
+  levelNumbers,
   workOrderDiscount,
   type BuildingCatalog,
 } from "@/lib/shared/buildings/building-catalog";
@@ -60,7 +62,9 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
   const [currentLevel, setCurrentLevel] = useState(1);
   const [targetLevel, setTargetLevel] = useState(mode === "upgrade" ? 2 : 1);
   const [quantity, setQuantity] = useState("1");
-  const [plotPp, setPlotPp] = useState("20000");
+  const [plotPp, setPlotPp] = useState(() =>
+    defaultPlotPp(findCatalogBuilding(catalog, buildingId))
+  );
 
   const building = findCatalogBuilding(catalog, buildingId);
   const affinity = affinities.find((item) => item.id === affinityId)!;
@@ -149,14 +153,16 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
                   if (targetLevel <= nextLevel) setTargetLevel(nextLevel + 1);
                 }}
               >
-                {[1, 2, 3, 4].map((level) => (
-                  <MenuItem key={level} value={level}>
-                    <BuildingImageLabel
-                      image={building.image}
-                      label={`Level ${level}`}
-                    />
-                  </MenuItem>
-                ))}
+                {levelNumbers(building)
+                  .slice(0, -1)
+                  .map((level) => (
+                    <MenuItem key={level} value={level}>
+                      <BuildingImageLabel
+                        image={building.image}
+                        label={`Level ${level}`}
+                      />
+                    </MenuItem>
+                  ))}
               </Select>
             </FormControl>
           )}
@@ -175,7 +181,7 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
               )}
               onChange={(event) => setTargetLevel(Number(event.target.value))}
             >
-              {[1, 2, 3, 4, 5]
+              {levelNumbers(building)
                 .filter(
                   (level) => mode === "construction" || level > currentLevel
                 )

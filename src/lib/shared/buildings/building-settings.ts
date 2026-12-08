@@ -14,6 +14,10 @@ export const BUILDING_HOURS_MIN = 24;
 /** One year. */
 export const BUILDING_HOURS_MAX = 8760;
 
+/** Form defaults for a building that has no settings yet. */
+export const BUILDING_RENT_PERCENT_DEFAULT = 5;
+export const BUILDING_HOURS_DEFAULT = 720;
+
 export interface BuildingSettingsInput {
   isRentable: boolean;
   /** In percent (5 = 5%), one decimal. */
@@ -22,6 +26,8 @@ export interface BuildingSettingsInput {
   maxItems: number;
   maxHours: number;
 }
+
+const ITEMS_RANGE = `${formatInt(BUILDING_ITEMS_MIN)} and ${formatInt(BUILDING_ITEMS_MAX)}`;
 
 const inRange = (value: number, min: number, max: number) =>
   Number.isFinite(value) && value >= min && value <= max;
@@ -34,10 +40,10 @@ export function buildingSettingsIssues(input: BuildingSettingsInput): string[] {
     issues.push(`Rent must be between 0 and ${BUILDING_RENT_PERCENT_MAX}%.`);
   }
   if (!inRange(input.maxItems, BUILDING_ITEMS_MIN, BUILDING_ITEMS_MAX)) {
-    issues.push("Max items must be between 1 and 100,000.");
+    issues.push(`Max items must be between ${ITEMS_RANGE}.`);
   }
   if (!inRange(input.minItems, BUILDING_ITEMS_MIN, BUILDING_ITEMS_MAX)) {
-    issues.push("Min items must be between 1 and 100,000.");
+    issues.push(`Min items must be between ${ITEMS_RANGE}.`);
   }
   if (input.minItems > input.maxItems) {
     issues.push("Min items can't be greater than max items.");
