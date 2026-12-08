@@ -458,68 +458,76 @@ export default function PlaceWorkOrderDialog({
                   : " Finished orders wait to be claimed.")}
             </Alert>
           )}
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            value={symbol}
-            disabled={tx.busy}
-            onChange={(_, next: string | null) => next && setSymbol(next)}
-            sx={{ flexWrap: "wrap", gap: 0.5 }}
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            alignItems="flex-start"
+            spacing={1}
           >
-            {items.map((r) => {
-              const reason = lockReason(r, recipes, target);
-              return (
-                <ToggleButton
-                  key={r.symbol}
-                  value={r.symbol}
-                  disabled={reason !== null}
-                  sx={{
-                    flexDirection: "column",
-                    textTransform: "none",
-                    minWidth: 84,
-                    gap: 0.25,
-                  }}
-                >
-                  <ItemIcon symbol={r.symbol} size={32} />
-                  <Typography variant="caption" lineHeight={1.1}>
-                    {resourceName(r.symbol)}
-                  </Typography>
-                  {reason && (
-                    <Typography variant="caption" fontSize={10}>
-                      {reason}
-                    </Typography>
-                  )}
-                </ToggleButton>
-              );
-            })}
-          </ToggleButtonGroup>
-          {blueprints.length > 0 && (
-            <BlueprintPicker
-              buildings={blueprintOptions(blueprints, targets, (r) =>
-                r.unlocksAt > target.level
-                  ? `needs ${building?.name ?? "building"} level ${r.unlocksAt}`
-                  : lockReason(r, recipes, target)
-              )}
-              value={
-                selectedBlueprint
-                  ? {
-                      building: selectedBlueprint.shorthand,
-                      level: selectedBlueprint.level,
-                    }
-                  : null
-              }
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={symbol}
               disabled={tx.busy}
-              onSelect={(choice) => {
-                const next = blueprints.find((r) => {
-                  const t = targets.get(r.symbol);
-                  return (
-                    t?.shorthand === choice.building && t.level === choice.level
-                  );
-                });
-                if (next) setSymbol(next.symbol);
-              }}
-            />
-          )}
+              onChange={(_, next: string | null) => next && setSymbol(next)}
+              sx={{ flexWrap: "wrap", gap: 0.5 }}
+            >
+              {items.map((r) => {
+                const reason = lockReason(r, recipes, target);
+                return (
+                  <ToggleButton
+                    key={r.symbol}
+                    value={r.symbol}
+                    disabled={reason !== null}
+                    sx={{
+                      flexDirection: "column",
+                      textTransform: "none",
+                      minWidth: 84,
+                      gap: 0.25,
+                    }}
+                  >
+                    <ItemIcon symbol={r.symbol} size={32} />
+                    <Typography variant="caption" lineHeight={1.1}>
+                      {resourceName(r.symbol)}
+                    </Typography>
+                    {reason && (
+                      <Typography variant="caption" fontSize={10}>
+                        {reason}
+                      </Typography>
+                    )}
+                  </ToggleButton>
+                );
+              })}
+            </ToggleButtonGroup>
+            {blueprints.length > 0 && (
+              <BlueprintPicker
+                label="Building"
+                buildings={blueprintOptions(blueprints, targets, (r) =>
+                  r.unlocksAt > target.level
+                    ? `needs ${building?.name ?? "building"} level ${r.unlocksAt}`
+                    : lockReason(r, recipes, target)
+                )}
+                value={
+                  selectedBlueprint
+                    ? {
+                        building: selectedBlueprint.shorthand,
+                        level: selectedBlueprint.level,
+                      }
+                    : null
+                }
+                disabled={tx.busy}
+                onSelect={(choice) => {
+                  const next = blueprints.find((r) => {
+                    const t = targets.get(r.symbol);
+                    return (
+                      t?.shorthand === choice.building &&
+                      t.level === choice.level
+                    );
+                  });
+                  if (next) setSymbol(next.symbol);
+                }}
+              />
+            )}
+          </Stack>
           <Stack direction="row" spacing={2}>
             <TextField
               size="small"

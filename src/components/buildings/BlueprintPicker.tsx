@@ -2,15 +2,9 @@
 
 import { useSyncedState } from "@/hooks/useSyncedState";
 import { buildingImageSrc } from "@/lib/shared/buildings/building-data";
-import {
-  Box,
-  MenuItem,
-  Stack,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-} from "@mui/material";
+import { blueprintIconUrl } from "@/lib/shared/resourceIcons";
+import { Box, MenuItem, Stack, TextField } from "@mui/material";
+import BuildingImageLabel from "./BuildingImageLabel";
 
 export interface BlueprintPickerBuilding {
   /** Identifies the building in `value` / `onSelect` (app id or shorthand). */
@@ -43,8 +37,8 @@ function BuildingIcon({ image }: { image: string }) {
 
 /**
  * Pick a blueprint by the building it constructs (dropdown) and the level
- * (toggle buttons). Choosing a building only shows its levels; clicking a
- * level selects the blueprint. `value` is the selected blueprint, if any.
+ * (dropdown). Choosing a building only shows its levels. `value` is the
+ * selected blueprint, if any.
  */
 export default function BlueprintPicker({
   buildings,
@@ -66,10 +60,6 @@ export default function BlueprintPicker({
   const building = buildings.find((entry) => entry.key === buildingKey);
   const selectedLevel =
     value && value.building === buildingKey ? value.level : null;
-  // Disabled buttons show no tooltip, so the reasons are listed below.
-  const locked = (building?.levels ?? []).filter(
-    (entry) => entry.disabledReason
-  );
 
   return (
     <Stack spacing={0.5}>
@@ -101,38 +91,53 @@ export default function BlueprintPicker({
             </MenuItem>
           ))}
         </TextField>
-        <ToggleButtonGroup
-          exclusive
+        <TextField
+          select
           size="small"
-          aria-label={`${building?.name ?? "Blueprint"} level`}
-          value={selectedLevel}
+          label="Level"
+          value={selectedLevel ?? ""}
           disabled={disabled || !building}
-          onChange={(_, level: number | null) => {
-            if (building && level !== null) {
-              onSelect({ building: building.key, level });
+          onChange={(event) => {
+            if (building) {
+              onSelect({
+                building: building.key,
+                level: Number(event.target.value),
+              });
             }
+          }}
+          sx={{ minWidth: 160 }}
+          slotProps={{
+            inputLabel: { shrink: true },
+            select: {
+              displayEmpty: true,
+              renderValue: () =>
+                selectedLevel === null ? (
+                  "Choose level"
+                ) : (
+                  <BuildingImageLabel
+                    image={blueprintIconUrl(selectedLevel)}
+                    label={`Level ${selectedLevel}`}
+                    size={28}
+                  />
+                ),
+            },
           }}
         >
           {(building?.levels ?? []).map(({ level, disabledReason }) => (
-            <ToggleButton
+            <MenuItem
               key={level}
               value={level}
               disabled={Boolean(disabledReason)}
-              aria-label={`Level ${level}`}
-              sx={{ minWidth: 40 }}
             >
-              L{level}
-            </ToggleButton>
+              <BuildingImageLabel
+                image={blueprintIconUrl(level)}
+                label={`Level ${level}`}
+                size={28}
+              />
+            </MenuItem>
           ))}
-        </ToggleButtonGroup>
+        </TextField>
       </Stack>
-      {locked.length > 0 && (
-        <Typography variant="caption" color="text.secondary">
-          {locked
-            .map((entry) => `L${entry.level}: ${entry.disabledReason}`)
-            .join(" · ")}
-        </Typography>
-      )}
     </Stack>
   );
 }

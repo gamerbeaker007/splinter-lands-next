@@ -2,7 +2,6 @@
 
 import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
 import BuildingLevelInfo from "@/components/buildings/BuildingLevelInfo";
-import BuildingToggleGroup from "@/components/buildings/BuildingToggleGroup";
 import {
   defaultPlotPp,
   findBlueprint,
@@ -13,11 +12,13 @@ import {
 } from "@/lib/shared/buildings/building-catalog";
 import {
   affinities,
+  buildingDefinitions,
   productionImages,
   resourceImages,
   type AffinityId,
   type BuildingId,
 } from "@/lib/shared/buildings/building-data";
+import { blueprintIconUrl } from "@/lib/shared/resourceIcons";
 import {
   Alert,
   Box,
@@ -68,6 +69,7 @@ export default function BlueprintProductionCalculator({
   const building = findCatalogBuilding(catalog, buildingId);
   const affinity = affinities.find((item) => item.id === affinityId)!;
   const blueprint = findBlueprint(catalog, buildingId, blueprintLevel);
+  const blueprintIcon = blueprintIconUrl(blueprintLevel);
   const count = Number(quantity);
   const validCount = Number.isSafeInteger(count) && count > 0;
   const plotRate = Number(plotPp);
@@ -195,11 +197,32 @@ export default function BlueprintProductionCalculator({
           gridTemplateColumns={{ xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }}
           gap={2}
         >
-          <BuildingToggleGroup
-            label="Blueprint for"
-            value={buildingId}
-            onChange={setBuildingId}
-          />
+          <FormControl fullWidth>
+            <InputLabel id="blueprint-building-label">Blueprint for</InputLabel>
+            <Select
+              labelId="blueprint-building-label"
+              label="Blueprint for"
+              value={buildingId}
+              renderValue={() => (
+                <BuildingImageLabel
+                  image={building.image}
+                  label={building.name}
+                />
+              )}
+              onChange={(event) =>
+                setBuildingId(event.target.value as BuildingId)
+              }
+            >
+              {buildingDefinitions.map((option) => (
+                <MenuItem key={option.id} value={option.id}>
+                  <BuildingImageLabel
+                    image={option.image}
+                    label={option.name}
+                  />
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
           <FormControl fullWidth>
             <InputLabel id="blueprint-level-label">Blueprint level</InputLabel>
             <Select
@@ -208,7 +231,7 @@ export default function BlueprintProductionCalculator({
               value={blueprintLevel}
               renderValue={() => (
                 <BuildingImageLabel
-                  image="blueprint.png"
+                  image={blueprintIcon}
                   label={`Level ${blueprintLevel}`}
                 />
               )}
@@ -219,7 +242,7 @@ export default function BlueprintProductionCalculator({
               {levelNumbers(building).map((level) => (
                 <MenuItem key={level} value={level}>
                   <BuildingImageLabel
-                    image="blueprint.png"
+                    image={blueprintIconUrl(level)}
                     label={`Level ${level}`}
                   />
                 </MenuItem>
@@ -254,7 +277,7 @@ export default function BlueprintProductionCalculator({
         </Typography>
         <Box display="flex" alignItems="center" justifyContent="space-between">
           <BuildingImageLabel
-            image="blueprint.png"
+            image={blueprintIcon}
             label={
               blueprint?.name ??
               `${building.name} Blueprint (Level ${blueprintLevel})`

@@ -13,12 +13,12 @@ import {
 import {
   affinities,
   buildingImageSrc,
-  buildingImages,
   productionImages,
   resourceImages,
   type AffinityId,
   type BuildingId,
 } from "@/lib/shared/buildings/building-data";
+import { blueprintIconUrl } from "@/lib/shared/resourceIcons";
 import {
   Alert,
   Box,
@@ -74,7 +74,7 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
   const validPlotRate = Number.isFinite(plotRate) && plotRate > 0;
   const firstLevel = mode === "construction" ? 1 : currentLevel + 1;
   const totals = new Map<string, number>([["Production Points (PP)", 0]]);
-  const blueprints: string[] = [];
+  const blueprints: { symbol: string; level: number; label: string }[] = [];
 
   if (validCount && targetLevel >= firstLevel) {
     for (const level of building.levels) {
@@ -88,7 +88,13 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
       )) {
         totals.set(name, (totals.get(name) ?? 0) + amount * count);
       }
-      if (level.blueprint) blueprints.push(level.blueprint);
+      if (level.blueprint && level.blueprintSymbol) {
+        blueprints.push({
+          symbol: level.blueprintSymbol,
+          level: level.level,
+          label: level.blueprint,
+        });
+      }
     }
   }
 
@@ -337,15 +343,15 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
                   </Typography>
                   {blueprints.map((blueprint) => (
                     <Box
-                      key={blueprint}
+                      key={blueprint.symbol}
                       display="flex"
                       justifyContent="space-between"
                       alignItems="center"
                       gap={2}
                     >
                       <BuildingImageLabel
-                        image={buildingImages[buildingId]}
-                        label={blueprint}
+                        image={blueprintIconUrl(blueprint.level)}
+                        label={blueprint.label}
                       />
                       <Typography fontWeight="bold">
                         {formatNumber(count)}
