@@ -1,12 +1,27 @@
 -- AlterTable
 ALTER TABLE "resource_tracking" ADD COLUMN     "costs_per_hour" JSONB;
 
--- Historical total_supply values contain regional balances only. The new
--- breakdown is nullable so those snapshots retain their original meaning.
+-- resource_supply stores the regional and pool balance separately; the total
+-- is their sum and is no longer stored. Until now the worker stored only the
+-- regional balance (the resource leaderboard sum) in total_supply; the pool
+-- balance of that day is the trade hub's resource_quantity. RESEARCH and AURA
+-- have no pool: in_lp is 0, as the worker stores it.
 ALTER TABLE "resource_supply"
-  ALTER COLUMN "total_supply" TYPE DECIMAL(65,30),
-  ADD COLUMN "in_region" DECIMAL(65,30),
-  ADD COLUMN "in_lp" DECIMAL(65,30);
+  ADD COLUMN "in_region" DECIMAL(65,3),
+  ADD COLUMN "in_lp" DECIMAL(65,3);
+
+UPDATE "resource_supply" s
+SET "in_region" = s."total_supply",
+    "in_lp" = COALESCE(
+      (SELECT h."resource_quantity"::DECIMAL(65,3)
+       FROM "resource_hub_metrics" h
+       WHERE h."date" = s."date" AND h."token_symbol" = s."resource"),
+      0);
+
+ALTER TABLE "resource_supply"
+  ALTER COLUMN "in_region" SET NOT NULL,
+  ALTER COLUMN "in_lp" SET NOT NULL,
+  DROP COLUMN "total_supply";
 
 -- AlterTable
 -- The per-resource DEC columns are replaced by the dec_resources JSON. The

@@ -15,10 +15,7 @@ const ITEMS: [string, string][] = [
     "Total supply",
     "Measured once a day: all resources in regions plus the trade hub pools, as reported by Splinterlands.",
   ],
-  [
-    "Net change",
-    "Measured: today's total supply minus yesterday's. This is the most reliable number on the page.",
-  ],
+  ["Net change", "Measured: today's total supply minus yesterday's."],
   [
     "Produced daily",
     "Estimate: the hourly output of all worksites at the daily snapshot × 24. Resources only enter the supply once they are harvested.",

@@ -38,7 +38,6 @@ async function fetchLegacySupply() {
           resource,
           in_region: inRegion,
           in_lp: inLp,
-          total_supply: inRegion.plus(inLp),
         };
       })
     )
@@ -58,7 +57,6 @@ export async function computeAndStoreTotalSupply(today: Date) {
         resource: row.symbol,
         in_region: inRegion,
         in_lp: inLp,
-        total_supply: inRegion.plus(inLp),
       };
     });
   } catch (error) {

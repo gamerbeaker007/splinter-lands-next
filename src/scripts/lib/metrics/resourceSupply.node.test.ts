@@ -40,9 +40,8 @@ describe("resource supply ingestion", () => {
     expect(fetchLandResourcesPools).not.toHaveBeenCalled();
     const calls = vi.mocked(prisma.resourceSupply.upsert).mock.calls;
     expect(calls).toHaveLength(2);
-    expect(calls[0][0].create.in_region?.toString()).toBe("1.234");
-    expect(calls[0][0].create.in_lp?.toString()).toBe("0.567");
-    expect(calls[0][0].create.total_supply.toString()).toBe("1.801");
+    expect(calls[0][0].create.in_region.toString()).toBe("1.234");
+    expect(calls[0][0].create.in_lp.toString()).toBe("0.567");
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 
@@ -64,9 +63,8 @@ describe("resource supply ingestion", () => {
       vi.mocked(fetchResourceSupply).mock.calls.map(([name]) => name)
     ).toEqual(["GRAIN", "RESEARCH", "AURA"]);
     const row = vi.mocked(prisma.resourceSupply.upsert).mock.calls[0][0].create;
-    expect(row.in_region?.toString()).toBe("1.25");
-    expect(row.in_lp?.toString()).toBe("0.5");
-    expect(row.total_supply.toString()).toBe("1.75");
+    expect(row.in_region.toString()).toBe("1.25");
+    expect(row.in_lp.toString()).toBe("0.5");
   });
 
   it("does not fall back or write for an invalid response", async () => {

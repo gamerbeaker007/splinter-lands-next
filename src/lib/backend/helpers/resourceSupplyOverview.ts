@@ -1,8 +1,4 @@
-import {
-  ResourceHubMetrics,
-  ResourceSupply,
-  ResourceTracking,
-} from "@/generated/prisma/client";
+import { ResourceSupply, ResourceTracking } from "@/generated/prisma/client";
 import { resourceRank } from "@/lib/shared/resourceGroups";
 import { ORE_RESOURCES, PRODUCING_RESOURCES } from "@/lib/shared/statics";
 import {
@@ -19,12 +15,7 @@ const ORE_SET = new Set([ORE, ...ORE_RESOURCES]);
 // TAX rows are left out so nothing is counted twice.
 const WORKSITE_SET = new Set(PRODUCING_RESOURCES);
 
-type Snapshot = {
-  region: number;
-  lp: number | null;
-  /** From /land/resources/supply; legacy leaderboard rows are not comparable. */
-  measured: boolean;
-};
+type Snapshot = { region: number; lp: number };
 
 type DayInput = {
   supply: Map<string, Snapshot>;
@@ -70,19 +61,13 @@ function costsOf(row: ResourceTracking): Record<string, number> {
 
 function buildDay(
   supply: ResourceSupply[],
-  tracking: ResourceTracking[],
-  tradeHub: ResourceHubMetrics[]
+  tracking: ResourceTracking[]
 ): DayInput {
-  const hub = new Map(
-    tradeHub.map((t) => [t.token_symbol, Number(t.resource_quantity)])
-  );
   const snapshots = new Map<string, Snapshot>();
   for (const s of supply) {
-    const measured = s.in_region !== null;
     snapshots.set(s.resource, {
-      region: Number(s.in_region ?? s.total_supply),
-      lp: s.in_lp !== null ? Number(s.in_lp) : (hub.get(s.resource) ?? null),
-      measured,
+      region: Number(s.in_region),
+      lp: Number(s.in_lp),
     });
   }
 
@@ -90,12 +75,11 @@ function buildDay(
   const ores = ORE_RESOURCES.map((ore) => snapshots.get(ore)).filter(
     (s): s is Snapshot => s !== undefined
   );
-  if (ores.length > 0) {
+  // The group needs every ore: days before the ores existed hold only IRON.
+  if (ores.length === ORE_RESOURCES.length) {
     snapshots.set(ORE, {
       region: ores.reduce((acc, s) => acc + s.region, 0),
-      lp: ores.reduce((acc, s) => acc + (s.lp ?? 0), 0),
-      measured:
-        ores.length === ORE_RESOURCES.length && ores.every((s) => s.measured),
+      lp: ores.reduce((acc, s) => acc + s.lp, 0),
     });
   }
 
@@ -127,8 +111,7 @@ function mean(values: (number | null | undefined)[]): number | null {
   return present.reduce((acc, v) => acc + v, 0) / present.length;
 }
 
-const totalOf = (s: Snapshot | undefined) =>
-  s ? s.region + (s.lp ?? 0) : null;
+const totalOf = (s: Snapshot | undefined) => (s ? s.region + s.lp : null);
 
 function orderResources(symbols: Set<string>): string[] {
   return [...symbols].sort(
@@ -147,8 +130,7 @@ function orderResources(symbols: Set<string>): string[] {
  */
 export function computeResourceSupplyHistory(
   supply: ResourceSupply[],
-  tracking: ResourceTracking[],
-  tradeHub: ResourceHubMetrics[]
+  tracking: ResourceTracking[]
 ): ResourceSupplyOverview[] {
   const group = <T extends { date: Date }>(rows: T[]) => {
     const map = new Map<string, T[]>();
@@ -160,17 +142,12 @@ export function computeResourceSupplyHistory(
   };
   const supplyByDay = group(supply);
   const trackingByDay = group(tracking);
-  const hubByDay = group(tradeHub);
 
   const dates = [...supplyByDay.keys()].sort();
   const days = new Map(
     dates.map((date) => [
       date,
-      buildDay(
-        supplyByDay.get(date) ?? [],
-        trackingByDay.get(date) ?? [],
-        hubByDay.get(date) ?? []
-      ),
+      buildDay(supplyByDay.get(date) ?? [], trackingByDay.get(date) ?? []),
     ])
   );
 
@@ -189,9 +166,10 @@ export function computeResourceSupplyHistory(
       const flows = kind === "worksite" || kind === "ore_group";
       const snap = today.supply.get(symbol);
       const prevSnap = prev?.supply.get(symbol);
-      const comparable = !!snap?.measured && !!prevSnap?.measured;
       const total = totalOf(snap);
-      const net_change = comparable ? total! - totalOf(prevSnap)! : null;
+      const prevTotal = totalOf(prevSnap);
+      const net_change =
+        total !== null && prevTotal !== null ? total - prevTotal : null;
 
       const production = flows ? (today.production.get(symbol) ?? null) : null;
       const worksiteConsume = flows ? (today.consumed.get(symbol) ?? 0) : null;

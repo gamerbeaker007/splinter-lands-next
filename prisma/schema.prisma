@@ -31,9 +31,8 @@ model Active {
 model ResourceSupply {
   date         DateTime @db.Date
   resource     String
-  total_supply Decimal  @db.Decimal(65, 30)
-  in_region    Decimal? @db.Decimal(65, 30)
-  in_lp        Decimal? @db.Decimal(65, 30)
+  in_region Decimal  @db.Decimal(65, 3)
+  in_lp     Decimal  @db.Decimal(65, 3)
 
   @@id([date, resource])
   @@map("resource_supply")
