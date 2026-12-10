@@ -29,6 +29,7 @@ import {
   buildingStakeIssues,
   borrowedCardRestriction,
   effectiveBuildingPp,
+  isBuildingUnderConstruction,
   projectWorkOrderPp,
 } from "@/lib/shared/buildings/building-staking-rules";
 import { getDecBalance } from "@/lib/frontend/land-data";
@@ -272,6 +273,7 @@ export default function ConfigurePanel({
   const building = buildingProp || isFinishedBuilding(deed);
   // Also while a building is constructed or removed again (SPL's rules).
   const buildingRules = building || buildingRulesApply(deed);
+  const readBuildingQueue = buildingRules && !isBuildingUnderConstruction(deed);
   // Buildings offer every slot the API allows (up to 50), shown 5 per row.
   const slotCount = building
     ? Math.max(
@@ -287,7 +289,7 @@ export default function ConfigurePanel({
     loading,
     error,
   } = useAsyncData(
-    `${deed.deed_uid}|${deed.region_number}|${reloadKey}|${buildingRules}`,
+    `${deed.deed_uid}|${deed.region_number}|${reloadKey}|${buildingRules}|${readBuildingQueue}`,
     async () => {
       const [plotData, regionData, decBalance, liveBuilding] =
         await Promise.all([
@@ -297,7 +299,7 @@ export default function ConfigurePanel({
           buildingRules
             ? getDecBalance(username).catch(() => null)
             : Promise.resolve(null),
-          buildingRules
+          readBuildingQueue
             ? getLiveBuildingPlot(deed.plot_id)
             : Promise.resolve(null),
         ]);

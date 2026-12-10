@@ -596,6 +596,23 @@ export function buildUpdateWorksiteOp(
   });
 }
 
+/** Spend Time Crystals on an active building construction (`update_worksite`). */
+export function buildSpeedUpConstructionOp(
+  username: string,
+  regionUid: string,
+  deedUid: string,
+  projectId: number,
+  timeCrystals: number
+): [string, object] {
+  return customJsonOp(username, {
+    op: "update_worksite",
+    region_uid: regionUid,
+    deed_uids: [deedUid],
+    time_crystals: timeCrystals,
+    project_id: projectId,
+  });
+}
+
 /**
  * Cancel one or more active rental listings. Uses POSTING key.
  * `marketIds` — the market listing IDs of the cards to cancel.

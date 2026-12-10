@@ -13,7 +13,9 @@ import {
   rowFromDeed,
   sortBuildingRows,
   targetFromRow,
+  toBuildingRow,
 } from "./buildingRows";
+import type { DeedComplete } from "@/types/deed";
 
 // cryptomancer's level 2 mill on QA (candidate for 100 BREAD).
 const candidate: SplBuildingCandidate = {
@@ -68,6 +70,25 @@ const ctx = (player: string, timeCrystalPp = 10000) => ({
   nowMs: NOW,
   timeCrystalPp,
 });
+
+const deed = (patch: Partial<DeedComplete>) =>
+  ({
+    plot_id: 1,
+    player: "envy2823",
+    region_uid: "PR-PNW-1",
+    region_number: 1,
+    tract_number: 1,
+    plot_number: 1,
+    deed_type: "River",
+    buildingDetail: {
+      building_type: "mill",
+      building_level: 1,
+      is_construction: false,
+    },
+    worksiteDetail: null,
+    stakingDetail: null,
+    ...patch,
+  }) as unknown as DeedComplete;
 
 describe("rows from the item search", () => {
   it("rents another player's building with the live settings and queue", () => {
@@ -143,6 +164,87 @@ describe("rows from a deed (running orders)", () => {
     expect(row.ppPerHour).toBe(31434.636);
     expect(row.foodDiscount).toBeNull();
     expect(targetFromRow(row).foodDiscount).toBeNull();
+  });
+
+  describe("rows from own buildings", () => {
+    it("uses the building construction projection when there is no worksite", () => {
+      const building = deed({
+        buildingDetail: {
+          ...deed({}).buildingDetail!,
+          is_construction: true,
+        },
+      });
+      const construction = {
+        building_type: "mill",
+        project_type: "building_mill_construction_1",
+        pp_required: 2500000,
+        pp_spent: 0,
+        pp_staked: 7200,
+        projected_end: "2026-12-21T19:36:04.200Z",
+        last_updated_date: "2026-12-07T08:22:45.000Z",
+        specialization: "LATHEMEAL",
+      };
+      const row = toBuildingRow(building, null, ctx("envy2823"), construction);
+      expect(row.constructionState).toBe("building");
+      expect(row.constructionEndsAtMs).toBe(
+        Date.parse(construction.projected_end)
+      );
+
+      const changed = toBuildingRow(building, null, ctx("envy2823"), {
+        ...construction,
+        projected_end: "2026-12-18T19:36:04.200Z",
+      });
+      expect(changed.constructionEndsAtMs).toBe(
+        Date.parse("2026-12-18T19:36:04.200Z")
+      );
+    });
+
+    it("does not mistake missing construction progress for a completed project", () => {
+      const row = toBuildingRow(
+        deed({
+          buildingDetail: {
+            ...deed({}).buildingDetail!,
+            is_construction: true,
+          },
+        }),
+        null,
+        ctx("envy2823")
+      );
+      expect(row.constructionState).toBe("building");
+      expect(row.constructionEndsAtMs).toBeNull();
+    });
+
+    it("keeps an active construction with finish time", () => {
+      const row = toBuildingRow(
+        deed({
+          worksiteDetail: {
+            is_construction: true,
+            projected_end: "2026-12-04T07:30:00Z",
+            hours_to_completion: null,
+          } as unknown as DeedComplete["worksiteDetail"],
+        }),
+        null,
+        ctx("envy2823")
+      );
+      expect(row.constructionState).toBe("building");
+      expect(row.constructionEndsAtMs).toBe(Date.parse("2026-12-04T07:30:00Z"));
+    });
+
+    it("marks finished construction as ready to feed", () => {
+      const row = toBuildingRow(
+        deed({
+          worksiteDetail: {
+            is_construction: true,
+            projected_end: "2026-12-04T06:00:00Z",
+            hours_to_completion: null,
+          } as unknown as DeedComplete["worksiteDetail"],
+        }),
+        null,
+        ctx("envy2823")
+      );
+      expect(row.constructionState).toBe("readyToFeed");
+      expect(row.constructionEndsAtMs).toBeNull();
+    });
   });
 });
 

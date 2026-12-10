@@ -34,11 +34,6 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 
-type Props = {
-  catalog: BuildingCatalog;
-  mode: "construction" | "upgrade";
-};
-
 const formatNumber = (value: number) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
 
@@ -56,11 +51,15 @@ const formatDuration = (hours: number) => {
   return parts.length > 0 ? parts.join(" ") : "Less than 1m";
 };
 
-export default function BuildingCostCalculator({ catalog, mode }: Props) {
+export default function BuildingCostCalculator({
+  catalog,
+}: {
+  catalog: BuildingCatalog;
+}) {
   const [buildingId, setBuildingId] = useState<BuildingId>("mill");
   const [affinityId, setAffinityId] = useState<AffinityId>("life");
-  const [currentLevel, setCurrentLevel] = useState(1);
-  const [targetLevel, setTargetLevel] = useState(mode === "upgrade" ? 2 : 1);
+  const [currentLevel, setCurrentLevel] = useState<number | null>(null);
+  const [targetLevel, setTargetLevel] = useState(1);
   const [quantity, setQuantity] = useState("1");
   const [plotPp, setPlotPp] = useState(() =>
     defaultPlotPp(findCatalogBuilding(catalog, buildingId))
@@ -72,7 +71,7 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
   const validCount = Number.isSafeInteger(count) && count > 0;
   const plotRate = Number(plotPp);
   const validPlotRate = Number.isFinite(plotRate) && plotRate > 0;
-  const firstLevel = mode === "construction" ? 1 : currentLevel + 1;
+  const firstLevel = currentLevel === null ? 1 : currentLevel + 1;
   const totals = new Map<string, number>([["Production Points (PP)", 0]]);
   const blueprints: { symbol: string; level: number; label: string }[] = [];
 
@@ -103,26 +102,23 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
   const rows = allRows.filter(([, amount]) => amount > 0);
 
   const validTarget =
-    mode === "construction"
-      ? targetLevel >= 1 && targetLevel <= building.levels.length
-      : targetLevel > currentLevel && targetLevel <= building.levels.length;
+    targetLevel >= firstLevel && targetLevel <= building.levels.length;
 
   return (
     <Stack spacing={2}>
       <Typography variant="h4" component="h1">
-        {mode === "construction"
-          ? "Building construction costs"
-          : "Building level upgrade costs"}
+        Building construction and upgrade costs
       </Typography>
       <Typography color="text.secondary">
-        Enter the number of buildings and choose a target level to total the
-        Production Points and materials required.
+        Select None for a new building, or choose its current level to calculate
+        upgrades. Then choose a target level to total the Production Points and
+        materials required.
       </Typography>
 
       <Alert severity="info">
-        {mode === "construction"
-          ? "Construction is for a new building. It totals the costs from level 1 through your chosen target."
-          : "Level upgrades are for an existing building. They total only the levels after its current level through your chosen target."}
+        {currentLevel === null
+          ? "A current level of None calculates construction from level 1 through the target level."
+          : `Building upgrades from level ${currentLevel} total only the levels after the current level through the target.`}
       </Alert>
 
       <Paper variant="outlined" sx={{ p: 2 }}>
@@ -139,39 +135,49 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
             value={buildingId}
             onChange={setBuildingId}
           />
-          {mode === "upgrade" && (
-            <FormControl fullWidth>
-              <InputLabel id="current-level-label">Current level</InputLabel>
-              <Select
-                labelId="current-level-label"
-                label="Current level"
-                value={currentLevel}
-                renderValue={() => (
+          <FormControl fullWidth>
+            <InputLabel id="current-level-label">Current level</InputLabel>
+            <Select
+              labelId="current-level-label"
+              label="Current level"
+              value={currentLevel ?? "none"}
+              renderValue={() =>
+                currentLevel === null ? (
+                  "None"
+                ) : (
                   <BuildingImageLabel
                     image={building.image}
                     label={`Level ${currentLevel}`}
                     size={32}
                   />
-                )}
-                onChange={(event) => {
-                  const nextLevel = Number(event.target.value);
-                  setCurrentLevel(nextLevel);
-                  if (targetLevel <= nextLevel) setTargetLevel(nextLevel + 1);
-                }}
-              >
-                {levelNumbers(building)
-                  .slice(0, -1)
-                  .map((level) => (
-                    <MenuItem key={level} value={level}>
-                      <BuildingImageLabel
-                        image={building.image}
-                        label={`Level ${level}`}
-                      />
-                    </MenuItem>
-                  ))}
-              </Select>
-            </FormControl>
-          )}
+                )
+              }
+              onChange={(event) => {
+                const nextLevel =
+                  event.target.value === "none"
+                    ? null
+                    : Number(event.target.value);
+                setCurrentLevel(nextLevel);
+                if (nextLevel === null) {
+                  setTargetLevel(1);
+                } else if (targetLevel <= nextLevel) {
+                  setTargetLevel(nextLevel + 1);
+                }
+              }}
+            >
+              <MenuItem value="none">None</MenuItem>
+              {levelNumbers(building)
+                .slice(0, -1)
+                .map((level) => (
+                  <MenuItem key={level} value={level}>
+                    <BuildingImageLabel
+                      image={building.image}
+                      label={`Level ${level}`}
+                    />
+                  </MenuItem>
+                ))}
+            </Select>
+          </FormControl>
           <FormControl fullWidth>
             <InputLabel id="target-level-label">Target level</InputLabel>
             <Select
@@ -189,7 +195,7 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
             >
               {levelNumbers(building)
                 .filter(
-                  (level) => mode === "construction" || level > currentLevel
+                  (level) => currentLevel === null || level > currentLevel
                 )
                 .map((level) => (
                   <MenuItem key={level} value={level}>
@@ -240,7 +246,7 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
             helperText="Enter base PP per hour. Construction and level-up time use base plot PP, before card and plot bonuses."
           />
         </Box>
-        {mode === "upgrade" && (
+        {currentLevel !== null && (
           <BuildingLevelInfo
             level={building.levels[currentLevel - 1]}
             label="Current building"
@@ -277,7 +283,7 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
         this calculator adds only the levels being built.
       </Alert>
 
-      {mode === "upgrade" && (
+      {currentLevel !== null && (
         <Alert severity="info">
           Blueprint requirements are one blueprint for each level being upgraded
           to. Blueprint costs in Research are not included here.
@@ -289,14 +295,14 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
           <BuildingImageLabel
             image={building.image}
             label={
-              mode === "construction"
+              currentLevel === null
                 ? `${building.name} · new building to Level ${targetLevel}`
                 : `${building.name} · Level ${currentLevel} to Level ${targetLevel}`
             }
             size={76}
           />
           <Typography variant="subtitle1" fontWeight="bold">
-            {mode === "construction"
+            {currentLevel === null
               ? "Construction requirements"
               : "Upgrade requirements"}{" "}
             · × {validCount ? formatNumber(count) : "—"}
@@ -360,7 +366,7 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
                   ))}
                 </Box>
               )}
-              {mode === "upgrade" && validTarget && (
+              {currentLevel !== null && validTarget && (
                 <Box
                   sx={{
                     mt: 1,
@@ -417,7 +423,9 @@ export default function BuildingCostCalculator({ catalog, mode }: Props) {
       </Paper>
       <Paper variant="outlined" sx={{ p: 2, bgcolor: "action.hover" }}>
         <Typography variant="subtitle1" fontWeight="bold">
-          Estimated construction time
+          {currentLevel === null
+            ? "Estimated construction time"
+            : "Estimated upgrade time"}
         </Typography>
         <Typography variant="h5" color="primary.main" my={1}>
           {validTarget && validCount && validPlotRate

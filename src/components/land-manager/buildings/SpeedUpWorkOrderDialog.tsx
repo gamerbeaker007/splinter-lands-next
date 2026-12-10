@@ -2,6 +2,8 @@
 
 import { resourceName } from "@/components/resource/ResourceLabel";
 import { formatHours, formatInt, formatNumber } from "@/lib/formatters";
+import { useAsyncData } from "@/hooks/useAsyncData";
+import { getTimeCrystalBalance } from "@/lib/frontend/land-data";
 import {
   hoursBetweenMs,
   maxUsefulTimeCrystals,
@@ -49,14 +51,25 @@ export default function SpeedUpWorkOrderDialog({
   const [now] = useState(() => Date.now());
   const [orderId, setOrderId] = useState(row.ownOpenOrders[0]?.id ?? null);
   const [crystals, setCrystals] = useState(0);
+  const [checkingBalance, setCheckingBalance] = useState(false);
+  const [balanceError, setBalanceError] = useState<string | null>(null);
   const tx = useTxBroadcast(player, onDone);
+  const balance = useAsyncData(
+    `time-crystal-balance|${player}`,
+    () => getTimeCrystalBalance(player),
+    {
+      errorMessage: "Failed to load Time Crystal balance",
+      keepPreviousData: false,
+    }
+  );
 
   const order = row.ownOpenOrders.find((o) => o.id === orderId) ?? null;
   const index = order ? row.queue.indexOf(order) : -1;
   const ahead = index > 0 ? row.queue[index - 1] : null;
   const remainingPp = order ? remainingOrderPp(order, row.ppPerHour, now) : 0;
   const maxCrystals = maxUsefulTimeCrystals(remainingPp, row.timeCrystalPp);
-  const used = Math.min(maxCrystals, Math.max(0, Math.floor(crystals) || 0));
+  const maxSpend = Math.min(maxCrystals, Math.floor(balance.data ?? 0));
+  const used = Math.min(maxSpend, Math.max(0, Math.floor(crystals) || 0));
 
   const hoursLeft = order ? hoursBetweenMs(now, Date.parse(order.end_date)) : 0;
   const savedHours =
@@ -69,14 +82,35 @@ export default function SpeedUpWorkOrderDialog({
     : 0;
   const newHours = Math.max(floorHours, hoursLeft - savedHours);
 
-  const speedUp = () => {
-    if (!order || used <= 0) return;
-    return tx.run([
-      buildSpeedUpWorkOrderOp(player, {
-        workOrderId: order.id,
-        timeCrystals: used,
-      }),
-    ]);
+  const speedUp = async () => {
+    if (!order || used <= 0 || balance.data === undefined) return;
+    setCheckingBalance(true);
+    setBalanceError(null);
+    try {
+      const currentBalance = await getTimeCrystalBalance(player);
+      balance.mutate(currentBalance);
+      if (used > Math.floor(currentBalance)) {
+        setBalanceError(
+          `You have ${formatNumber(currentBalance)} Time Crystals, but selected ${used}.`
+        );
+        return;
+      }
+      const success = await tx.run([
+        buildSpeedUpWorkOrderOp(player, {
+          workOrderId: order.id,
+          timeCrystals: used,
+        }),
+      ]);
+      if (success) await balance.refetch({ silent: true });
+    } catch (error) {
+      setBalanceError(
+        `Could not verify your Time Crystal balance: ${
+          error instanceof Error ? error.message : "unknown error"
+        }`
+      );
+    } finally {
+      setCheckingBalance(false);
+    }
   };
 
   return (
@@ -132,15 +166,61 @@ export default function SpeedUpWorkOrderDialog({
               </ToggleButton>
             ))}
           </ToggleButtonGroup>
-          <TextField
-            size="small"
-            type="number"
-            label={`Time Crystals (max ${maxCrystals})`}
-            value={used}
-            disabled={tx.busy || !order}
-            onChange={(e) => setCrystals(Number(e.target.value))}
-            slotProps={{ htmlInput: { min: 0, max: maxCrystals } }}
-          />
+          <Stack direction="row" spacing={1} alignItems="flex-start">
+            <TextField
+              size="small"
+              type="number"
+              label={`Time Crystals (max ${maxSpend})`}
+              value={used}
+              disabled={
+                tx.busy ||
+                checkingBalance ||
+                !order ||
+                balance.loading ||
+                balance.data === undefined ||
+                balance.error !== null
+              }
+              onChange={(e) =>
+                setCrystals(
+                  Math.min(
+                    maxSpend,
+                    Math.max(0, Math.floor(Number(e.target.value) || 0))
+                  )
+                )
+              }
+              slotProps={{ htmlInput: { min: 0, max: maxSpend } }}
+              fullWidth
+            />
+            <Button
+              onClick={() => setCrystals(maxSpend)}
+              disabled={
+                tx.busy ||
+                checkingBalance ||
+                !order ||
+                maxSpend === 0 ||
+                balance.loading ||
+                balance.error !== null
+              }
+              sx={{ mt: 0.5 }}
+            >
+              Max
+            </Button>
+          </Stack>
+          {balance.data !== undefined && (
+            <Typography variant="caption" color="text.secondary">
+              Owned: {formatNumber(balance.data)} TC
+            </Typography>
+          )}
+          {balance.loading && (
+            <Typography variant="caption" color="text.secondary">
+              Checking Time Crystal balance…
+            </Typography>
+          )}
+          {(balance.error || balanceError) && (
+            <Typography variant="body2" color="error">
+              {balance.error ?? balanceError}
+            </Typography>
+          )}
           {order && (
             <Typography variant="body2" color="text.secondary">
               {formatInt(remainingPp)} PP left ({formatHours(hoursLeft)}).{" "}
@@ -163,9 +243,20 @@ export default function SpeedUpWorkOrderDialog({
           <Button
             variant="contained"
             onClick={speedUp}
-            disabled={tx.busy || !order || used <= 0}
+            disabled={
+              tx.busy ||
+              checkingBalance ||
+              !order ||
+              used <= 0 ||
+              balance.data === undefined ||
+              balance.error !== null
+            }
           >
-            {tx.busy ? "Sending…" : "Speed up"}
+            {checkingBalance
+              ? "Checking balance…"
+              : tx.busy
+                ? "Sending…"
+                : "Speed up"}
           </Button>
         )}
       </DialogActions>

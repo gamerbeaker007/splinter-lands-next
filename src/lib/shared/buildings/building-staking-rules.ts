@@ -44,6 +44,16 @@ export function buildingRulesApply(deed: {
   return !!deed.buildingDetail?.building_type;
 }
 
+export function isBuildingUnderConstruction(deed: {
+  buildingDetail: { is_construction?: boolean | null } | null;
+  worksiteDetail: { is_construction?: boolean | null } | null;
+}): boolean {
+  return (
+    deed.buildingDetail?.is_construction === true ||
+    deed.worksiteDetail?.is_construction === true
+  );
+}
+
 export interface QueuedOrderPp {
   player: string;
   start_date: string;

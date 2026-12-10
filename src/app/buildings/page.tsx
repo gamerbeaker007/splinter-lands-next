@@ -6,21 +6,16 @@ import Link from "next/link";
 
 const cards = [
   {
-    title: "Construction",
+    title: "Building upgrades",
     subtitle:
-      "Calculate the materials and Production Points for a new building.",
-    image: "mill.webp",
-    href: "/buildings/construction",
-  },
-  {
-    title: "Level upgrades",
-    subtitle: "Choose current and target levels to total upgrade requirements.",
+      "Calculate construction for new buildings or upgrades for existing ones.",
     image: "foundry.webp",
     href: "/buildings/upgrades",
   },
   {
     title: "Production costs",
-    subtitle: "Calculate ingredients for refined resources and crafted items.",
+    subtitle:
+      "Calculate work-order costs and Runology Tower blueprint production.",
     image: "artifice_assembly.webp",
     href: "/buildings/production",
   },
@@ -36,13 +31,6 @@ const cards = [
     subtitle: "See each worksite, what it produces, and where it can be built.",
     image: "farm.webp",
     href: "/buildings/worksites",
-  },
-  {
-    title: "Blueprints",
-    subtitle:
-      "Calculate the Production Points, food, and Research for blueprint orders.",
-    image: "blueprint.png",
-    href: "/buildings/blueprints",
   },
 ];
 

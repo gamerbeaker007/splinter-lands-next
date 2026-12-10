@@ -208,7 +208,7 @@ function FlowBranch({
                   >
                     {affinities.map((entry) => (
                       <MenuItem key={entry.id} value={entry.id}>
-                        {entry.name}
+                        {entry.name} ({entry.terrains})
                       </MenuItem>
                     ))}
                   </TextField>

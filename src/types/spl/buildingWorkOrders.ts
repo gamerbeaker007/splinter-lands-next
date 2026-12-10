@@ -96,12 +96,6 @@ export interface SplCurrentBuilding {
   work_orders: SplBuildingPlotOrder[];
 }
 
-/** `GET vapi /land/buildings/plot/:plotId`. */
-export interface SplBuildingPlot {
-  construction: unknown;
-  current_building: SplCurrentBuilding | null;
-}
-
 /**
  * `GET vapi /land/buildings/candidate` — a building that can make the asked
  * item and quantity: the player's own and other players' rentable ones. The

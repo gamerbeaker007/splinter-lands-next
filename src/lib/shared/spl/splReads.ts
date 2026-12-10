@@ -6,6 +6,7 @@ import type { SplDeed, SplDeedsResponse } from "@/types/spl/deeds";
 import type { RegionLiquidityInfo } from "@/types/regionLiquidityInfo";
 import type { SplDeedHarvestActionsResponse } from "@/types/deedHarvest";
 import type { SplDeedProjectsResponse } from "@/types/deedProjects";
+import type { SplBuildingPlot } from "@/types/spl/buildingConstruction";
 import type { SplBalance } from "@/types/spl/balance";
 import type { SplInventory } from "@/types/spl/inventory";
 import type {
@@ -21,7 +22,6 @@ import type {
 import type {
   SplBuildingCandidates,
   SplOwnedResource,
-  SplBuildingPlot,
   SplBuildingWorkOrders,
   SplWorkOrderHistory,
 } from "@/types/spl/buildingWorkOrders";
@@ -531,9 +531,16 @@ export function createSplReads(get: SplGet) {
     };
   }
 
-  async function fetchBuildingPlot(plotId: number): Promise<SplBuildingPlot> {
+  async function fetchBuildingPlot(
+    plotId: number,
+    construction = false
+  ): Promise<SplBuildingPlot> {
     const data = vapiData(
-      await get("vapi", SPL_VAPI.LAND_BUILDING_PLOT(plotId))
+      await get(
+        "vapi",
+        SPL_VAPI.LAND_BUILDING_PLOT(plotId),
+        construction ? { params: { construction: 1 } } : undefined
+      )
     ) as Partial<SplBuildingPlot> | undefined;
     if (!data) throw new Error(INVALID);
     const current = data.current_building ?? null;

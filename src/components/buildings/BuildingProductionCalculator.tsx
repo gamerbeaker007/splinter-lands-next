@@ -12,12 +12,14 @@ import {
 } from "@/lib/shared/buildings/building-catalog";
 import {
   affinities,
+  buildingDefinitions,
   buildingImageSrc,
   productionImages,
   resourceImages,
   type AffinityId,
   type BuildingId,
 } from "@/lib/shared/buildings/building-data";
+import { blueprintIconUrl } from "@/lib/shared/resourceIcons";
 import {
   Alert,
   Box,
@@ -61,6 +63,10 @@ export default function BuildingProductionCalculator({
   const [affinityId, setAffinityId] = useState<AffinityId>("life");
   const [buildingLevel, setBuildingLevel] = useState(1);
   const [productNames, setProductNames] = useState(["Lathemeal"]);
+  const [towerProduct, setTowerProduct] = useState<"research" | BuildingId>(
+    "research"
+  );
+  const [blueprintLevel, setBlueprintLevel] = useState(1);
   const [quantity, setQuantity] = useState("1");
   const [plotPp, setPlotPp] = useState(() =>
     defaultPlotPp(findCatalogBuilding(catalog, buildingId))
@@ -68,6 +74,29 @@ export default function BuildingProductionCalculator({
 
   const affinity = affinities.find((item) => item.id === affinityId)!;
   const building = findCatalogBuilding(catalog, buildingId);
+  const isRunologyTower = buildingId === "runology-tower";
+  const isBlueprintProduct = isRunologyTower && towerProduct !== "research";
+  const towerBlueprints = isBlueprintProduct
+    ? catalog.blueprints.filter((item) => item.target.building === towerProduct)
+    : [];
+  const blueprint = towerBlueprints.find(
+    (item) => item.target.level === blueprintLevel
+  );
+  const selectedBlueprint =
+    blueprint && blueprint.unlocksAt <= buildingLevel ? blueprint : undefined;
+  const hasUnlockedBlueprint = towerBlueprints.some(
+    (item) => item.unlocksAt <= buildingLevel
+  );
+  const blueprintTargets = buildingDefinitions.filter((definition) =>
+    catalog.blueprints.some((item) => item.target.building === definition.id)
+  );
+  const selectedBlueprintBuilding = buildingDefinitions.find(
+    (definition) => definition.id === towerProduct
+  );
+  const towerProductLabel =
+    towerProduct === "research"
+      ? "Research"
+      : `${selectedBlueprintBuilding?.name ?? "Building"} Blueprint`;
   const count = Number(quantity);
   const validCount = Number.isSafeInteger(count) && count > 0;
   const plotRate = Number(plotPp);
@@ -85,17 +114,30 @@ export default function BuildingProductionCalculator({
   const addRequirement = (label: string, amount: number) =>
     requirements.set(label, (requirements.get(label) ?? 0) + amount * count);
 
-  selectedProducts.forEach((product) => {
-    const recipe = product.recipes[affinityId];
-    addRequirement("Production Points (PP)", recipe.pp * (1 - discount));
-    addRequirement(recipe.food.name, recipe.food.amount);
-    for (const [name, amount] of Object.entries(recipe.inputs)) {
-      addRequirement(
-        name === recipe.food.name ? `${name} to produce ${product.name}` : name,
-        amount
-      );
+  if (isBlueprintProduct) {
+    if (selectedBlueprint) {
+      const recipe = selectedBlueprint.recipes[affinityId];
+      addRequirement("Production Points (PP)", recipe.pp * (1 - discount));
+      addRequirement(recipe.food.name, recipe.food.amount);
+      for (const [name, amount] of Object.entries(recipe.inputs)) {
+        addRequirement(name, amount);
+      }
     }
-  });
+  } else {
+    selectedProducts.forEach((product) => {
+      const recipe = product.recipes[affinityId];
+      addRequirement("Production Points (PP)", recipe.pp * (1 - discount));
+      addRequirement(recipe.food.name, recipe.food.amount);
+      for (const [name, amount] of Object.entries(recipe.inputs)) {
+        addRequirement(
+          name === recipe.food.name
+            ? `${name} to produce ${product.name}`
+            : name,
+          amount
+        );
+      }
+    });
+  }
   const totalPp = requirements.get("Production Points (PP)") ?? 0;
   const resourceImage = (name: string) => {
     if (name.startsWith("Grain")) return resourceImages.Grain;
@@ -117,8 +159,8 @@ export default function BuildingProductionCalculator({
         Building production costs
       </Typography>
       <Typography color="text.secondary">
-        Set building parameters, enter a work order, and review its resource
-        requirements and estimated production time.
+        Set building parameters to review work-order requirements and estimated
+        production time. The Runology Tower produces Research and blueprints.
       </Typography>
 
       <Paper variant="outlined" sx={{ p: 2 }}>
@@ -135,6 +177,12 @@ export default function BuildingProductionCalculator({
             value={buildingId}
             onChange={(nextBuilding) => {
               setBuildingId(nextBuilding);
+              setPlotPp(
+                defaultPlotPp(findCatalogBuilding(catalog, nextBuilding))
+              );
+              if (nextBuilding === "runology-tower") {
+                setTowerProduct("research");
+              }
               const firstProduct = productionItems.find(
                 (item) =>
                   item.building === nextBuilding &&
@@ -144,10 +192,14 @@ export default function BuildingProductionCalculator({
             }}
           />
           <FormControl fullWidth>
-            <InputLabel id="production-level-label">Building level</InputLabel>
+            <InputLabel id="production-level-label">
+              {isRunologyTower ? "Runology Tower level" : "Building level"}
+            </InputLabel>
             <Select
               labelId="production-level-label"
-              label="Building level"
+              label={
+                isRunologyTower ? "Runology Tower level" : "Building level"
+              }
               value={buildingLevel}
               renderValue={() => (
                 <BuildingImageLabel
@@ -158,6 +210,38 @@ export default function BuildingProductionCalculator({
               )}
               onChange={(event) => {
                 const nextLevel = Number(event.target.value);
+                if (isRunologyTower) {
+                  if (towerProduct !== "research") {
+                    const targetBlueprints = catalog.blueprints.filter(
+                      (item) => item.target.building === towerProduct
+                    );
+                    const available = targetBlueprints.filter(
+                      (item) => item.unlocksAt <= nextLevel
+                    );
+                    const selected =
+                      available.find(
+                        (item) => item.target.level === blueprintLevel
+                      ) ?? available[0];
+                    if (selected) setBlueprintLevel(selected.target.level);
+                  }
+                  setBuildingLevel(nextLevel);
+                  const availableProducts = productionItems.filter(
+                    (item) =>
+                      item.building === buildingId &&
+                      item.unlocksAt <= nextLevel
+                  );
+                  setProductNames((selected) => {
+                    const retained = selected.filter((name) =>
+                      availableProducts.some((item) => item.name === name)
+                    );
+                    return retained.length > 0
+                      ? retained
+                      : availableProducts[0]
+                        ? [availableProducts[0].name]
+                        : [];
+                  });
+                  return;
+                }
                 const available = productionItems.filter(
                   (item) =>
                     item.building === buildingId && item.unlocksAt <= nextLevel
@@ -255,80 +339,189 @@ export default function BuildingProductionCalculator({
 
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Typography variant="h6" gutterBottom>
-          Work order
+          {isBlueprintProduct ? "Blueprint order" : "Work order"}
         </Typography>
         <Box
           display="grid"
           gridTemplateColumns={{ xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }}
           gap={2}
         >
-          <FormControl fullWidth>
-            <InputLabel id="production-product-label">
-              {isSpecializedBuilding
-                ? `Specialties (up to ${maxSpecialties})`
-                : "Product"}
-            </InputLabel>
-            <Select
-              labelId="production-product-label"
-              label={
-                isSpecializedBuilding
-                  ? `Specialties (up to ${maxSpecialties})`
-                  : "Product"
-              }
-              multiple={isSpecializedBuilding}
-              value={
-                isSpecializedBuilding
-                  ? productNames
-                  : (selectedProducts[0]?.name ?? "")
-              }
-              renderValue={() => (
-                <Box display="flex" alignItems="center" gap={1} minWidth={0}>
-                  {selectedProducts.slice(0, 3).map((item) => (
-                    <Box
-                      key={item.name}
-                      component="img"
-                      src={buildingImageSrc(productImage(item.name))}
-                      alt=""
-                      aria-hidden="true"
-                      sx={{ width: 32, height: 32, objectFit: "contain" }}
-                    />
-                  ))}
-                  <Typography variant="body2" noWrap>
-                    {selectedProducts.map((item) => item.name).join(", ")}
-                  </Typography>
-                </Box>
-              )}
-              onChange={(event) => {
-                if (!isSpecializedBuilding) {
-                  setProductNames([event.target.value as string]);
-                  return;
-                }
-                const selected = event.target.value as string[];
-                if (selected.length <= maxSpecialties) {
-                  setProductNames(selected);
-                }
-              }}
-            >
-              {products.map((item) => (
-                <MenuItem key={item.name} value={item.name}>
-                  {isSpecializedBuilding && (
-                    <Checkbox checked={productNames.includes(item.name)} />
-                  )}
+          {isRunologyTower ? (
+            <FormControl fullWidth>
+              <InputLabel id="production-product-label">Product</InputLabel>
+              <Select
+                labelId="production-product-label"
+                label="Product"
+                value={towerProduct}
+                renderValue={() => (
                   <BuildingImageLabel
-                    image={productImage(item.name)}
-                    label={item.name}
+                    image={
+                      towerProduct === "research"
+                        ? productionImages.Research
+                        : (selectedBlueprintBuilding?.image ?? building.image)
+                    }
+                    label={towerProductLabel}
+                    size={32}
+                  />
+                )}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === "research") {
+                    setTowerProduct("research");
+                    return;
+                  }
+                  const target = blueprintTargets.find(
+                    (item) => item.id === value
+                  );
+                  if (target) {
+                    setTowerProduct(target.id);
+                    const targetBlueprints = catalog.blueprints.filter(
+                      (item) => item.target.building === target.id
+                    );
+                    const nextBlueprint =
+                      targetBlueprints.find(
+                        (item) =>
+                          item.target.level === blueprintLevel &&
+                          item.unlocksAt <= buildingLevel
+                      ) ??
+                      targetBlueprints.find(
+                        (item) => item.unlocksAt <= buildingLevel
+                      ) ??
+                      targetBlueprints[0];
+                    if (nextBlueprint) {
+                      setBlueprintLevel(nextBlueprint.target.level);
+                    }
+                  }
+                }}
+              >
+                <MenuItem value="research">
+                  <BuildingImageLabel
+                    image={productionImages.Research}
+                    label="Research"
                   />
                 </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+                {blueprintTargets.map((target) => (
+                  <MenuItem key={target.id} value={target.id}>
+                    <BuildingImageLabel
+                      image={target.image}
+                      label={`${target.name} Blueprint`}
+                    />
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          ) : (
+            <FormControl fullWidth>
+              <InputLabel id="production-product-label">
+                {isSpecializedBuilding
+                  ? `Specialties (up to ${maxSpecialties})`
+                  : "Product"}
+              </InputLabel>
+              <Select
+                labelId="production-product-label"
+                label={
+                  isSpecializedBuilding
+                    ? `Specialties (up to ${maxSpecialties})`
+                    : "Product"
+                }
+                multiple={isSpecializedBuilding}
+                value={
+                  isSpecializedBuilding
+                    ? productNames
+                    : (selectedProducts[0]?.name ?? "")
+                }
+                renderValue={() => (
+                  <Box display="flex" alignItems="center" gap={1} minWidth={0}>
+                    {selectedProducts.slice(0, 3).map((item) => (
+                      <Box
+                        key={item.name}
+                        component="img"
+                        src={buildingImageSrc(productImage(item.name))}
+                        alt=""
+                        aria-hidden="true"
+                        sx={{ width: 32, height: 32, objectFit: "contain" }}
+                      />
+                    ))}
+                    <Typography variant="body2" noWrap>
+                      {selectedProducts.map((item) => item.name).join(", ")}
+                    </Typography>
+                  </Box>
+                )}
+                onChange={(event) => {
+                  if (!isSpecializedBuilding) {
+                    setProductNames([event.target.value as string]);
+                    return;
+                  }
+                  const selected = event.target.value as string[];
+                  if (selected.length <= maxSpecialties) {
+                    setProductNames(selected);
+                  }
+                }}
+              >
+                {products.map((item) => (
+                  <MenuItem key={item.name} value={item.name}>
+                    {isSpecializedBuilding && (
+                      <Checkbox checked={productNames.includes(item.name)} />
+                    )}
+                    <BuildingImageLabel
+                      image={productImage(item.name)}
+                      label={item.name}
+                    />
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          )}
+          {isBlueprintProduct && (
+            <FormControl fullWidth>
+              <InputLabel id="blueprint-level-label">
+                Blueprint level
+              </InputLabel>
+              <Select
+                labelId="blueprint-level-label"
+                label="Blueprint level"
+                value={blueprintLevel}
+                renderValue={() => (
+                  <BuildingImageLabel
+                    image={blueprintIconUrl(blueprintLevel)}
+                    label={`Level ${blueprintLevel}`}
+                    size={32}
+                  />
+                )}
+                onChange={(event) =>
+                  setBlueprintLevel(Number(event.target.value))
+                }
+              >
+                {towerBlueprints.map((item) => (
+                  <MenuItem
+                    key={item.target.level}
+                    value={item.target.level}
+                    disabled={item.unlocksAt > buildingLevel}
+                  >
+                    <BuildingImageLabel
+                      image={blueprintIconUrl(item.target.level)}
+                      label={`Level ${item.target.level}`}
+                    />
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          )}
+          {isBlueprintProduct && !hasUnlockedBlueprint && (
+            <Alert severity="warning" sx={{ gridColumn: "1 / -1" }}>
+              A level {buildingLevel} Runology Tower cannot produce{" "}
+              {towerProductLabel}. Increase the Tower level or select Research.
+            </Alert>
+          )}
           <TextField
             fullWidth
             type="number"
             label={
-              isSpecializedBuilding
-                ? "Quantity per selected specialty"
-                : "Work order quantity"
+              isBlueprintProduct
+                ? "Number of blueprints"
+                : isSpecializedBuilding
+                  ? "Quantity per selected specialty"
+                  : "Work order quantity"
             }
             value={quantity}
             onChange={(event) => setQuantity(event.target.value)}
@@ -367,7 +560,9 @@ export default function BuildingProductionCalculator({
           </Stack>
         ) : (
           <Alert severity="warning">
-            Select an output and enter a valid quantity to calculate inputs.
+            {isBlueprintProduct
+              ? "Choose an available blueprint building and level to calculate its production costs."
+              : "Select an output and enter a valid quantity to calculate inputs."}
           </Alert>
         )}
       </Paper>
@@ -378,7 +573,29 @@ export default function BuildingProductionCalculator({
             <Typography variant="h6" gutterBottom>
               Output
             </Typography>
-            {selectedProducts.length > 0 && validCount ? (
+            {isBlueprintProduct ? (
+              selectedBlueprint && validCount ? (
+                <Box
+                  display="flex"
+                  alignItems="center"
+                  justifyContent="space-between"
+                  gap={2}
+                >
+                  <BuildingImageLabel
+                    image={blueprintIconUrl(selectedBlueprint.target.level)}
+                    label={selectedBlueprint.name}
+                    size={48}
+                  />
+                  <Typography fontWeight="bold">
+                    × {formatNumber(count)}
+                  </Typography>
+                </Box>
+              ) : (
+                <Alert severity="warning">
+                  Choose an available blueprint and enter a valid quantity.
+                </Alert>
+              )
+            ) : selectedProducts.length > 0 && validCount ? (
               <Stack spacing={1}>
                 {selectedProducts.map((item) => (
                   <Box
@@ -414,7 +631,11 @@ export default function BuildingProductionCalculator({
           <Box sx={{ borderTop: 1, borderColor: "divider", pt: 2 }}>
             <Typography variant="h6">Estimated production time</Typography>
             <Typography variant="h5" color="primary.main" my={1}>
-              {validCount && validPlotRate && selectedProducts.length > 0
+              {validCount &&
+              validPlotRate &&
+              (isBlueprintProduct
+                ? Boolean(selectedBlueprint)
+                : selectedProducts.length > 0)
                 ? formatDuration(totalPp / plotRate)
                 : "Enter valid inputs"}
             </Typography>
@@ -428,31 +649,42 @@ export default function BuildingProductionCalculator({
       </Paper>
 
       <Typography variant="body2" color="text.secondary">
-        Mill workers are fed Grain, while other buildings use the selected
-        affinity&apos;s food.{" "}
+        {isRunologyTower
+          ? "The Runology Tower produces Research and building blueprints; its level determines which blueprints are available. "
+          : "Mill workers are fed Grain, while other buildings use the selected affinity's food. "}
         <MuiLink
-          href="https://splinterlands.gitbook.io/phase-2-the-secret-of-praetoria/misc/refined-resource-production-costs"
+          href={
+            isRunologyTower
+              ? "https://splinterlands.gitbook.io/phase-2-the-secret-of-praetoria/structures-and-resources/buildings/blueprints#how-do-you-get-blueprints"
+              : "https://splinterlands.gitbook.io/phase-2-the-secret-of-praetoria/misc/refined-resource-production-costs"
+          }
           target="_blank"
           rel="noreferrer"
         >
-          Refined resource costs
+          {isRunologyTower
+            ? "Blueprint production reference"
+            : "Refined resource costs"}
         </MuiLink>
-        {" · "}
-        <MuiLink
-          href="https://splinterlands.gitbook.io/phase-2-the-secret-of-praetoria/misc/item-production-costs"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Item production costs
-        </MuiLink>
-        {" · "}
-        <MuiLink
-          href="https://splinterlands.gitbook.io/phase-2-the-secret-of-praetoria/plot-and-resource-management/elemental-affinities"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Elemental affinities
-        </MuiLink>
+        {!isRunologyTower && (
+          <>
+            {" · "}
+            <MuiLink
+              href="https://splinterlands.gitbook.io/phase-2-the-secret-of-praetoria/misc/item-production-costs"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Item production costs
+            </MuiLink>
+            {" · "}
+            <MuiLink
+              href="https://splinterlands.gitbook.io/phase-2-the-secret-of-praetoria/plot-and-resource-management/elemental-affinities"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Elemental affinities
+            </MuiLink>
+          </>
+        )}
       </Typography>
     </Stack>
   );

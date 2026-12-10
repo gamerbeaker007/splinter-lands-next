@@ -6,9 +6,11 @@ import { lookupTxOutcome } from "@/lib/frontend/settledTxOutcomes";
 import { splBrowser } from "@/lib/frontend/spl-browser-api";
 import { getSplSession } from "@/lib/frontend/splSession";
 import { mapRegionDataToDeedComplete } from "@/lib/shared/deedMapping";
+import { isBuildingUnderConstruction } from "@/lib/shared/buildings/building-staking-rules";
 import type { RegionOption } from "@/lib/shared/regions/regionOptions";
 import type { DeedComplete } from "@/types/deed";
 import type { SplDeed } from "@/types/spl/deeds";
+import type { SplBuildingConstruction } from "@/types/spl/buildingConstruction";
 import type {
   SplBuildingCandidate,
   SplBuildingCandidates,
@@ -22,8 +24,8 @@ import pLimit from "p-limit";
 /**
  * The Buildings page reads of the land manager, run in the visitor's browser:
  * - the player's building plots (from the deeds read),
- * - each building's settings and full queue (`/land/buildings/plot/:id`,
- *   renters' orders included) — for every row, whoever owns the building,
+ * - each active building's settings and full queue (`/land/buildings/plot/:id`,
+ *   renters' orders included), or construction progress (`construction=1`),
  * - the orders the player placed anywhere (`wo/live`: claiming, running view),
  * - SPL's candidate search for an item (`/land/buildings/candidate`),
  * - other players' deeds the player has orders on (`/land/deeds/:plotId`),
@@ -41,6 +43,9 @@ const workOrdersCache =
 const buildingPlotCache = createBrowserCache<SplCurrentBuilding | null>(
   WORK_ORDERS_TTL_MS
 );
+const constructionCache = createBrowserCache<SplBuildingConstruction | null>(
+  WORK_ORDERS_TTL_MS
+);
 const candidatesCache =
   createBrowserCache<SplBuildingCandidates>(WORK_ORDERS_TTL_MS);
 const deedCache = createBrowserCache<SplDeed | null>(DEED_TTL_MS);
@@ -50,17 +55,20 @@ const ownedResourceCache = createBrowserCache<SplOwnedResource[]>(30_000);
 const historyCache = createBrowserCache<SplWorkOrderHistory>(30_000);
 /** Plot reads in flight at once, so a large estate doesn't burst SPL. */
 const PLOT_CONCURRENCY = 5;
+const limitPlotReads = pLimit(PLOT_CONCURRENCY);
 
 export type BuildingPlots = Record<number, SplCurrentBuilding | null>;
 
 export interface BuildingsPageData {
   player: string | null;
-  /** Finished buildings (not under construction), in deed order. */
+  /** Finished buildings and constructions, in deed order. */
   buildings: DeedComplete[];
   /** Orders the player placed, on any building (`wo/live`). */
   workOrders: SplBuildingWorkOrders;
   /** plot_id → the building's settings and queue; null when it can't be read. */
   plots: BuildingPlots;
+  /** Construction progress, read separately without requesting a work queue. */
+  constructions: Record<number, SplBuildingConstruction | null>;
   /** When the data was read (ms); queue times are relative to it. */
   readAt: number;
   error?: string;
@@ -99,6 +107,14 @@ export function isFinishedBuilding(deed: DeedComplete): boolean {
   );
 }
 
+export function isBuildingOrConstruction(deed: DeedComplete): boolean {
+  if (!deed.buildingDetail?.building_type) return false;
+  return (
+    isBuildingUnderConstruction(deed) ||
+    deed.buildingDetail.is_building_active !== false
+  );
+}
+
 const unreadError = (plotIds: number[], plots: BuildingPlots) => {
   const missing = plotIds.filter((id) => !plots[id]).length;
   return missing > 0
@@ -111,17 +127,36 @@ async function getBuildingPlots(
   player: string,
   plotIds: number[]
 ): Promise<BuildingPlots> {
-  const limit = pLimit(PLOT_CONCURRENCY);
   return Object.fromEntries(
     await Promise.all(
       plotIds.map((plotId) =>
-        limit(async () => {
+        limitPlotReads(async () => {
           const building = await buildingPlotCache(
             `${player}:building-plot|${plotId}`,
             async () =>
               (await splBrowser.fetchBuildingPlot(plotId)).current_building
           ).catch(() => null);
           return [plotId, building] as const;
+        })
+      )
+    )
+  );
+}
+
+async function getBuildingConstructions(
+  player: string,
+  plotIds: number[]
+): Promise<Record<number, SplBuildingConstruction | null>> {
+  return Object.fromEntries(
+    await Promise.all(
+      plotIds.map((plotId) =>
+        limitPlotReads(async () => {
+          const construction = await constructionCache(
+            `${player}:building-construction|${plotId}`,
+            async () =>
+              (await splBrowser.fetchBuildingPlot(plotId, true)).construction
+          ).catch(() => null);
+          return [plotId, construction] as const;
         })
       )
     )
@@ -138,6 +173,7 @@ export async function getBuildingsPageData(
       buildings: [],
       workOrders: NO_WORK_ORDERS,
       plots: {},
+      constructions: {},
       readAt: Date.now(),
       error: "Not authenticated",
     };
@@ -146,21 +182,42 @@ export async function getBuildingsPageData(
   if (fresh) {
     workOrdersCache.invalidate(key);
     buildingPlotCache.invalidate(`${player}:building-plot|`);
+    constructionCache.invalidate(`${player}:building-construction|`);
   }
   const [raw, workOrders] = await Promise.all([
     loadPlayerDeeds(player, fresh),
     workOrdersCache(key, () => splBrowser.fetchBuildingWorkOrders(player)),
   ]);
-  const buildings = mapRegionDataToDeedComplete(raw).filter(isFinishedBuilding);
-  const plotIds = buildings.map((deed) => deed.plot_id);
-  const plots = await getBuildingPlots(player, plotIds);
+  const buildings = mapRegionDataToDeedComplete(raw).filter(
+    isBuildingOrConstruction
+  );
+  const plotIds = buildings
+    .filter((deed) => !isBuildingUnderConstruction(deed))
+    .map((deed) => deed.plot_id);
+  const constructionIds = buildings
+    .filter(isBuildingUnderConstruction)
+    .map((deed) => deed.plot_id);
+  const [plots, constructions] = await Promise.all([
+    getBuildingPlots(player, plotIds),
+    getBuildingConstructions(player, constructionIds),
+  ]);
+  const missingConstructions = constructionIds.filter(
+    (id) => !constructions[id]
+  ).length;
+  const errors = [
+    unreadError(plotIds, plots),
+    missingConstructions > 0
+      ? `Could not read construction progress for ${missingConstructions} building${missingConstructions === 1 ? "" : "s"}.`
+      : undefined,
+  ].filter((error): error is string => !!error);
   return {
     player,
     buildings,
     workOrders,
     plots,
+    constructions,
     readAt: Date.now(),
-    error: unreadError(plotIds, plots),
+    error: errors.length ? errors.join(" ") : undefined,
   };
 }
 
@@ -197,11 +254,14 @@ export async function getRunningOrdersData(
     ),
     getBuildingPlots(player, otherPlotIds),
   ]);
+  const errors = [own.error, unreadError(otherPlotIds, plots)].filter(
+    (error): error is string => !!error
+  );
   return {
     ...own,
     plots: { ...own.plots, ...plots },
     otherDeeds: deeds.filter((deed): deed is SplDeed => deed !== null),
-    error: own.error ?? unreadError(otherPlotIds, plots),
+    error: errors.length ? errors.join(" ") : undefined,
   };
 }
 

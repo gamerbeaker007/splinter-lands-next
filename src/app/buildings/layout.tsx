@@ -18,14 +18,8 @@ const pages = [
     image: "/images/buildings/arcane_dispensary.webp",
   },
   {
-    key: "construction",
-    label: "Construction",
-    path: "/buildings/construction",
-    image: "/images/buildings/mill.webp",
-  },
-  {
     key: "upgrades",
-    label: "Level upgrades",
+    label: "Building upgrades",
     path: "/buildings/upgrades",
     image: "/images/buildings/foundry.webp",
   },
@@ -40,12 +34,6 @@ const pages = [
     label: "Production flow",
     path: "/buildings/flow",
     image: "/images/buildings/sawmill.webp",
-  },
-  {
-    key: "blueprints",
-    label: "Blueprints",
-    path: "/buildings/blueprints",
-    image: "/images/buildings/blueprint.png",
   },
   {
     key: "worksites",

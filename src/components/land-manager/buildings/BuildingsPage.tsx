@@ -8,6 +8,7 @@ import {
   markWorkOrderHistorySeen,
 } from "@/lib/backend/actions/land-manager/work-order-history-actions";
 import { useProductionPlotActions } from "@/hooks/useProductionPlotActions";
+import { useTxBroadcast } from "./useTxBroadcast";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
 import {
   type BuildingsPageData,
@@ -25,6 +26,7 @@ import {
   type WorkOrderSeenMark,
 } from "@/lib/shared/buildings/work-order-history";
 import { minAllowedWorkOrderPp } from "@/lib/shared/buildings/building-staking-rules";
+import { buildUpdateWorksiteOp } from "@/lib/shared/operations/opBuilders";
 import {
   roundQty,
   workOrderQtyForNet,
@@ -62,6 +64,8 @@ import ItemPicker from "./ItemPicker";
 import PlaceWorkOrderLive from "./PlaceWorkOrderLive";
 import RegionPicker from "./RegionPicker";
 import SpeedUpWorkOrderDialog from "./SpeedUpWorkOrderDialog";
+import SpeedUpConstructionDialog from "./SpeedUpConstructionDialog";
+import TxStatus from "./TxStatus";
 import WorkOrderHistory from "./WorkOrderHistory";
 import {
   type BuildingRow,
@@ -168,14 +172,19 @@ function rowsOf(loaded: Loaded | null, allBuildings = false): BuildingRow[] {
       rowFromCandidate(c, plots[c.plot_id] ?? null, context)
     );
   }
-  const { buildings, plots, readAt, workOrders } = loaded.data;
+  const { buildings, plots, constructions, readAt, workOrders } = loaded.data;
   const context: RowContext = {
     player,
     nowMs: readAt,
     timeCrystalPp: workOrders.time_crystal_value,
   };
   const own = buildings.map((deed) =>
-    toBuildingRow(deed, plots[deed.plot_id] ?? null, context)
+    toBuildingRow(
+      deed,
+      plots[deed.plot_id] ?? null,
+      context,
+      constructions[deed.plot_id] ?? null
+    )
   );
   if (loaded.kind === "own") return own;
   const others = loaded.data.otherDeeds.map((deed) =>
@@ -188,7 +197,7 @@ function rowsOf(loaded: Loaded | null, allBuildings = false): BuildingRow[] {
 }
 
 type OpenDialog =
-  | { kind: BuildingAction; row: BuildingRow }
+  | { kind: Exclude<BuildingAction, "activateConstruction">; row: BuildingRow }
   | { kind: "bulkSettings" | "claim" };
 
 /**
@@ -363,13 +372,19 @@ export default function BuildingsPage({
   const regionUid = view.region?.uid;
   const inRegion = (row: BuildingRow) =>
     !regionUid || row.regionUid === regionUid;
-  const allRows = useMemo(
-    () =>
-      rowsOf(data ?? null).filter(
-        (row) => !regionUid || row.regionUid === regionUid
-      ),
-    [data, regionUid]
-  );
+  const allRows = useMemo(() => {
+    const mainRows = rowsOf(data ?? null);
+    const constructionRows = findMode
+      ? rowsOf(ownSource.data ?? null).filter(
+          (row) =>
+            row.constructionState !== null &&
+            !mainRows.some((candidate) => candidate.plotId === row.plotId)
+        )
+      : [];
+    return [...mainRows, ...constructionRows].filter(
+      (row) => !regionUid || row.regionUid === regionUid
+    );
+  }, [data, findMode, ownSource.data, regionUid]);
   const counts = useMemo(() => {
     const result: Record<string, number> = {};
     for (const row of allRows)
@@ -393,8 +408,10 @@ export default function BuildingsPage({
   const bulkRows = rowsOf(bulkData, true);
   const ownRows =
     view.tab === "mine"
-      ? rows
-      : bulkRows.filter((row) => row.isOwn && inRegion(row));
+      ? rows.filter((row) => row.constructionState === null)
+      : bulkRows.filter(
+          (row) => row.isOwn && inRegion(row) && row.constructionState === null
+        );
 
   // Claiming is player-wide (never per building); it needs the own reads.
   const workOrders =
@@ -404,7 +421,6 @@ export default function BuildingsPage({
       ? claimLines(workOrders.orders, bulkRows, player, nowMs)
       : [];
   const claimable = toClaim.length;
-  const busy = !player || actions.busy;
   const readLive = (silent: boolean) => {
     freshRef.current = { main: !historyMode, own: ownAlongside, history: true };
     if (!historyMode) void refetch({ silent });
@@ -413,6 +429,8 @@ export default function BuildingsPage({
     if (historyMode) setHistoryRefresh((n) => n + 1);
   };
   const reload = () => readLive(true);
+  const activationTx = useTxBroadcast(player ?? "", reload);
+  const busy = !player || actions.busy || activationTx.busy;
 
   return (
     <Stack spacing={2}>
@@ -570,10 +588,28 @@ export default function BuildingsPage({
           player={player}
           showOwnership={view.tab !== "mine"}
           showReady={findMode}
+          showConstruction={rows.some((row) => row.constructionState !== null)}
           sort={view.sort}
           onSort={(sort) => setView({ sort })}
           busy={busy}
-          onAction={(kind, row) => setDialog({ kind, row })}
+          onAction={(kind, row) => {
+            if (kind === "activateConstruction") {
+              const deed = row.deed;
+              const projectId =
+                deed?.stakingDetail?.active_land_project_id ?? null;
+              if (!player || !deed || projectId === null) return;
+              void activationTx.run([
+                buildUpdateWorksiteOp(
+                  player,
+                  deed.region_uid,
+                  deed.deed_uid,
+                  projectId
+                ),
+              ]);
+              return;
+            }
+            setDialog({ kind, row });
+          }}
           renderConfigure={(row) =>
             row.deed && (
               <ConfigurePanel
@@ -608,6 +644,9 @@ export default function BuildingsPage({
         />
       )}
 
+      {player && (
+        <TxStatus tx={activationTx} successText="Building activated." />
+      )}
       {player && dialog?.kind === "place" && (
         <PlaceWorkOrderLive
           row={dialog.row}
@@ -622,6 +661,14 @@ export default function BuildingsPage({
       )}
       {player && dialog?.kind === "speedUp" && (
         <SpeedUpWorkOrderDialog
+          row={dialog.row}
+          player={player}
+          onClose={() => setDialog(null)}
+          onDone={reload}
+        />
+      )}
+      {player && dialog?.kind === "speedUpConstruction" && (
+        <SpeedUpConstructionDialog
           row={dialog.row}
           player={player}
           onClose={() => setDialog(null)}

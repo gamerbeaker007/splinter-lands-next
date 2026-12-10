@@ -22,6 +22,7 @@ import {
 } from "@mui/icons-material";
 import {
   Box,
+  Button,
   Chip,
   Collapse,
   IconButton,
@@ -48,7 +49,12 @@ import type {
   BuildingSortKey,
 } from "./buildingRows";
 
-export type BuildingAction = "place" | "speedUp" | "settings";
+export type BuildingAction =
+  | "place"
+  | "speedUp"
+  | "speedUpConstruction"
+  | "activateConstruction"
+  | "settings";
 
 interface Props {
   rows: BuildingRow[];
@@ -60,6 +66,8 @@ interface Props {
   showOwnership: boolean;
   /** "Ready in" column: the item search's estimate for the searched order. */
   showReady: boolean;
+  /** Construction columns are only shown when at least one row needs them. */
+  showConstruction: boolean;
   sort: BuildingSort | null;
   onSort: (sort: BuildingSort | null) => void;
   busy: boolean;
@@ -110,6 +118,7 @@ export default function BuildingTable({
   player,
   showOwnership,
   showReady,
+  showConstruction,
   sort,
   onSort,
   busy,
@@ -131,6 +140,21 @@ export default function BuildingTable({
   const act = (action: BuildingAction, row: BuildingRow) => {
     closeMenu();
     onAction(action, row);
+  };
+  const canPlaceWorkOrder = (row: BuildingRow) =>
+    row.constructionState === null && canPlaceOn(row, catalog);
+  const canSpeedUpConstruction = (row: BuildingRow) =>
+    row.isOwn &&
+    row.constructionState === "building" &&
+    row.deed?.stakingDetail?.active_land_project_id != null;
+  const placeDisabledReason = (row: BuildingRow) => {
+    if (row.constructionState === "building") {
+      return "Building is under construction. Place work orders after construction finishes.";
+    }
+    if (row.constructionState === "readyToFeed") {
+      return "Construction is finished but not activated yet. Feed workers first.";
+    }
+    return null;
   };
 
   // Click once: sort (numbers high → low, text A → Z); again: flip; third: off.
@@ -160,7 +184,11 @@ export default function BuildingTable({
     );
   };
 
-  const columns = 14 + (showOwnership ? 1 : 0) + (showReady ? 1 : 0);
+  const columns =
+    14 +
+    (showOwnership ? 1 : 0) +
+    (showReady ? 1 : 0) +
+    (showConstruction ? 2 : 0);
   const menuRow = menu?.row;
 
   return (
@@ -194,6 +222,8 @@ export default function BuildingTable({
               "Free in",
               "When the last order in the queue is done"
             )}
+            {showConstruction && <TableCell>State</TableCell>}
+            {showConstruction && <TableCell>Time to complete</TableCell>}
             {showReady &&
               header(
                 "ready",
@@ -231,6 +261,8 @@ export default function BuildingTable({
               row.basePpCap !== null &&
               row.basePp > row.basePpCap;
             const canConfigure = row.isOwn && row.deed !== null;
+            const placeReason = placeDisabledReason(row);
+            const canPlace = canPlaceWorkOrder(row);
             return (
               <Fragment key={row.plotId}>
                 <TableRow
@@ -358,7 +390,7 @@ export default function BuildingTable({
                           </Tooltip>
                         );
                       })}
-                      {canPlaceOn(row, catalog) && (
+                      {canPlace ? (
                         <Tooltip title="Add work order">
                           <IconButton
                             size="small"
@@ -370,16 +402,90 @@ export default function BuildingTable({
                             <AddIcon />
                           </IconButton>
                         </Tooltip>
+                      ) : (
+                        placeReason && (
+                          <Tooltip title={placeReason}>
+                            <span>
+                              <IconButton
+                                size="small"
+                                aria-label={`Add work order on ${row.name} ${row.plotId}`}
+                                disabled
+                                sx={orderIconSx}
+                              >
+                                <AddIcon />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+                        )
                       )}
                       <Typography variant="caption" color="text.secondary">
-                        {row.queue.length}
-                        {max ? ` / ${max}` : ""}
+                        {row.constructionState === null
+                          ? row.queue.length
+                          : "–"}
+                        {row.constructionState === null && max
+                          ? ` / ${max}`
+                          : ""}
                       </Typography>
                     </Stack>
                   </TableCell>
                   <TableCell>
-                    {freeHours === null ? "idle" : formatHours(freeHours)}
+                    {row.constructionState !== null
+                      ? "–"
+                      : freeHours === null
+                        ? "idle"
+                        : formatHours(freeHours)}
                   </TableCell>
+                  {showConstruction && (
+                    <TableCell>
+                      {row.constructionState === "building" ? (
+                        "Under construction"
+                      ) : row.constructionState === "readyToFeed" ? (
+                        <Tooltip
+                          title={
+                            row.deed?.stakingDetail?.active_land_project_id ==
+                            null
+                              ? "The construction project is unavailable."
+                              : "Feed workers to activate this building."
+                          }
+                        >
+                          <span>
+                            <Button
+                              size="small"
+                              aria-label={`Activate ${row.name} ${row.plotId}`}
+                              disabled={
+                                busy ||
+                                !row.isOwn ||
+                                row.deed?.stakingDetail
+                                  ?.active_land_project_id == null
+                              }
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onAction("activateConstruction", row);
+                              }}
+                            >
+                              Activate
+                            </Button>
+                          </span>
+                        </Tooltip>
+                      ) : (
+                        "Active"
+                      )}
+                    </TableCell>
+                  )}
+                  {showConstruction && (
+                    <TableCell>
+                      {row.constructionState === "building" &&
+                      row.constructionEndsAtMs !== null
+                        ? formatHours(
+                            hoursBetweenMs(nowMs, row.constructionEndsAtMs)
+                          )
+                        : row.constructionState === "building"
+                          ? "Unavailable"
+                          : row.constructionState === "readyToFeed"
+                            ? "done"
+                            : "–"}
+                    </TableCell>
+                  )}
                   {showReady && (
                     <TableCell>
                       {row.orderReadyMs === null
@@ -444,13 +550,18 @@ export default function BuildingTable({
       >
         {menuRow && (
           <MenuItem
-            disabled={busy || !canPlaceOn(menuRow, catalog)}
+            disabled={busy || !canPlaceWorkOrder(menuRow)}
             onClick={() => act("place", menuRow)}
           >
             <ListItemIcon>
               <AddIcon fontSize="small" color="primary" />
             </ListItemIcon>
-            <ListItemText>Place work order</ListItemText>
+            <ListItemText>
+              Place work order
+              {placeDisabledReason(menuRow)
+                ? ` (${placeDisabledReason(menuRow)})`
+                : ""}
+            </ListItemText>
           </MenuItem>
         )}
         {menuRow && (
@@ -467,7 +578,27 @@ export default function BuildingTable({
             </ListItemText>
           </MenuItem>
         )}
-        {menuRow?.isOwn && (
+        {menuRow && (
+          <MenuItem
+            disabled={busy || !canSpeedUpConstruction(menuRow)}
+            onClick={() => act("speedUpConstruction", menuRow)}
+          >
+            <ListItemIcon>
+              <FastForwardIcon fontSize="small" color="secondary" />
+            </ListItemIcon>
+            <ListItemText>
+              Speed up construction
+              {menuRow.constructionState !== "building"
+                ? " (not under construction)"
+                : !menuRow.isOwn
+                  ? " (your buildings only)"
+                  : menuRow.deed?.stakingDetail?.active_land_project_id == null
+                    ? " (project unavailable)"
+                    : ""}
+            </ListItemText>
+          </MenuItem>
+        )}
+        {menuRow?.isOwn && menuRow.constructionState === null && (
           <MenuItem disabled={busy} onClick={() => act("settings", menuRow)}>
             <ListItemIcon>
               <SettingsIcon fontSize="small" />

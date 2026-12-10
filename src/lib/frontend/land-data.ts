@@ -240,6 +240,15 @@ export async function getCinderBalance(username: string): Promise<number> {
   return (await getWalletTokenBalances(username, ["CINDER"])).CINDER ?? 0;
 }
 
+/** Always live — Time Crystals are the player's wallet token `TC`. */
+export async function getTimeCrystalBalance(username: string): Promise<number> {
+  const balance = (await getWalletTokenBalances(username, ["TC"])).TC ?? 0;
+  if (!Number.isFinite(balance) || balance < 0) {
+    throw new Error("Splinterlands returned an invalid Time Crystal balance");
+  }
+  return balance;
+}
+
 // ── Land pools (global — always live, swap math needs current reserves) ───
 
 export async function getLandPools(): Promise<{

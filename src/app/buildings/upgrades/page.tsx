@@ -6,9 +6,7 @@ export default function BuildingUpgradesPage() {
   return (
     <Container maxWidth="md" sx={{ py: 3 }}>
       <WithBuildingCatalog>
-        {(catalog) => (
-          <BuildingCostCalculator catalog={catalog} mode="upgrade" />
-        )}
+        {(catalog) => <BuildingCostCalculator catalog={catalog} />}
       </WithBuildingCatalog>
     </Container>
   );

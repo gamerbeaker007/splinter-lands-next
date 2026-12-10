@@ -2,6 +2,7 @@ import {
   buildingDefinitions,
   buildingImageSrc,
 } from "@/lib/shared/buildings/building-data";
+import { isBuildingUnderConstruction } from "@/lib/shared/buildings/building-staking-rules";
 import {
   isOrderFinished,
   WORK_ORDER_TIME_CRYSTAL_PP,
@@ -10,6 +11,7 @@ import {
 } from "@/lib/shared/buildings/work-order-estimate";
 import { TAX_RATE } from "@/lib/shared/statics";
 import type { DeedComplete } from "@/types/deed";
+import type { SplBuildingConstruction } from "@/types/spl/buildingConstruction";
 import type { SplDeed } from "@/types/spl/deeds";
 import type {
   SplBuildingCandidate,
@@ -73,6 +75,12 @@ export interface BuildingRow {
   foremanCap: number | null;
   /** Item search only: when SPL expects an order of the searched quantity done. */
   orderReadyMs: number | null;
+  /** Building construction state; null means the building is fully active. */
+  constructionState: "building" | "readyToFeed" | null;
+  /** Active construction only: when SPL expects the build to finish. */
+  constructionEndsAtMs: number | null;
+  /** SPL construction requirements and progress for Time Crystal acceleration. */
+  construction: SplBuildingConstruction | null;
 }
 
 /** Where a row came from, before the plot read is applied. */
@@ -98,6 +106,9 @@ interface RowIdentity {
   basePpCap: number | null;
   foremanCap: number | null;
   orderReadyMs: number | null;
+  constructionState: "building" | "readyToFeed" | null;
+  constructionEndsAtMs: number | null;
+  construction: SplBuildingConstruction | null;
 }
 
 export interface RowContext {
@@ -153,6 +164,9 @@ function buildRow(
     finishedOrders: queue.filter((order) => isOrderFinished(order, nowMs)),
     ownOpenOrders: running.filter((order) => order.player === player),
     queueEndsAtMs: ends.length > 0 ? Math.max(...ends) : null,
+    constructionState: id.constructionState,
+    constructionEndsAtMs: id.constructionEndsAtMs,
+    construction: id.construction,
   };
 }
 
@@ -169,9 +183,26 @@ export function withSettings(
 export function toBuildingRow(
   deed: DeedComplete,
   settings: SplCurrentBuilding | null,
-  context: RowContext
+  context: RowContext,
+  construction: SplBuildingConstruction | null = null
 ): BuildingRow {
   const staking = deed.stakingDetail;
+  const isConstruction = isBuildingUnderConstruction(deed);
+  const projectedEnd =
+    construction?.projected_end ??
+    (deed.worksiteDetail?.is_construction
+      ? deed.worksiteDetail.projected_end
+      : null);
+  const projectedEndMs = projectedEnd ? new Date(projectedEnd).getTime() : null;
+  const validEndMs =
+    projectedEndMs !== null && Number.isFinite(projectedEndMs)
+      ? projectedEndMs
+      : null;
+  const constructionState = !isConstruction
+    ? null
+    : validEndMs !== null && validEndMs <= context.nowMs
+      ? "readyToFeed"
+      : "building";
   return buildRow(
     {
       plotId: deed.plot_id,
@@ -194,6 +225,10 @@ export function toBuildingRow(
       basePpCap: staking?.total_base_pp_cap ?? 0,
       foremanCap: staking?.foreman_base_pp_cap ?? 0,
       orderReadyMs: null,
+      constructionState,
+      constructionEndsAtMs:
+        constructionState === "building" ? validEndMs : null,
+      construction,
     },
     settings,
     context
@@ -228,6 +263,9 @@ export function rowFromCandidate(
       basePpCap: null,
       foremanCap: null,
       orderReadyMs: Date.parse(candidate.expected_end_date),
+      constructionState: null,
+      constructionEndsAtMs: null,
+      construction: null,
     },
     settings,
     context
@@ -272,6 +310,9 @@ export function rowFromDeed(
       basePpCap: null,
       foremanCap: null,
       orderReadyMs: null,
+      constructionState: null,
+      constructionEndsAtMs: null,
+      construction: null,
     },
     settings,
     context
