@@ -2,13 +2,20 @@
 
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { invalidatePlayerBrowserCaches } from "@/lib/frontend/browser-cache";
+import { getOwnedResourcesForPlayer } from "@/lib/frontend/land-buildings-data";
 import { loadPlayerOverview } from "@/lib/frontend/player-data";
 import { useCallback } from "react";
 
 export function usePlayerDashboard(player: string) {
   const { data, loading, error, refetch } = useAsyncData(
     player ? `dashboard|${player}` : null,
-    () => loadPlayerOverview(player),
+    async () => {
+      const [overview, ownedResources] = await Promise.all([
+        loadPlayerOverview(player),
+        getOwnedResourcesForPlayer(player),
+      ]);
+      return { ...overview, ownedResources };
+    },
     { keepPreviousData: false, errorMessage: "Failed to fetch data" }
   );
 

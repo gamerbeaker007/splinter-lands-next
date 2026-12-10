@@ -4,6 +4,7 @@ import { TotemChanceOutput } from "@/components/player-overview/deed-overview/la
 import { PlanningLink } from "@/components/player-overview/deed-overview/land-deed-card/link-components/PlanningLink";
 import { Resource } from "@/constants/resource/resource";
 import { getDeedWorksiteType } from "@/lib/filters";
+import { buildingRulesApply } from "@/lib/shared/buildings/building-staking-rules";
 import { land_under_construction_icon_url } from "@/lib/shared/statics_icon_urls";
 import { getDeedImg } from "@/lib/utils/deedUtil";
 import { DeedComplete } from "@/types/deed";
@@ -56,6 +57,7 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
   const resource = deed.worksiteDetail?.token_symbol ?? "";
 
   const isConstruction = deed.worksiteDetail?.is_construction ?? false;
+  const isBuilding = buildingRulesApply(deed);
 
   const resourceIcon = isConstruction
     ? land_under_construction_icon_url
@@ -206,24 +208,28 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
         pos={{ x: "15px", y: "290px", w: "465px" }}
       />
 
-      <ConsumeProduceInfo
-        produce={productionInfo?.produce}
-        consume={productionInfo?.consume}
-        resource={resource as Resource}
-        isOreMine={worksiteType === "Ore Mine" && !isConstruction}
-        pos={{ x: isTax ? "515px" : "600px", y: "180px", w: "auto" }}
-      />
+      {!isBuilding && (
+        <>
+          <ConsumeProduceInfo
+            produce={productionInfo?.produce}
+            consume={productionInfo?.consume}
+            resource={resource as Resource}
+            isOreMine={worksiteType === "Ore Mine" && !isConstruction}
+            pos={{ x: isTax ? "515px" : "600px", y: "180px", w: "auto" }}
+          />
 
-      <DECInfo
-        productionInfo={productionInfo}
-        resource={resource}
-        isPerHour={isTax ? false : true}
-        pos={{
-          x: isTax ? "675px" : "600px",
-          y: isTax ? "180px" : "310px",
-          w: "auto",
-        }}
-      />
+          <DECInfo
+            productionInfo={productionInfo}
+            resource={resource}
+            isPerHour={isTax ? false : true}
+            pos={{
+              x: isTax ? "675px" : "600px",
+              y: isTax ? "180px" : "310px",
+              w: "auto",
+            }}
+          />
+        </>
+      )}
     </Box>
   );
 };

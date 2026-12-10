@@ -319,16 +319,11 @@ export interface OwnedResources {
   regions: RegionOption[];
 }
 
-/**
- * Where the player holds resources, across every region (not only the ones
- * they produce in). Pass symbols for targeted reads, or omit them to fetch all.
- */
-export async function getOwnedResources(
-  symbols?: string[],
-  fresh = false
+async function loadOwnedResources(
+  player: string,
+  symbols: string[] | undefined,
+  fresh: boolean
 ): Promise<OwnedResources> {
-  const player = sessionPlayer();
-  if (!player) throw new Error("Not authenticated");
   let rows: SplOwnedResource[];
   if (symbols === undefined) {
     const key = `${player}:owned-resource|all`;
@@ -365,6 +360,29 @@ export async function getOwnedResources(
     balances,
     regions: [...regions.values()].sort((a, b) => a.number - b.number),
   };
+}
+
+/**
+ * Where the player holds resources, across every region (not only the ones
+ * they produce in). Pass symbols for targeted reads, or omit them to fetch all.
+ */
+export async function getOwnedResources(
+  symbols?: string[],
+  fresh = false
+): Promise<OwnedResources> {
+  const player = sessionPlayer();
+  if (!player) throw new Error("Not authenticated");
+  return loadOwnedResources(player, symbols, fresh);
+}
+
+/** Reads the owned resources endpoint for the dashboard's selected player. */
+export async function getOwnedResourcesForPlayer(
+  player: string,
+  fresh = false
+): Promise<OwnedResources> {
+  const normalizedPlayer = player.trim().toLowerCase();
+  if (!normalizedPlayer) throw new Error("Player is required");
+  return loadOwnedResources(normalizedPlayer, undefined, fresh);
 }
 
 /** One page of the player's claimed work orders, last claimed first. */

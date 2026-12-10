@@ -1,10 +1,11 @@
 "use client";
 
 import { resourceIconSrc } from "@/lib/shared/resourceIcons";
+import { splSymbolNames } from "@/lib/shared/buildings/building-data";
 import { InfoItem } from "@/components/resource/trade-hub-positions/InfoItem";
 import { PlayerTradeHubPosition } from "@/generated/prisma/client";
 import { formatCompactNumber } from "@/lib/formatters";
-import { RegionLiquidityInfo } from "@/types/regionLiquidityInfo";
+import type { OwnedResources } from "@/lib/frontend/land-buildings-data";
 import {
   Avatar,
   Box,
@@ -16,33 +17,34 @@ import {
 
 type Props = {
   resource: string;
-  liquidityInfo: RegionLiquidityInfo[];
+  ownedResources: OwnedResources;
   liquidityPoolInfo: PlayerTradeHubPosition[];
 };
 
 export function ResourceOverviewCard({
   resource,
-  liquidityInfo,
+  ownedResources,
   liquidityPoolInfo,
 }: Props) {
   const iconUrl = resourceIconSrc(resource) || "";
-  const resourceName = resource === "" ? "Unknown Resource" : resource;
+  const resourceName =
+    splSymbolNames[resource] ??
+    (resource === "" ? "Unknown Resource" : resource);
 
-  const resourceKey = resource.toLowerCase() as keyof RegionLiquidityInfo;
-
-  const totalFromLiquidityInfo = liquidityInfo.reduce(
-    (sum, info) => sum + Number(info[resourceKey] ?? 0),
+  const totalFromOwnedResources = Object.values(ownedResources.balances).reduce(
+    (sum, resources) => sum + Number(resources[resource] ?? 0),
     0
   );
 
-  const poolMatches = liquidityPoolInfo.filter((pos) =>
-    pos.token.includes(resource)
+  const poolMatches = liquidityPoolInfo.filter(
+    (pos) => pos.token.split("-")[1] === resource
   );
 
   const totalFromPool = poolMatches.reduce(
     (sum, pos) => sum + pos.resource_quantity,
     0
   );
+  const total = totalFromOwnedResources + totalFromPool;
 
   const totalDECFromPool = poolMatches.reduce(
     (sum, pos) => sum + pos.dec_quantity,
@@ -92,15 +94,13 @@ export function ResourceOverviewCard({
 
         <InfoItem
           title="Total"
-          text={formatCompactNumber(totalFromLiquidityInfo, {
-            maximumFractionDigits: 2,
-          })}
+          text={formatCompactNumber(total, { maximumFractionDigits: 2 })}
           fontSize={16}
         />
 
         <Typography variant="caption" color="text.secondary">
-          (Liquid:{" "}
-          {formatCompactNumber(totalFromLiquidityInfo, {
+          (Owned:{" "}
+          {formatCompactNumber(totalFromOwnedResources, {
             maximumFractionDigits: 2,
           })}
           , Pool:{" "}
@@ -109,11 +109,14 @@ export function ResourceOverviewCard({
 
         <Divider sx={{ my: 1 }} />
 
-        {liquidityInfo.map((info) => (
+        {ownedResources.regions.map((region) => (
           <InfoItem
-            key={info.uid}
-            title={info.name}
-            text={`${formatCompactNumber((info[resourceKey] as number) ?? 0, { maximumFractionDigits: 2 })}`}
+            key={region.uid}
+            title={`${String(region.number).padStart(3, "0")} - ${region.name}`}
+            text={formatCompactNumber(
+              ownedResources.balances[region.uid]?.[resource] ?? 0,
+              { maximumFractionDigits: 2 }
+            )}
             fontSize={14}
           />
         ))}
