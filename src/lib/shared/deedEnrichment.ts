@@ -1,4 +1,9 @@
 import { Resource } from "@/constants/resource/resource";
+import {
+  worksiteOutputShares,
+  worksiteProductionResource,
+  worksiteRewardShares,
+} from "@/lib/shared/worksiteResource";
 import { getProgressInfo } from "@/lib/backend/helpers/productionUtils";
 import {
   getDeedWorksiteType,
@@ -6,7 +11,6 @@ import {
 } from "@/lib/filters";
 import { formatCompactNumber } from "@/lib/formatters";
 import { calcCostsWithDEC, calcDECPrice } from "@/lib/shared/costCalc";
-import { oreSplitMinCase } from "@/lib/shared/oreSplit";
 import { ResourceRecipeItem, TAX_RATE } from "@/lib/shared/statics";
 import { DeedComplete } from "@/types/deed";
 import { DeedAlertsInfo } from "@/types/deedAlertsInfo";
@@ -197,7 +201,9 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
 
       totalBloodlinesBoostPP += staking.total_card_bloodlines_boost_pp ?? 0;
 
-      const resource = deed.worksiteDetail?.token_symbol as Resource;
+      // Ore mines as ORE (rewards as the individual ores), a Keep/Castle as
+      // the TRIFOIL it mints.
+      const resource = worksiteProductionResource(deed) as Resource;
       if (resource) {
         // Production points are calculated per resource
         productionPoints[resource] = {
@@ -211,7 +217,13 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
 
         // Rewards per hour accumulation
         const rewards = deed.worksiteDetail?.rewards_per_hour ?? 0;
-        rewardsPerHour[resource] = (rewardsPerHour[resource] ?? 0) + rewards;
+        for (const [symbol, share] of Object.entries(
+          worksiteRewardShares(deed)
+        )) {
+          if (share <= 0) continue;
+          const key = symbol as Resource;
+          rewardsPerHour[key] = (rewardsPerHour[key] ?? 0) + rewards * share;
+        }
       }
       //staked DEC is based on region only add it one per region-player combination
       totalDecStaked += !seenPairs.has(key)
@@ -384,44 +396,27 @@ export function enrichWithProductionInfo(
         };
       } else {
         const production = (ws.rewards_per_hour ?? 0) * (1 - TAX_RATE);
-        const produce: ResourceWithDEC[] =
-          ws.worksite_type === "Ore Mine" && !ws.is_construction
-            ? Object.entries(oreSplitMinCase(st.total_base_pp_after_cap ?? 0))
-                .filter(([, share]) => share > 0)
-                .map(([symbol, share]) => ({
-                  resource: symbol as Resource,
-                  amount: production * share,
-                  buyPriceDEC: calcDECPrice(
-                    "buy",
-                    symbol,
-                    production * share,
-                    prices
-                  ),
-                  sellPriceDEC: calcDECPrice(
-                    "sell",
-                    symbol,
-                    production * share,
-                    prices
-                  ),
-                }))
-            : [
-                {
-                  resource,
-                  amount: production,
-                  buyPriceDEC: calcDECPrice(
-                    "buy",
-                    resource,
-                    production,
-                    prices
-                  ),
-                  sellPriceDEC: calcDECPrice(
-                    "sell",
-                    resource,
-                    production,
-                    prices
-                  ),
-                },
-              ];
+        // An ore mine as the individual ores, at its base PP (minimum case).
+        const produce: ResourceWithDEC[] = Object.entries(
+          worksiteOutputShares(deed)
+        )
+          .filter(([, share]) => share > 0)
+          .map(([symbol, share]) => ({
+            resource: symbol as Resource,
+            amount: production * share,
+            buyPriceDEC: calcDECPrice(
+              "buy",
+              symbol,
+              production * share,
+              prices
+            ),
+            sellPriceDEC: calcDECPrice(
+              "sell",
+              symbol,
+              production * share,
+              prices
+            ),
+          }));
 
         const consumeCosts = calcCostsWithDEC(
           st.total_base_pp_after_cap ?? 0,

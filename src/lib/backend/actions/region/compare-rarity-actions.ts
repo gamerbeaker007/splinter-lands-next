@@ -6,6 +6,7 @@ import { getCachedResourcePrices } from "@/lib/backend/services/resourceService"
 import { filterDeeds } from "@/lib/filters";
 import { calcCostsWithDEC } from "@/lib/shared/costCalc";
 import { ResourceRecipeItem } from "@/lib/shared/statics";
+import { worksiteResource } from "@/lib/shared/worksiteResource";
 import { FilterInput } from "@/types/filters";
 import { PlotRarity } from "@/types/planner";
 import { RarityResourceSummary } from "@/types/regionCompareProduction";
@@ -24,7 +25,7 @@ export async function getRegionCompareRarity(
   const raritySummary: RarityResourceSummary = {};
 
   for (const deed of filteredDeeds) {
-    const resource = deed.worksiteDetail?.token_symbol as Resource;
+    const resource = worksiteResource(deed) as Resource;
     if (resource === "TAX") continue; // Skip TAX
 
     const rarity = (deed.rarity ?? "Unknown") as PlotRarity;

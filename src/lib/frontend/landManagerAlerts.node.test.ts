@@ -38,6 +38,12 @@ const HEALTHY: LandManagerAlertsInput = {
     undeveloped: [],
     hasPending: false,
   },
+  buildingAlerts: {
+    loading: false,
+    awaitingActivation: [],
+    claimableOrders: 0,
+    hasPending: false,
+  },
   playerAlerts: null,
   deedAlerts: null,
 };
@@ -48,8 +54,8 @@ const NO_PLAYER_ALERTS: PlayerAlerts = {
   assignedWorkersAlerts: [],
   noWorkersAlerts: [],
   terrainBoostAlerts: { negative: [], zeroNeutral: [], zeroNonNeutral: [] },
-  negativeDECNaturalResourceDeeds: [],
-  negativeDECOtherResourceDeeds: [],
+  negativeDECBaseResourceDeeds: [],
+  negativeDECSpsDeeds: [],
   tooMuchBasePP: [],
   noPowerSource: [],
   powerCoreWhileEnergized: [],
@@ -190,5 +196,35 @@ describe("deriveDecStatus", () => {
     expect(status.regionsWithShortfall).toHaveLength(1);
     expect(status.regionsWithShortfall[0].gap).toBe(60);
     expect(status.hasRegionalImbalance).toBe(false);
+  });
+});
+
+describe("building alerts", () => {
+  it("raises a high alert for buildings waiting to be activated", () => {
+    const alerts = buildLandManagerAlerts({
+      ...HEALTHY,
+      buildingAlerts: {
+        loading: false,
+        awaitingActivation: [
+          { deedUid: "d1", plotLabel: "P-1-1-1", buildingName: "Mill" },
+        ],
+        claimableOrders: 3,
+        hasPending: true,
+      },
+    });
+    expect(alerts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "activateBuildings",
+          severity: "error",
+          count: 1,
+        }),
+        expect.objectContaining({
+          key: "claimWorkOrders",
+          severity: "warning",
+          count: 3,
+        }),
+      ])
+    );
   });
 });

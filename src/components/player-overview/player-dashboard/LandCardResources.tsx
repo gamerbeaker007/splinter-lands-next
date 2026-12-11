@@ -1,6 +1,7 @@
 import { Resource } from "@/constants/resource/resource";
 import { formatCompactNumber, formatNumber } from "@/lib/formatters";
 import { CardRarity } from "@/types/planner";
+import type { OwnedResources } from "@/lib/frontend/land-buildings-data";
 import { PlayerOverview } from "@/types/playerOverview";
 import {
   Box,
@@ -43,9 +44,10 @@ const RESOURCE_ORDER: Resource[] = ["CINDER", "STONE", "IRON"];
 
 type Props = {
   playerOverview: PlayerOverview;
+  ownedResources: OwnedResources;
 };
 
-export function LandCardResources({ playerOverview }: Props) {
+export function LandCardResources({ playerOverview, ownedResources }: Props) {
   const getEligibleCount = (rarity: CardRarity): number => {
     return playerOverview.landShare?.eligible[rarity] || 0;
   };
@@ -78,26 +80,30 @@ export function LandCardResources({ playerOverview }: Props) {
     setOverrides((prev) => ({ ...prev, [cardName]: value }));
   };
 
-  const getAvailableResource = (resource: Resource): number => {
-    if (resource === "CINDER") return 0;
-
-    const liquidityTotal = playerOverview.liquidityInfo.reduce((sum, info) => {
-      const value = info[resource.toLowerCase() as keyof typeof info];
-      return sum + (typeof value === "number" ? value : 0);
-    }, 0);
-
-    const poolTotal = playerOverview.liquidityPoolInfo.reduce(
-      (sum, position) => {
-        const tokenResource = position.token.split("-")[1];
-        if (tokenResource === resource) {
-          return sum + (position.resource_quantity || 0);
-        }
-        return sum;
-      },
+  /** Held in the player's regions (`/land/resources/owned`, as the dashboard). */
+  const getRegionTotal = (resource: string): number =>
+    Object.values(ownedResources.balances).reduce(
+      (sum, balances) => sum + Number(balances[resource] ?? 0),
       0
     );
 
-    return liquidityTotal + poolTotal;
+  /** Deposited in the trade hub pools. */
+  const getPoolTotal = (resource: string): number =>
+    playerOverview.liquidityPoolInfo.reduce(
+      (sum, position) =>
+        position.token.split("-")[1] === resource
+          ? sum + Number(position.resource_quantity ?? 0)
+          : sum,
+      0
+    );
+
+  const getAvailableResource = (resource: Resource): number => {
+    if (resource === "CINDER") return 0;
+
+    const regionTotal = getRegionTotal(resource);
+    const poolTotal = getPoolTotal(resource);
+
+    return regionTotal + poolTotal;
   };
 
   const getColorForPercentage = (percentage: number): string => {
@@ -158,23 +164,10 @@ export function LandCardResources({ playerOverview }: Props) {
       return `Eligible: ${data.eligible}\nPer Card: ${formatNumber(data.needed)} Cinder (${formatNumber(data.needed / 1.5)} CP)\nTotal Needed: ${formatNumber(data.totalNeeded)} Cinder (${formatNumber(cpNeeded)} CP)`;
     }
 
-    const liquidityTotal = playerOverview.liquidityInfo.reduce((sum, info) => {
-      const value = info[resource.toLowerCase() as keyof typeof info];
-      return sum + (typeof value === "number" ? value : 0);
-    }, 0);
+    const regionTotal = getRegionTotal(resource);
+    const poolTotal = getPoolTotal(resource);
 
-    const poolTotal = playerOverview.liquidityPoolInfo.reduce(
-      (sum, position) => {
-        const tokenResource = position.token.split("-")[1];
-        if (tokenResource === resource) {
-          return sum + (position.resource_quantity || 0);
-        }
-        return sum;
-      },
-      0
-    );
-
-    return `Eligible: ${data.eligible}\nPer Card: ${formatNumber(data.needed)}\nTotal Needed: ${formatNumber(data.totalNeeded)}\nLiquidity: ${formatNumber(liquidityTotal)}\nIn Pools: ${formatNumber(poolTotal)}\nTotal Available: ${formatNumber(data.available)}\nPercentage: ${data.percentage.toFixed(1)}%`;
+    return `Eligible: ${data.eligible}\nPer Card: ${formatNumber(data.needed)}\nTotal Needed: ${formatNumber(data.totalNeeded)}\nIn Regions: ${formatNumber(regionTotal)}\nIn Pools: ${formatNumber(poolTotal)}\nTotal Available: ${formatNumber(data.available)}\nPercentage: ${data.percentage.toFixed(1)}%`;
   };
 
   return (
@@ -383,27 +376,10 @@ export function LandCardResources({ playerOverview }: Props) {
                   totalNeeded > 0 ? (totalAvailable / totalNeeded) * 100 : 0;
                 const color = getColorForPercentage(percentage);
 
-                const liquidityTotal = playerOverview.liquidityInfo.reduce(
-                  (sum, info) => {
-                    const value =
-                      info[resource.toLowerCase() as keyof typeof info];
-                    return sum + (typeof value === "number" ? value : 0);
-                  },
-                  0
-                );
+                const regionTotal = getRegionTotal(resource);
+                const poolTotal = getPoolTotal(resource);
 
-                const poolTotal = playerOverview.liquidityPoolInfo.reduce(
-                  (sum, position) => {
-                    const tokenResource = position.token.split("-")[1];
-                    if (tokenResource === resource) {
-                      return sum + (position.resource_quantity || 0);
-                    }
-                    return sum;
-                  },
-                  0
-                );
-
-                const tooltipContent = `Total Needed: ${formatNumber(totalNeeded)}\nLiquidity: ${formatNumber(liquidityTotal)}\nIn Pools: ${formatNumber(poolTotal)}\nTotal Available: ${formatNumber(totalAvailable)}\nPercentage: ${percentage.toFixed(1)}%`;
+                const tooltipContent = `Total Needed: ${formatNumber(totalNeeded)}\nIn Regions: ${formatNumber(regionTotal)}\nIn Pools: ${formatNumber(poolTotal)}\nTotal Available: ${formatNumber(totalAvailable)}\nPercentage: ${percentage.toFixed(1)}%`;
 
                 return (
                   <Tooltip

@@ -11,6 +11,7 @@ import {
 import { CalculationUnavailableError } from "@/lib/shared/costCalc";
 import { determineBcxCap, determineLandBoosts } from "@/lib/utils/cardUtil";
 import { getDeedImg } from "@/lib/utils/deedUtil";
+import { buildingDefinitions } from "@/lib/shared/buildings/building-data";
 import { DeedWithStakedAssets } from "@/types/deed";
 import {
   CardSetNameLandValid,
@@ -87,6 +88,31 @@ export type Props = {
 
 const fontColor = "common.white";
 
+/** Worksite an imported plot gets when it has none the planner can use. */
+const DEFAULT_IMPORT_WORKSITE = "Grain Farm";
+
+/**
+ * Why an imported plot fell back to the default worksite: the planner has no
+ * buildings, and a plot under construction has no worksite yet. Null when the
+ * plot's own worksite was used (or it is simply undeveloped).
+ */
+function importFallbackNotice(
+  deed: DeedWithStakedAssets,
+  plotWorksite: string | undefined
+): string | null {
+  if (plotWorksite) return null;
+  if (deed.building_type) {
+    const name =
+      buildingDefinitions.find((b) => b.shorthand === deed.building_type)
+        ?.name ?? deed.building_type;
+    return `This plot has a building (${name}). The planner doesn't support buildings, so it uses the default worksite.`;
+  }
+  if (deed.structure_type === "Construction") {
+    return `This plot is under construction. The planner uses the default worksite.`;
+  }
+  return null;
+}
+
 export default function Planner({
   cardDetails,
   prices,
@@ -120,6 +146,7 @@ export default function Planner({
   });
   const [runiImgUrl, setRuniImgUrl] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
 
   const imgUrl = useMemo(
     () =>
@@ -362,14 +389,17 @@ export default function Planner({
     const importedRarity = deed.rarity ?? "common";
     const importedDeedType = deed.deed_type?.toLowerCase() ?? "bog";
     const importedMagic = deed.magic_type ?? "fire";
-    const importedWorksite = getPlotWorksiteType(deed)?.trim() || "Grain Farm"; // fallback to grain farm when empty
+    const plotWorksite = getPlotWorksiteType(deed)?.trim();
+    const importedWorksite = plotWorksite || DEFAULT_IMPORT_WORKSITE;
     if (!isPlannerWorksite(importedWorksite)) {
       setImportError(
         `Cannot import ${importedWorksite}: this worksite is no longer supported by the planner.`
       );
+      setImportNotice(null);
       return;
     }
     setImportError(null);
+    setImportNotice(importFallbackNotice(deed, plotWorksite));
     const importedTotem = findTotem(deed);
     const importedTitle = findTitle(deed);
     const importedRuni = findRuni(deed);
@@ -514,6 +544,7 @@ export default function Planner({
   return (
     <Stack spacing={2}>
       {importError && <Alert severity="warning">{importError}</Alert>}
+      {importNotice && <Alert severity="info">{importNotice}</Alert>}
       {productionError && <Alert severity="warning">{productionError}</Alert>}
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Stack

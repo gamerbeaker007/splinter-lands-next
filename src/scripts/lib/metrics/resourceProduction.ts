@@ -13,13 +13,21 @@ async function computeAndStoreResource(
   worksite_type?: string
 ) {
   const key = worksite_type ? `${resource} ${worksite_type}` : resource;
+  // TRIFOIL is minted by Keeps and Castles (token TAX) at rewards_per_hour,
+  // as in the player region overview; their grain upkeep isn't hourly.
+  const isTrifoil = resource === "TRIFOIL";
 
   try {
     const deeds = await prisma.deed.findMany({
       where: {
         ...(resource === "ORE" ? { structure_type: "Ore Mine" } : {}),
         worksiteDetail: {
-          token_symbol: resource === "ORE" ? { in: ["IRON", "ORE"] } : resource,
+          token_symbol:
+            resource === "ORE"
+              ? { in: ["IRON", "ORE"] }
+              : isTrifoil
+                ? "TAX"
+                : resource,
           ...(worksite_type ? { worksite_type } : {}),
         },
       },
@@ -42,7 +50,7 @@ async function computeAndStoreResource(
       totalRewards += worksiteDetail.rewards_per_hour ?? 0;
     }
 
-    const costs = deeds.reduce(
+    const costs = (isTrifoil ? [] : deeds).reduce(
       (acc, deed) => {
         const se = deed.worksiteDetail?.site_efficiency ?? 0;
         const pp = deed.stakingDetail?.total_base_pp_after_cap ?? 0;
@@ -76,10 +84,6 @@ async function computeAndStoreResource(
       total_harvest_pp: totalHarvest,
       total_base_pp_after_cap: totalBasePP,
       rewards_per_hour: totalRewards,
-      cost_per_h_grain: costs.GRAIN || 0,
-      cost_per_h_wood: costs.WOOD || 0,
-      cost_per_h_stone: costs.STONE || 0,
-      cost_per_h_iron: costs.IRON || 0,
       costs_per_hour: costs,
     };
 

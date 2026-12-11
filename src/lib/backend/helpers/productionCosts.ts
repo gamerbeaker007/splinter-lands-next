@@ -1,7 +1,11 @@
 import { Resource } from "@/constants/resource/resource";
 import { calcCostsV2, parseResourceRecipe } from "@/lib/shared/costCalc";
-import { oreSplitMinCase } from "@/lib/shared/oreSplit";
 import { ACCOUNTING_RESOURCES, TRADE_HUB_FEE } from "@/lib/shared/statics";
+import {
+  isOreMine,
+  worksiteOutputShares,
+  worksiteResource,
+} from "@/lib/shared/worksiteResource";
 import { DeedComplete } from "@/types/deed";
 import { RegionSummary } from "@/types/resource";
 
@@ -27,12 +31,8 @@ function getRegionSummary(deeds: DeedComplete[]) {
   for (const deed of deeds) {
     const region = deed.region_uid!;
     const rewardsPerHour = deed.worksiteDetail?.rewards_per_hour ?? 0;
-    const token = deed.worksiteDetail?.token_symbol ?? "";
-    const isOreMine =
-      token === "IRON" &&
-      (deed.structure_type === "Ore Mine" ||
-        deed.worksiteDetail?.worksite_type === "Ore Mine");
-    const resource = isOreMine ? "ORE" : token;
+    const oreMine = isOreMine(deed);
+    const resource = worksiteResource(deed);
     const basePP = deed.stakingDetail?.total_base_pp_after_cap ?? 0;
     const siteEfficiency = deed.worksiteDetail?.site_efficiency ?? 0;
     const isConstruction = deed.worksiteDetail?.is_construction ?? false;
@@ -75,11 +75,10 @@ function getRegionSummary(deeds: DeedComplete[]) {
     // Sum the total produced rewards. An ore mine records its mixed ORE
     // total (no DEC value) and the estimated split into the individual ores
     // at the plot's base PP (minimum case, like the deed card and planner).
-    if (isOreMine) {
+    if (oreMine) {
       addTo(row.production, "ORE", rewardsPerHour);
       // Same rule as the deed card: a construction project has no split.
-      const shares = isConstruction ? { IRON: 1 } : oreSplitMinCase(basePP);
-      for (const [ore, share] of Object.entries(shares)) {
+      for (const [ore, share] of Object.entries(worksiteOutputShares(deed))) {
         if (share > 0) addTo(row.production, ore, rewardsPerHour * share);
       }
     } else {

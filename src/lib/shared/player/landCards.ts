@@ -14,9 +14,8 @@ import { SplPlayerCardCollection } from "@/types/splPlayerCardDetails";
 /**
  * A player's land-eligible cards, normalized for display and scoring.
  *
- * Feature-neutral: used by both the planning Playground and the Land Manager
- * Production worker picker. Returns cards sorted by land base PP (highest
- * first). Non-land cards are filtered out. Pure.
+ * Used by the Land Manager Production worker picker. Returns cards sorted by
+ * land base PP (highest first). Non-land cards are filtered out. Pure.
  */
 export function toPlayerLandCards(
   player: string,

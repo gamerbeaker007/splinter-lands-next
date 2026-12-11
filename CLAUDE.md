@@ -10,7 +10,7 @@ The data type decides the path, never the call site. Pick the row for any new SP
 
 | Data type | Path | Accessor |
 | --- | --- | --- |
-| Per-player deeds `/land/deeds?player`, staked assets per deed, deed taxes (own deeds), liquidity region/pools, pool positions | Browser (live, ~30-60 s per-player in-tab memo) | `lib/frontend/player-data.ts`, `land-data.ts`, `land-production-data.ts` |
+| Per-player deeds `/land/deeds?player`, staked assets per deed, deed taxes (own deeds), liquidity pools, pool positions | Browser (live, ~30-60 s per-player in-tab memo) | `lib/frontend/player-data.ts`, `land-data.ts`, `land-production-data.ts` |
 | Balances, inventory, player details, card collection (token only when viewing yourself) | Browser | same loaders → `splBrowser` |
 | Stake items / cards (pickers, power cores) | Browser | `land-production-data.ts`, `land-data.ts` |
 | JWT reads: production overview, region harvestable + region overview | Browser, token from `splSession` | `land-data.ts` |

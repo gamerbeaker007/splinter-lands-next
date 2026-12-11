@@ -10,9 +10,7 @@ import {
 /**
  * A player's land-eligible card, normalized for display and scoring.
  *
- * Intentionally feature-neutral: consumed by both the planning Playground and
- * the Land Manager Production page. Do not couple this to either feature — the
- * Playground may be removed in a future release.
+ * Consumed by the Land Manager Production page (worker picker, scoring).
  */
 export type PlayerLandCard = {
   uid: string;

@@ -15,6 +15,7 @@ import {
   type PlayerAuthorityLists,
 } from "@/lib/shared/playerAuthorities";
 import { regionBalanceFrom } from "@/lib/shared/spl/splReads";
+import { isBuildingPlot } from "@/lib/shared/worksiteEligibility";
 import type { DeedComplete } from "@/types/deed";
 import type { MythicDeed } from "@/types/landManager";
 import type {
@@ -317,7 +318,11 @@ export async function getPlayerWorksiteData(): Promise<PlayerWorksiteData> {
   return worksiteDataCache(`${player}:worksite-data|`, async () => {
     try {
       const raw = await splBrowser.fetchRegionDataPlayer(player);
-      return { deeds: mapRegionDataToDeedComplete(raw), username: player };
+      // Building plots belong to the Buildings page.
+      const deeds = mapRegionDataToDeedComplete(raw).filter(
+        (deed) => !isBuildingPlot(deed)
+      );
+      return { deeds, username: player };
     } catch (error) {
       const msg = error instanceof Error ? error.message : "Unknown error";
       return { deeds: [], username: player, error: msg };

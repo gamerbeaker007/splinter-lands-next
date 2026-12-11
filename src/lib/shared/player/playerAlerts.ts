@@ -1,4 +1,3 @@
-import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { determineCardMaxBCX, findCardRarity } from "@/lib/utils/cardUtil";
 import {
   PlayerAlerts,
@@ -138,8 +137,8 @@ export function buildPlayerAlerts(
     assignedWorkersAlerts: countAlerts,
     noWorkersAlerts: negativeAlerts.noWorkers,
     terrainBoostAlerts: terrainBoostAlerts,
-    negativeDECNaturalResourceDeeds: negativeAlerts.negativeNaturalResource,
-    negativeDECOtherResourceDeeds: negativeAlerts.negativeOtherResource,
+    negativeDECBaseResourceDeeds: negativeAlerts.negativeBaseResource,
+    negativeDECSpsDeeds: negativeAlerts.negativeSps,
     tooMuchBasePP: tooMuchBasePP,
     noPowerSource: powerSourceAlerts.noPowerSource,
     powerCoreWhileEnergized: powerSourceAlerts.powerCoreWhileEnergized,
@@ -281,8 +280,8 @@ function analyzeAllDeeds(
   countAlerts: CountAlert[];
   negativeAlerts: {
     noWorkers: DeedInfo[];
-    negativeNaturalResource: NegativeDecAlert[];
-    negativeOtherResource: NegativeDecAlert[];
+    negativeBaseResource: NegativeDecAlert[];
+    negativeSps: NegativeDecAlert[];
   };
   powerSourceAlerts: {
     unusedPowerSource: number;
@@ -294,8 +293,8 @@ function analyzeAllDeeds(
 } {
   const countAlerts: CountAlert[] = [];
   const noWorkers: DeedInfo[] = [];
-  const negativeNaturalResource: NegativeDecAlert[] = [];
-  const negativeOtherResource: NegativeDecAlert[] = [];
+  const negativeBaseResource: NegativeDecAlert[] = [];
+  const negativeSps: NegativeDecAlert[] = [];
   const noPowerSource: DeedInfo[] = [];
   const powerCoreWhileEnergized: DeedInfo[] = [];
   const tooMuchBasePP: DeedInfo[] = [];
@@ -335,11 +334,13 @@ function analyzeAllDeeds(
         deedInfo,
       };
 
-      if (tokenSymbol && REGIONAL_RESOURCES.includes(tokenSymbol)) {
-        negativeNaturalResource.push(alert);
-        // Ignore Castle and Keeps
+      // Keeps and Castles are left out: their net DEC compares the vault
+      // balance with an upkeep that isn't hourly. Ore mines are valued as
+      // the individual ores (productionInfo splits them at the base PP).
+      if (tokenSymbol === "SPS") {
+        negativeSps.push(alert);
       } else if (tokenSymbol && tokenSymbol !== "TAX") {
-        negativeOtherResource.push(alert);
+        negativeBaseResource.push(alert);
       }
     }
 
@@ -371,8 +372,8 @@ function analyzeAllDeeds(
     countAlerts,
     negativeAlerts: {
       noWorkers,
-      negativeNaturalResource,
-      negativeOtherResource,
+      negativeBaseResource,
+      negativeSps,
     },
     powerSourceAlerts: {
       unusedPowerSource: numberOfPowerCores,

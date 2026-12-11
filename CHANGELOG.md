@@ -24,6 +24,11 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
   Rows open the Configure panel (workers, power core, PP/DEC only) on click;
   broadcasts show the Hive transaction with a hivehub.dev link. Production rows
   now also open Configure on click.
+- Land Manager **Alerts**: "Buildings waiting to be activated" (construction
+  finished, high) and "Finished work orders to claim" (medium), linking to the
+  Buildings page.
+- **Planner**: importing a building plot (or one under construction) shows a
+  notice that it falls back to the default worksite.
 
 ### Changed
 
@@ -31,6 +36,47 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 - Update worksite resources and harvest planning for mixed ore and individual
   regional ore balances. Ore donations use confirmed splits; they are skipped
   when the transaction result does not provide a split.
+- Land Manager **Worksite** page and its alerts skip building plots (built or
+  under construction); worksites under construction stay.
+- Region overview **Activity**: building plots get their own Buildings card.
+- Shared filter: the building filter also reads the building detail; the
+  under-construction filter and the end-time sort include buildings
+  (`structure_type` "Construction" or the `is_construction` flags).
+- **Negative DEC alerts**: "natural / other resource" became **base resources**
+  (terrain, magical, ESSENCE, ore) and **SPS**.
+- **Land Card**: available resources come from the region balances
+  (`/land/resources/owned`, as the dashboard) plus pool positions; the legacy
+  liquidity read is gone (one SPL call less per dashboard load).
+- `/buildings/worksites` also lists the Shard Mine, Keep and Castle.
+- `resource_tracking`: worksite costs live only in `costs_per_hour` (JSON, any
+  resource). Migration `20261130153000_worker_land_api_update` moves the
+  older rows' `cost_per_h_grain/wood/stone/iron` into it and drops those columns.
+
+### Fixed
+
+- Region overview **Production**, **Activity** and **Compare**: ore mines
+  (reported by SPL under IRON) are counted as ORE again instead of being
+  dropped; resources outside the display order are kept.
+- Region overview **Tax**: ore-mine tax is split into the individual ores
+  (minimum case at the plot's base PP, like the deed overview) and priced per
+  ore; TRIFOIL is no longer offered (it is minted, not taxed).
+- **Production Rankings**: ORE and TRIFOIL (Keep/Castle mint, untaxed, no
+  upkeep) boards are shown again.
+- **Tract analysis** and the dashboard production charts: ore mines show as
+  ORE (rewards as the individual ores) and Keeps/Castles as TRIFOIL.
+- **DEC earnings chart**: no empty ORE legend entry.
+- Negative-DEC alert cards show the right icon for magical worksites and the
+  Outpost.
+- Totem fragment chance only for Keeps and Castles (planner and deed card).
+- **Resource supply**: TRIFOIL production now counts the Keep/Castle mint, so
+  its daily production and implied consumption are no longer 0 / negative
+  (from the next worker run on).
+
+### Removed
+
+- The planning **Playground** page and its components, data loader and types.
+- The legacy resource supply fallback (leaderboard + pool reads); the worker
+  now only uses `/land/resources/supply`.
 
 ---
 

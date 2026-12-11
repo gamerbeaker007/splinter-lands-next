@@ -140,8 +140,6 @@ export const REGIONAL_RESOURCES = BASE_RESOURCES.flatMap((resource) =>
   resource === "ORE" ? ORE_RESOURCES : [resource]
 );
 export const PRODUCING_RESOURCES = [...BASE_RESOURCES, "SPS"];
-// Iron is consumed by the SPS recipe even though mines produce mixed ore.
-export const PLANNER_PRODUCING_RESOURCES = [...PRODUCING_RESOURCES, "IRON"];
 /**
  * Resources production is accounted in (player region overview, nightly player
  * production): ORE is split into the individual ores, estimated per plot, which
@@ -149,11 +147,23 @@ export const PLANNER_PRODUCING_RESOURCES = [...PRODUCING_RESOURCES, "IRON"];
  * alongside but has no DEC value.
  */
 export const ACCOUNTING_RESOURCES = [...REGIONAL_RESOURCES, "SPS"];
+/**
+ * Resources Keeps and Castles collect tax on: everything accounted except
+ * TRIFOIL, which the Keep/Castle mints itself and is never taxed.
+ */
+export const TAXED_RESOURCES = ACCOUNTING_RESOURCES.filter(
+  (resource) => resource !== "TRIFOIL"
+);
 
 export const RESOURCE_COLOR_MAP: Record<string, string> = {
   GRAIN: "orange",
   IRON: "olive",
   ORE: "olive",
+  TIN: "silver",
+  COPPER: "chocolate",
+  RHODIUM: "lightcoral",
+  VANADIUM: "darkcyan",
+  TRIFOIL: "limegreen",
   RESEARCH: "lightblue",
   SPS: "yellow",
   STONE: "gray",

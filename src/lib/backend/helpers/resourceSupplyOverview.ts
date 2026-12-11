@@ -41,22 +41,16 @@ function kindOf(symbol: string): SupplyResourceKind {
   return "other";
 }
 
+/** The row's worksite costs per hour (symbol → amount); numbers only. */
 function costsOf(row: ResourceTracking): Record<string, number> {
   const json = row.costs_per_hour;
-  if (json && typeof json === "object" && !Array.isArray(json)) {
-    return Object.fromEntries(
-      Object.entries(json).filter(
-        (entry): entry is [string, number] =>
-          typeof entry[1] === "number" && Number.isFinite(entry[1])
-      )
-    );
-  }
-  return {
-    GRAIN: row.cost_per_h_grain ?? 0,
-    WOOD: row.cost_per_h_wood ?? 0,
-    STONE: row.cost_per_h_stone ?? 0,
-    IRON: row.cost_per_h_iron ?? 0,
-  };
+  if (!json || typeof json !== "object" || Array.isArray(json)) return {};
+  return Object.fromEntries(
+    Object.entries(json).filter(
+      (entry): entry is [string, number] =>
+        typeof entry[1] === "number" && Number.isFinite(entry[1])
+    )
+  );
 }
 
 function buildDay(

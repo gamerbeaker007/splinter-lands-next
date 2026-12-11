@@ -3,7 +3,6 @@ import { SPL_API, SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
 import type { SplGet } from "@/lib/shared/spl/splTransport";
 import { parseTrxInfo } from "@/lib/shared/spl/trxLookupParser";
 import type { SplDeed, SplDeedsResponse } from "@/types/spl/deeds";
-import type { RegionLiquidityInfo } from "@/types/regionLiquidityInfo";
 import type { SplDeedHarvestActionsResponse } from "@/types/deedHarvest";
 import type { SplDeedProjectsResponse } from "@/types/deedProjects";
 import type { SplBuildingPlot } from "@/types/spl/buildingConstruction";
@@ -819,16 +818,6 @@ export function createSplReads(get: SplGet) {
 
   // ── vapi: liquidity ────────────────────────────────────────────────────────
 
-  async function fetchPlayerLiquidity(
-    player: string
-  ): Promise<RegionLiquidityInfo[]> {
-    const data = vapiData(
-      await get("vapi", SPL_VAPI.LAND_LIQUIDITY_REGION(player))
-    );
-    if (!data) throw new Error(INVALID);
-    return data as RegionLiquidityInfo[];
-  }
-
   async function fetchPlayerPoolInfo(
     player: string
   ): Promise<PlayerTradeHubPosition[]> {
@@ -975,7 +964,6 @@ export function createSplReads(get: SplGet) {
     fetchPowerCoreAvailableIds,
     fetchGroupedStakeCards,
     fetchAvailableStakeCards,
-    fetchPlayerLiquidity,
     fetchPlayerPoolInfo,
     fetchPlayerPoolPositions,
     fetchLandResourcesPools,

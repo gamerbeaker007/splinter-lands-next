@@ -1,7 +1,8 @@
 "use client";
 
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
-import { PRODUCING_RESOURCES, RESOURCE_COLOR_MAP } from "@/lib/shared/statics";
+import { RESOURCE_COLOR_MAP } from "@/lib/shared/statics";
+import { compareResources } from "@/lib/shared/worksiteResource";
 import { PlayerProductionSummaryEnriched } from "@/types/PlayerProductionSummaryEnriched";
 import { Box } from "@mui/material";
 
@@ -21,7 +22,10 @@ export default function DECEarningCharts({ data, currentPlayer }: Props) {
 
   const traces: Partial<Plotly.Data>[] = [];
 
-  const resources = new Set(PRODUCING_RESOURCES);
+  // The nightly worker stores DEC per individual ore (each ore mine split at
+  // its base PP); the mixed ORE total has no DEC value (null), so it is
+  // skipped. Only resources with a value get a legend entry.
+  const resourceSet = new Set<string>();
   for (const row of sorted) {
     if (
       row.dec_resources &&
@@ -29,10 +33,11 @@ export default function DECEarningCharts({ data, currentPlayer }: Props) {
       !Array.isArray(row.dec_resources)
     ) {
       Object.entries(row.dec_resources).forEach(([resource, value]) => {
-        if (typeof value === "number" && value !== 0) resources.add(resource);
+        if (typeof value === "number" && value !== 0) resourceSet.add(resource);
       });
     }
   }
+  const resources = [...resourceSet].sort(compareResources);
 
   for (const res of resources) {
     const positive: number[] = [];

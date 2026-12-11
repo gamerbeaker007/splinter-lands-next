@@ -1,5 +1,9 @@
 import { getBiomeModifiersFromStakingDetail } from "@/lib/utils/cardUtil";
 import { Deed, WorksiteDetail } from "@/generated/prisma/client";
+import {
+  buildingConstructionEndMs,
+  isBuildingUnderConstruction,
+} from "@/lib/shared/buildings/building-staking-rules";
 import { DeedComplete } from "@/types/deed";
 import type { SplDeed } from "@/types/spl/deeds";
 import { FilterInput } from "@/types/filters";
@@ -126,6 +130,17 @@ export function isIncompatibleDeedDefinition(
   return allowed.length > 0 && !allowed.includes(symbol);
 }
 
+/**
+ * A worksite or a building under construction: SPL marks the deed's
+ * `structure_type` "Construction" for both, and the worksite / building
+ * detail carries `is_construction` (the only signal on some reads).
+ */
+function isUnderConstructionPlot(deed: DeedComplete): boolean {
+  return (
+    deed.structure_type === "Construction" || isBuildingUnderConstruction(deed)
+  );
+}
+
 export function filterDeeds<T extends DeedComplete>(
   data: T[],
   filters: FilterInput
@@ -146,20 +161,23 @@ export function filterDeeds<T extends DeedComplete>(
 
     const worksiteType = getDeedWorksiteType(deed);
     if (!isInFilter(filters.filter_worksites, worksiteType)) return false;
-    if (!isInFilter(filters.filter_buildings, deed.building_type)) return false;
+    // SPL's browser deeds carry the type on the joined building detail.
+    const buildingType =
+      deed.buildingDetail?.building_type ?? deed.building_type;
+    if (!isInFilter(filters.filter_buildings, buildingType)) return false;
     if (!isInFilter(filters.filter_deed_type, deed.deed_type)) return false;
     if (!isInFilter(filters.filter_plot_status, deed.plot_status)) return false;
     if (!isInFilter(filters.filter_players, deed.player)) return false;
 
     if (filters.filter_developed !== undefined) {
       const isDeveloped = Boolean(
-        worksiteType || deed.structure_type || deed.building_type
+        worksiteType || deed.structure_type || buildingType
       );
       if (filters.filter_developed !== isDeveloped) return false;
     }
 
     if (filters.filter_under_construction !== undefined) {
-      const isUnderConstruction = deed.worksiteDetail?.is_construction ?? false;
+      const isUnderConstruction = isUnderConstructionPlot(deed);
       if (filters.filter_under_construction !== isUnderConstruction)
         return false;
     }
@@ -306,15 +324,10 @@ function getSortValue(
     case "netDEC":
       return deed.productionInfo?.netDEC ?? 0;
     case "projectedEnd": {
-      // Only sort by projected end when the deed is actively under construction.
-      const isUnderConstruction = deed.worksiteDetail?.is_construction ?? false;
-      if (!isUnderConstruction) return undefined;
-
-      const projectedEnd = deed.worksiteDetail?.projected_end;
-      if (!projectedEnd) return undefined;
-
-      const projectedEndMs = new Date(projectedEnd).getTime();
-      return Number.isNaN(projectedEndMs) ? undefined : projectedEndMs;
+      // Only sort by projected end while a worksite or building is under
+      // construction.
+      if (!isUnderConstructionPlot(deed)) return undefined;
+      return buildingConstructionEndMs(deed, null) ?? undefined;
     }
     default:
       return undefined;

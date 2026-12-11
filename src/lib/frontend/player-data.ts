@@ -28,7 +28,6 @@ import {
   DASHBOARD_BALANCE_TOKENS,
 } from "@/lib/shared/player/playerOverview";
 import { processPlayerRegionInformation } from "@/lib/shared/player/playerRegion";
-import { buildPlaygroundData } from "@/lib/shared/player/playground";
 import { PlayerAlerts } from "@/types/playerAlerts";
 import { DeedComplete } from "@/types/deed";
 import { DeedAlertsInfo } from "@/types/deedAlertsInfo";
@@ -38,7 +37,6 @@ import { CardFilterInput, FilterInput } from "@/types/filters";
 import { GroupedCardRow } from "@/types/groupedCardRow";
 import { PlayerLandCard } from "@/types/playerLandCard";
 import { PlayerOverview } from "@/types/playerOverview";
-import { PlaygroundData } from "@/types/playground";
 import { Prices } from "@/types/price";
 import { SplDeedsResponse } from "@/types/spl/deeds";
 import { PlayerRegionDataType } from "@/types/resource";
@@ -157,12 +155,11 @@ export async function loadPlayerOverview(
   player: string
 ): Promise<PlayerOverview> {
   const p = normalize(player);
-  const [deeds, liquidityInfo, poolInfo, landPools, balances, prices, globals] =
+  const [deeds, poolInfo, landPools, balances, prices, globals] =
     await Promise.all([
       loadPlayerDeedList(p).then((d) =>
         enrichWithProgressInfo(d, deedTaxesFor(p))
       ),
-      splBrowser.fetchPlayerLiquidity(p),
       splBrowser.fetchPlayerPoolInfo(p),
       splBrowser.fetchLandResourcesPools(),
       splBrowser.fetchPlayerBalances(p, DASHBOARD_BALANCE_TOKENS),
@@ -172,7 +169,6 @@ export async function loadPlayerOverview(
 
   return buildPlayerOverview({
     deeds,
-    liquidityInfo,
     poolInfo,
     landPools,
     balances,
@@ -315,7 +311,7 @@ export async function loadGroupedCardCollection(
   return Array.from(groupCards(filtered, cardDetails).values());
 }
 
-/** The player's land-eligible cards (playground, worker picker). */
+/** The player's land-eligible cards (Land Manager worker picker). */
 export async function loadPlayerLandCards(
   player: string
 ): Promise<PlayerLandCard[]> {
@@ -325,19 +321,6 @@ export async function loadPlayerLandCards(
     loadCardDetails(),
   ]);
   return toPlayerLandCards(player, collection, cardDetails);
-}
-
-/** Planning playground data. */
-export async function loadPlaygroundData(
-  player: string
-): Promise<PlaygroundData> {
-  if (!player) throw new Error("Player parameter is required");
-  const [regionData, collection, cardDetails] = await Promise.all([
-    loadPlayerRegionRaw(player),
-    loadCardCollection(player),
-    loadCardDetails(),
-  ]);
-  return buildPlaygroundData(player, regionData, collection, cardDetails);
 }
 
 /** Full lifetime history of one deed (projects + harvests). */

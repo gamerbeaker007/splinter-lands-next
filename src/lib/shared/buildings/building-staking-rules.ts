@@ -54,6 +54,29 @@ export function isBuildingUnderConstruction(deed: {
   );
 }
 
+/**
+ * When a building's construction ends (ms): from the construction read
+ * (`/land/buildings/plot/:id?construction=1`), else the deed's construction
+ * project. Null when unknown. Past it the building waits to be activated.
+ */
+export function buildingConstructionEndMs(
+  deed: {
+    worksiteDetail: {
+      is_construction?: boolean | null;
+      projected_end?: string | Date | null;
+    } | null;
+  },
+  construction: { projected_end: string | null } | null
+): number | null {
+  const projectedEnd =
+    construction?.projected_end ??
+    (deed.worksiteDetail?.is_construction
+      ? deed.worksiteDetail.projected_end
+      : null);
+  const ms = projectedEnd ? new Date(projectedEnd).getTime() : null;
+  return ms !== null && Number.isFinite(ms) ? ms : null;
+}
+
 export interface QueuedOrderPp {
   player: string;
   start_date: string;

@@ -1,7 +1,11 @@
 import {
   BUILDING_ASSET_URLS,
+  land_castle_icon_url,
+  land_keep_icon_url,
+  land_shard_mine_icon_url,
   resource_research_icon_url,
   resource_voucher_icon_url,
+  sps_icon_url,
 } from "@/lib/shared/statics_icon_urls";
 
 export const buildingImageSrc = (filename: string) =>
@@ -296,6 +300,24 @@ export const worksites = [
     resource: "Essence",
     plots: "Occupied",
   },
+  {
+    name: "Shard Mine",
+    image: land_shard_mine_icon_url,
+    resource: "SPS",
+    plots: "Any",
+  },
+  {
+    name: "Keep",
+    image: land_keep_icon_url,
+    resource: "Trifoil Shards",
+    plots: "Kingdom",
+  },
+  {
+    name: "Castle",
+    image: land_castle_icon_url,
+    resource: "Trifoil Shards",
+    plots: "Kingdom",
+  },
 ] as const;
 
 export const buildingImages = {
@@ -368,4 +390,5 @@ export const resourceImages: Record<string, string> = {
   DEC: "dec.png",
   Vouchers: resource_voucher_icon_url,
   "Trifoil Shards": "trifoil_shards.webp",
+  SPS: sps_icon_url,
 };

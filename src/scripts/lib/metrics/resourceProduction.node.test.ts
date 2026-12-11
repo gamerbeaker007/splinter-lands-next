@@ -42,3 +42,32 @@ it("queries ore mines reporting IRON or ORE as mixed ORE production", async () =
     })
   );
 });
+
+it("counts the Keep and Castle mint as TRIFOIL production without costs", async () => {
+  mocks.deeds.mockImplementation(({ where }) =>
+    Promise.resolve(
+      where.worksiteDetail.token_symbol === "TAX" &&
+        !where.worksiteDetail.worksite_type
+        ? [
+            {
+              worksiteDetail: { rewards_per_hour: 2, site_efficiency: 1 },
+              stakingDetail: {
+                total_harvest_pp: 10,
+                total_base_pp_after_cap: 8,
+              },
+            },
+          ]
+        : []
+    )
+  );
+  await computeAndStoreResourceProduction(new Date("2026-11-30"));
+  expect(mocks.upsert).toHaveBeenCalledWith(
+    expect.objectContaining({
+      create: expect.objectContaining({
+        token_symbol: "TRIFOIL",
+        rewards_per_hour: 2,
+        costs_per_hour: {},
+      }),
+    })
+  );
+});

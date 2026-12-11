@@ -5,7 +5,7 @@ import { CROSS_ERA_EDITIONS } from "@/types/editions";
 import { PlayerLandCard } from "@/types/playerLandCard";
 
 /**
- * Shared card filtering for the Playground and Land Manager worker picker.
+ * Card filtering for the Land Manager worker picker.
  * Keep deed and plot state out; filters use card data only.
  */
 

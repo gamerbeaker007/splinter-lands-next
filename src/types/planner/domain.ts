@@ -53,8 +53,8 @@ export interface SlotInput {
   secondaryElement?: CardElement | null;
   bloodline: CardBloodline;
   landBoosts?: LandBoost;
-  uid?: string; // Optional: card UID for playground tracking
-  name?: string; // Optional: card name for playground tracking
+  uid?: string; // Optional: card UID, to track which card fills a slot
+  name?: string; // Optional: card name, for display
 }
 
 export interface LandBoost {

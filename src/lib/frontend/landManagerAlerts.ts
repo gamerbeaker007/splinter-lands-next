@@ -1,6 +1,7 @@
 // Type-only: these modules reach server actions (and through them Prisma), so a
 // value import would drag the whole server chain into the browser bundle.
 import type { PoolBufferRow } from "@/hooks/usePoolBufferAlerts";
+import type { BuildingAlertsData } from "@/hooks/useBuildingAlerts";
 import type { WorksiteAlertsData } from "@/hooks/useWorksiteAlerts";
 import type { RegionDECInfo } from "@/lib/shared/decPower";
 import { countUnassigned } from "@/lib/shared/player/playerAlerts";
@@ -29,6 +30,8 @@ export type LandManagerAlertKey =
   | "decShortfall"
   | "grainDeficit"
   | "feedWorkers"
+  | "activateBuildings"
+  | "claimWorkOrders"
   | "lowPoolBuffer"
   | "decImbalance"
   | "decOverStaked"
@@ -41,8 +44,8 @@ export type LandManagerAlertKey =
   | "finishedFull"
   | "noWorkers"
   | "missingWorkers"
-  | "negativeDecNatural"
-  | "negativeDecOther"
+  | "negativeDecBase"
+  | "negativeDecSps"
   | "negativeTerrainBoost"
   | "doublePower"
   | "missingBloodline"
@@ -73,6 +76,8 @@ export interface LandManagerAlertsInput {
   globalExcess: number;
   /** Worksite states blocked on the player — see `useWorksiteAlerts`. */
   worksiteAlerts: WorksiteAlertsData;
+  /** Building states blocked on the player — see `useBuildingAlerts`. */
+  buildingAlerts: BuildingAlertsData;
   /** Player dashboard card/deed checks; null while loading or on error. */
   playerAlerts: PlayerAlerts | null;
   /** Player dashboard "Finished building / Full store"; null while loading. */
@@ -203,10 +208,22 @@ export function buildLandManagerAlerts(
       count: feedable.length,
     },
     {
+      key: "activateBuildings",
+      severity: "error",
+      title: "Buildings waiting to be activated",
+      count: input.buildingAlerts.awaitingActivation.length,
+    },
+    {
       key: "finishedFull",
       severity: "error",
       title: "Finished building / full store",
       count: input.deedAlerts?.length ?? 0,
+    },
+    {
+      key: "claimWorkOrders",
+      severity: "warning",
+      title: "Finished work orders to claim",
+      count: input.buildingAlerts.claimableOrders,
     },
     {
       key: "lowPoolBuffer",
@@ -233,16 +250,16 @@ export function buildLandManagerAlerts(
       count: dashboard?.assignedWorkersAlerts.length ?? 0,
     },
     {
-      key: "negativeDecNatural",
+      key: "negativeDecBase",
       severity: "warning",
-      title: "Negative DEC production (natural resource)",
-      count: dashboard?.negativeDECNaturalResourceDeeds.length ?? 0,
+      title: "Negative DEC production (base resources)",
+      count: dashboard?.negativeDECBaseResourceDeeds.length ?? 0,
     },
     {
-      key: "negativeDecOther",
+      key: "negativeDecSps",
       severity: "warning",
-      title: "Negative DEC production (other resource)",
-      count: dashboard?.negativeDECOtherResourceDeeds.length ?? 0,
+      title: "Negative DEC production (SPS)",
+      count: dashboard?.negativeDECSpsDeeds.length ?? 0,
     },
     {
       key: "negativeTerrainBoost",

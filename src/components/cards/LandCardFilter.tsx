@@ -17,7 +17,7 @@ import {
   CardRarity,
   cardRarityOptions,
 } from "@/types/planner";
-import { PlayerLandCard } from "@/types/playground";
+import { PlayerLandCard } from "@/types/playerLandCard";
 import {
   Autocomplete,
   Box,

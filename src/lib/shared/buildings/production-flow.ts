@@ -33,15 +33,17 @@ export type FlowNode = {
 export type BlueprintChoice = { building: BuildingId; level: number };
 
 export const rawResources = [
-  ...worksites.flatMap((site) =>
-    site.resource === "Ores"
-      ? ["Iron Ore", "Tin Ore", "Copper Ore", "Rhodium Ore", "Vanadium Ore"]
-      : [site.resource]
-  ),
-  "Trifoil Shards",
-  "Cinder",
-  "Vouchers",
-  "DEC",
+  ...new Set([
+    ...worksites.flatMap((site) =>
+      site.resource === "Ores"
+        ? ["Iron Ore", "Tin Ore", "Copper Ore", "Rhodium Ore", "Vanadium Ore"]
+        : [site.resource]
+    ),
+    "Trifoil Shards",
+    "Cinder",
+    "Vouchers",
+    "DEC",
+  ]),
 ];
 
 export function getFlowWorksite(name: string) {
@@ -62,7 +64,11 @@ export function getWorksitePlotDescription(
     ? `Magical · ${affinity.name} · ${affinity.terrains}`
     : site.plots === "Occupied"
       ? "Occupied plots"
-      : `Terrain: ${site.plots}`;
+      : site.plots === "Kingdom"
+        ? "Kingdom plots"
+        : site.plots === "Any"
+          ? "Any plot"
+          : `Terrain: ${site.plots}`;
 }
 
 export function getFlowSource(name: string): string {

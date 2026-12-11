@@ -1,7 +1,6 @@
 import { SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
 import { parseDeedsResponse } from "@/lib/shared/spl/splReads";
 import { Assets } from "@/types/planner/market/market";
-import { ResourceSupplyResponse } from "@/types/resourceSupplyResponse";
 import type {
   SplBuildingStatic,
   SplBuildingsStaticResponse,
@@ -38,28 +37,6 @@ export async function fetchDeedUid(plotId: number) {
   const deed = await splServerReads.fetchDeed(plotId);
   if (!deed) throw new NotFoundError(`Plot ${plotId} not found`);
   return deed;
-}
-
-export async function fetchResourceSupply(resource: string) {
-  const url = SPL_VAPI.LAND_RESOURCE_LEADERBOARDS;
-  const params = new URLSearchParams({
-    territory: "",
-    region: "",
-    resource,
-    player: "",
-    limit: "150000",
-  });
-
-  const res = await splLandClient.get(url, { params: params });
-
-  const data = res.data?.data;
-  if (res.data?.status !== "success" || !Array.isArray(data)) {
-    throw new Error(
-      "Invalid resource leaderboard response from Splinterlands API"
-    );
-  }
-
-  return data as ResourceSupplyResponse[];
 }
 
 export interface LandResourceSupply {

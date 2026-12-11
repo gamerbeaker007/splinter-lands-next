@@ -60,8 +60,6 @@ export const SPL_VAPI = {
     `/land/stake/cards/${enc(stakeTypeUid)}/available`,
 
   // Liquidity
-  LAND_LIQUIDITY_REGION: (player: string) =>
-    `/land/liquidity/region/${enc(player)}`,
   LAND_LIQUIDITY_POOLS_ALL: (player: string) =>
     `/land/liquidity/pools/${enc(player)}/all-no-vesting`,
   /** Every LP position (`positions`) and, on newer SPL, the 30-day locked part (`vestings`). */
@@ -70,7 +68,6 @@ export const SPL_VAPI = {
   LAND_LIQUIDITY_LANDPOOLS: "/land/liquidity/landpools",
 
   // Resources
-  LAND_RESOURCE_LEADERBOARDS: "/land/resources/leaderboards",
   LAND_RESOURCE_SUPPLY: "/land/resources/supply",
 
   // JWT-authenticated production reads

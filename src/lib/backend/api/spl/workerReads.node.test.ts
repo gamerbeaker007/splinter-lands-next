@@ -15,7 +15,6 @@ import {
   fetchRegionData,
   fetchMarketLandData,
   fetchLandResourceSupply,
-  fetchResourceSupply,
 } from "@/lib/backend/api/spl/spl-land-api";
 
 beforeEach(() => {
@@ -141,14 +140,7 @@ describe("worker SPL reads", () => {
     await expect(fetchMarketLandData()).rejects.toThrow("Invalid response");
   });
 
-  it("rejects malformed leaderboard and card responses", async () => {
-    vi.mocked(splLandClient.get).mockResolvedValue({
-      data: { status: "success", data: {} },
-    });
-    await expect(fetchResourceSupply("GRAIN")).rejects.toThrow(
-      "Invalid resource leaderboard"
-    );
-
+  it("rejects malformed card responses", async () => {
     vi.mocked(splBaseClient.get).mockResolvedValue({ data: { error: "bad" } });
     await expect(fetchCardDetails()).rejects.toThrow("Invalid card details");
   });

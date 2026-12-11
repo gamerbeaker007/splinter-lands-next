@@ -243,7 +243,7 @@ export function calcProductionInfo(
 ): WorksiteProductionInfo {
   const worksiteType = plotPlannerData.worksiteType;
 
-  const resource = resourceWorksiteMap[worksiteType ?? "GRAIN"];
+  const resource = resourceWorksiteMap[worksiteType ?? "Grain Farm"];
 
   if (resource === "TAX") {
     const regionNumber = plotPlannerData.regionNumber;
@@ -391,23 +391,12 @@ export function calcTotemChancePerHour(
   worksiteType: WorksiteType,
   basePP: number
 ): number | undefined {
-  if (
-    worksiteType === "KEEP" ||
-    worksiteType === "CASTLE" ||
-    worksiteType === "Research Hut"
-  ) {
-    let multiplier = 1;
-    switch (worksiteType) {
-      case "KEEP":
-        multiplier = 3;
-        break;
-      case "CASTLE":
-        multiplier = 10;
-        break;
-    }
-    return (basePP / 1000) * 0.0007 * multiplier;
-  }
-  return undefined;
+  // Only Keeps and Castles roll totem fragments (Research Huts are retired).
+  const multiplier =
+    worksiteType === "KEEP" ? 3 : worksiteType === "CASTLE" ? 10 : null;
+  return multiplier === null
+    ? undefined
+    : (basePP / 1000) * 0.0007 * multiplier;
 }
 
 /**

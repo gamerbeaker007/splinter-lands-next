@@ -25,5 +25,10 @@ export default function LandCardPage() {
     return null;
   }
 
-  return <LandCardResources playerOverview={playerOverview} />;
+  return (
+    <LandCardResources
+      playerOverview={playerOverview}
+      ownedResources={playerOverview.ownedResources}
+    />
+  );
 }

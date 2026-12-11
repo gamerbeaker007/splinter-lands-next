@@ -426,31 +426,28 @@ export default function LandManagerAlertsView({
             />
           ),
         };
-      case "negativeDecNatural":
+      case "negativeDecBase":
         return {
           description: (
             <>
-              {plural(n, "deed")} producing a natural resource cost more DEC
-              than they earn.
+              {plural(n, "deed")} producing a base resource (incl. magical
+              resources, ESSENCE and ore) cost more DEC than they earn.
             </>
           ),
           details: dashboard && (
             <NegativeDECAlerts
-              negativeDECAlerts={dashboard.negativeDECNaturalResourceDeeds}
+              negativeDECAlerts={dashboard.negativeDECBaseResourceDeeds}
             />
           ),
         };
-      case "negativeDecOther":
+      case "negativeDecSps":
         return {
           description: (
-            <>
-              {plural(n, "deed")} producing a non-natural resource cost more DEC
-              than they earn.
-            </>
+            <>{plural(n, "deed")} producing SPS cost more DEC than they earn.</>
           ),
           details: dashboard && (
             <NegativeDECAlerts
-              negativeDECAlerts={dashboard.negativeDECOtherResourceDeeds}
+              negativeDECAlerts={dashboard.negativeDECSpsDeeds}
             />
           ),
         };
@@ -580,6 +577,39 @@ export default function LandManagerAlertsView({
           ),
         };
       }
+      case "activateBuildings":
+        return {
+          description: (
+            <>
+              {plural(n, "building")} finished construction and{" "}
+              {n === 1 ? "is" : "are"} waiting to be activated. Feed the workers
+              on the Buildings page; until then{" "}
+              {n === 1 ? "it takes" : "they take"} no work orders.
+            </>
+          ),
+          action: (
+            <LinkAction href="/land-manager/buildings" label="Open buildings" />
+          ),
+          details: (
+            <PlotChips
+              labels={input.buildingAlerts.awaitingActivation.map(
+                (b) => `${b.plotLabel} (${b.buildingName})`
+              )}
+            />
+          ),
+        };
+      case "claimWorkOrders":
+        return {
+          description: (
+            <>
+              {plural(n, "work order")} you placed {n === 1 ? "has" : "have"}{" "}
+              finished. Claim them to receive the items.
+            </>
+          ),
+          action: (
+            <LinkAction href="/land-manager/buildings" label="Open buildings" />
+          ),
+        };
       case "undeveloped":
         return {
           description: (

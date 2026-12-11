@@ -1,4 +1,5 @@
 import { TAX_RATE } from "@/lib/shared/statics";
+import { worksiteOutputShares } from "@/lib/shared/worksiteResource";
 import { DeedComplete } from "@/types/deed";
 import { FilterInput } from "@/types/filters";
 import {
@@ -278,11 +279,18 @@ export function calculateRegionTax(
         };
       }
     } else {
-      region.resourceRewardsPerHour[resource] =
-        (region.resourceRewardsPerHour[resource] ?? 0) + rewardsPerHour;
-      region.perTract[tractNumber].resourceRewardsPerHour[resource] =
-        (region.perTract[tractNumber].resourceRewardsPerHour[resource] ?? 0) +
-        rewardsPerHour;
+      // Taxed as harvested: an ore mine as the individual ores.
+      const tract = region.perTract[tractNumber];
+      for (const [symbol, share] of Object.entries(
+        worksiteOutputShares(deed)
+      )) {
+        if (share <= 0) continue;
+        const amount = rewardsPerHour * share;
+        region.resourceRewardsPerHour[symbol] =
+          (region.resourceRewardsPerHour[symbol] ?? 0) + amount;
+        tract.resourceRewardsPerHour[symbol] =
+          (tract.resourceRewardsPerHour[symbol] ?? 0) + amount;
+      }
     }
   }
 

@@ -171,7 +171,8 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
         pos={{ x: "137px", y: "125px", w: "300px" }}
       />
 
-      {(resource === "TAX" || resource === "RESEARCH") && (
+      {/* Only Keeps and Castles roll totem fragments (no more Research Huts). */}
+      {resource === "TAX" && (
         <TotemChanceOutput
           estimateChange={deed.worksiteDetail?.estimated_totem_chance ?? 0}
           pos={{ x: "330px", y: "120px", w: "110px" }}

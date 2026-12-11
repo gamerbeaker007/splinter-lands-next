@@ -4,6 +4,7 @@ import { Box, Stack, Typography } from "@mui/material";
 
 import { formatFixed } from "@/lib/formatters";
 import { worksiteTypeMapping } from "@/lib/shared/statics";
+import { worksiteIconMap } from "@/types/planner";
 import { land_under_construction_icon_url } from "@/lib/shared/statics_icon_urls";
 import React from "react";
 import { LocationInfo } from "../../deed-overview/land-deed-card/info-sections/LocationInfo";
@@ -27,8 +28,12 @@ export const NegativeDECAlerts: React.FC<Props> = ({ negativeDECAlerts }) => {
             alert.deedInfo.rarity
           );
 
+          const worksiteType = alert.deedInfo.worksiteType ?? "";
+          // The planner map covers magical worksites and the Outpost; the
+          // legacy map Keep/Castle and other old names.
           const worksiteImage =
-            worksiteTypeMapping[alert.deedInfo.worksiteType ?? ""] ??
+            worksiteIconMap[worksiteType] ??
+            worksiteTypeMapping[worksiteType] ??
             land_under_construction_icon_url;
 
           return (

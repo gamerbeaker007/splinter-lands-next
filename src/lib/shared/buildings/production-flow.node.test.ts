@@ -164,6 +164,12 @@ describe("production flow", () => {
       "Occupied plots"
     );
     expect(getFlowWorksite("DEC")).toBeUndefined();
+    expect(getWorksitePlotDescription(getFlowWorksite("SPS")!)).toBe(
+      "Any plot"
+    );
+    expect(getWorksitePlotDescription(getFlowWorksite("Trifoil Shards")!)).toBe(
+      "Kingdom plots"
+    );
   });
 
   it("sums raw inputs across branches without counting intermediate products", () => {

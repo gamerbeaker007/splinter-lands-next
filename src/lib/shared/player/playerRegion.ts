@@ -4,8 +4,11 @@ import {
 } from "@/lib/backend/helpers/computeNetValues";
 import { prepareSummary } from "@/lib/backend/helpers/productionCosts";
 import { filterDeeds } from "@/lib/filters";
-import { oreSplitMinCase } from "@/lib/shared/oreSplit";
 import { TAX_RATE } from "@/lib/shared/statics";
+import {
+  worksiteOutputShares,
+  worksiteResource,
+} from "@/lib/shared/worksiteResource";
 import { DeedComplete } from "@/types/deed";
 import { Prices } from "@/types/price";
 import { PlayerRegionDataType, RegionTaxSummary } from "@/types/resource";
@@ -38,13 +41,9 @@ export function processPlayerRegionInformation(
   const totalResourceCountsIsConstruction: Record<string, number> = {};
 
   playerData.forEach((deed: DeedComplete) => {
-    const token = deed.worksiteDetail?.token_symbol;
-    const isOreMine =
-      token === "IRON" &&
-      (deed.structure_type === "Ore Mine" ||
-        deed.worksiteDetail?.worksite_type === "Ore Mine");
     // Ore mines are counted once as ORE; a Keep/Castle under TRIFOIL, its mint.
-    const resource = isOreMine ? "ORE" : token === "TAX" ? "TRIFOIL" : token;
+    const token = worksiteResource(deed);
+    const resource = token === "TAX" ? "TRIFOIL" : token;
     if (resource) {
       totalResourceCounts[resource] = (totalResourceCounts[resource] || 0) + 1;
       if (deed.worksiteDetail?.is_construction) {
@@ -104,15 +103,8 @@ export function processPlayerTaxIncome(
       // A Keep/Castle's own TRIFOIL mint isn't taxed.
       if (!ws || !token || token === "TAX") continue;
       if (typeof ws.rewards_per_hour !== "number") continue;
-      const isOreMine =
-        token === "IRON" &&
-        (d.structure_type === "Ore Mine" || ws.worksite_type === "Ore Mine");
-      // Ore is taxed as the individual ores: estimate them like the
-      // production overview (minimum case at the plot's base PP).
-      const shares: Record<string, number> =
-        isOreMine && !ws.is_construction
-          ? oreSplitMinCase(d.stakingDetail?.total_base_pp_after_cap ?? 0)
-          : { [token]: 1 };
+      // Ore is taxed as the individual ores (see worksiteOutputShares).
+      const shares = worksiteOutputShares(d);
       for (const [symbol, share] of Object.entries(shares)) {
         if (share <= 0) continue;
         resourceMap[symbol] =

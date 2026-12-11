@@ -5,6 +5,7 @@ import { getCachedRegionDataSSR } from "@/lib/backend/api/internal/deed-data";
 import { filterDeeds } from "@/lib/filters";
 import { calcCostsV2 } from "@/lib/shared/costCalc";
 import { ResourceRecipeItem, TAX_RATE } from "@/lib/shared/statics";
+import { worksiteResource } from "@/lib/shared/worksiteResource";
 import { DeedComplete } from "@/types/deed";
 import { FilterInput } from "@/types/filters";
 
@@ -118,9 +119,15 @@ function aggregatePlayerProduction(filteredDeeds: DeedComplete[]) {
 
   filteredDeeds.forEach((deed) => {
     const deedOwner = deed.player;
-    const resource = deed.worksiteDetail?.token_symbol as Resource;
+    // Ore mines rank as ORE; a Keep/Castle as the TRIFOIL it mints, which is
+    // not taxed and has no hourly upkeep (like the player region overview).
+    const token = worksiteResource(deed);
+    const isMythic = token === "TAX";
+    const resource = (isMythic ? "TRIFOIL" : token) as Resource;
     const rewardsPerHour = deed.worksiteDetail?.rewards_per_hour ?? 0;
-    const rewardsPerHourTaxed = rewardsPerHour - rewardsPerHour * TAX_RATE;
+    const rewardsPerHourTaxed = isMythic
+      ? rewardsPerHour
+      : rewardsPerHour - rewardsPerHour * TAX_RATE;
 
     const basePP = deed.stakingDetail?.total_base_pp_after_cap ?? 0;
     const siteEfficiency = deed.worksiteDetail?.site_efficiency ?? 0;
@@ -136,15 +143,17 @@ function aggregatePlayerProduction(filteredDeeds: DeedComplete[]) {
     if (!deedOwner || !resource) return;
 
     // Calculate consumed resources
-    const consumedResource = calcCostsV2(
-      basePP,
-      siteEfficiency,
-      isConstruction,
-      rationing,
-      liteRationing,
-      recipe,
-      grainReqPerHour
-    );
+    const consumedResource: Record<string, number> = isMythic
+      ? {}
+      : calcCostsV2(
+          basePP,
+          siteEfficiency,
+          isConstruction,
+          rationing,
+          liteRationing,
+          recipe,
+          grainReqPerHour
+        );
 
     productionPerPlayerPerResource[resource] ??= {};
     // Add or update player production for this resource

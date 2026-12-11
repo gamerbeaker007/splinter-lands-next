@@ -1,5 +1,6 @@
 // Type-only imports: these modules reach server actions (and Prisma), which
 // cannot be bundled for the browser that Storybook renders in.
+import type { BuildingAlertsData } from "@/hooks/useBuildingAlerts";
 import type { PoolBufferRow } from "@/hooks/usePoolBufferAlerts";
 import type { WorksiteAlertsData } from "@/hooks/useWorksiteAlerts";
 import type { RegionDECInfo } from "@/lib/shared/decPower";
@@ -248,6 +249,13 @@ function feedCandidate(
   };
 }
 
+const NO_BUILDING_ALERTS: BuildingAlertsData = {
+  loading: false,
+  awaitingActivation: [],
+  claimableOrders: 0,
+  hasPending: false,
+};
+
 const NO_WORKSITE_ALERTS: WorksiteAlertsData = {
   loading: false,
   feedPlan: {
@@ -282,6 +290,25 @@ const WORKSITE_ALERTS: WorksiteAlertsData = {
     { deedUid: "I-290-undev-2", plotLabel: "P-92-10-32" },
     { deedUid: "I-290-undev-3", plotLabel: "P-58-4-7" },
   ],
+  hasPending: true,
+};
+
+const BUILDING_ALERTS: BuildingAlertsData = {
+  loading: false,
+  awaitingActivation: [
+    {
+      deedUid: "I-290-undev-1",
+      plotLabel: "P-92-10-31",
+      buildingName: "Runology Tower",
+    },
+    { deedUid: "I-290-undev-2", plotLabel: "P-92-10-32", buildingName: "Mill" },
+    {
+      deedUid: "I-290-undev-3",
+      plotLabel: "P-92-10-33",
+      buildingName: "Swaw Mill",
+    },
+  ],
+  claimableOrders: 0,
   hasPending: true,
 };
 
@@ -350,6 +377,7 @@ const BASE_INPUT: LandManagerAlertsInput = {
   globalShortfall: 0,
   globalExcess: 0,
   worksiteAlerts: NO_WORKSITE_ALERTS,
+  buildingAlerts: NO_BUILDING_ALERTS,
   playerAlerts: null,
   deedAlerts: [],
 };
@@ -386,10 +414,10 @@ const PLAYER_ALERTS: PlayerAlerts = {
   assignedWorkersAlerts: [{ deedInfo: DEED_INFO, assignedCards: 3 }],
   noWorkersAlerts: [{ ...DEED_INFO, plotNumber: 83 }],
   terrainBoostAlerts: { negative: [], zeroNeutral: [], zeroNonNeutral: [] },
-  negativeDECNaturalResourceDeeds: [
+  negativeDECBaseResourceDeeds: [
     { deedInfo: DEED_INFO, negativeDecPerHour: -1.25 },
   ],
-  negativeDECOtherResourceDeeds: [],
+  negativeDECSpsDeeds: [],
   tooMuchBasePP: [],
   noPowerSource: [{ ...DEED_INFO, plotNumber: 84 }],
   powerCoreWhileEnergized: [],
@@ -408,8 +436,8 @@ const NO_PLAYER_ALERTS: PlayerAlerts = {
   assignedWorkersAlerts: [],
   noWorkersAlerts: [],
   terrainBoostAlerts: { negative: [], zeroNeutral: [], zeroNonNeutral: [] },
-  negativeDECNaturalResourceDeeds: [],
-  negativeDECOtherResourceDeeds: [],
+  negativeDECBaseResourceDeeds: [],
+  negativeDECSpsDeeds: [],
   tooMuchBasePP: [],
   noPowerSource: [],
   powerCoreWhileEnergized: [],
@@ -532,6 +560,7 @@ export const AllAlerts: Story = {
     totalRequired: 430000,
     globalShortfall: 60000,
     worksiteAlerts: WORKSITE_ALERTS,
+    buildingAlerts: BUILDING_ALERTS,
     playerAlerts: PLAYER_ALERTS,
   }),
 };

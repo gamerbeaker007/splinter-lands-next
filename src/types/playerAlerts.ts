@@ -75,8 +75,10 @@ export type PlayerAlerts = {
   assignedWorkersAlerts: CountAlert[];
   noWorkersAlerts: DeedInfo[];
   terrainBoostAlerts: TerrainBoostAlerts;
-  negativeDECNaturalResourceDeeds: NegativeDecAlert[];
-  negativeDECOtherResourceDeeds: NegativeDecAlert[];
+  /** Worksites of base resources: terrain, magical, ESSENCE and ore mines. */
+  negativeDECBaseResourceDeeds: NegativeDecAlert[];
+  /** Shard Mines (SPS). */
+  negativeDECSpsDeeds: NegativeDecAlert[];
   tooMuchBasePP: DeedInfo[];
   noPowerSource: DeedInfo[];
   powerCoreWhileEnergized: DeedInfo[];

@@ -1,5 +1,25 @@
 -- AlterTable
-ALTER TABLE "resource_tracking" ADD COLUMN     "costs_per_hour" JSONB;
+-- resource_tracking keeps its hourly worksite costs in costs_per_hour only
+-- (symbol -> amount per hour, any resource). Existing rows move their four
+-- fixed cost columns into it before the columns go. Zero costs are kept as
+-- written; readers skip costs <= 0.
+ALTER TABLE "resource_tracking" ADD COLUMN "costs_per_hour" JSONB NOT NULL DEFAULT '{}';
+
+UPDATE "resource_tracking"
+SET "costs_per_hour" = jsonb_strip_nulls(
+  jsonb_build_object(
+    'GRAIN', "cost_per_h_grain",
+    'WOOD', "cost_per_h_wood",
+    'STONE', "cost_per_h_stone",
+    'IRON', "cost_per_h_iron"
+  )
+);
+
+ALTER TABLE "resource_tracking"
+  DROP COLUMN "cost_per_h_grain",
+  DROP COLUMN "cost_per_h_wood",
+  DROP COLUMN "cost_per_h_stone",
+  DROP COLUMN "cost_per_h_iron";
 
 -- resource_supply stores the regional and pool balance separately; the total
 -- is their sum and is no longer stored. Until now the worker stored only the

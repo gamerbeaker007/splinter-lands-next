@@ -5,8 +5,12 @@ import { loadPlayerDeeds } from "@/lib/frontend/land-production-data";
 import { lookupTxOutcome } from "@/lib/frontend/settledTxOutcomes";
 import { splBrowser } from "@/lib/frontend/spl-browser-api";
 import { getSplSession } from "@/lib/frontend/splSession";
+import { isOrderFinished } from "@/lib/shared/buildings/work-order-estimate";
 import { mapRegionDataToDeedComplete } from "@/lib/shared/deedMapping";
-import { isBuildingUnderConstruction } from "@/lib/shared/buildings/building-staking-rules";
+import {
+  buildingConstructionEndMs,
+  isBuildingUnderConstruction,
+} from "@/lib/shared/buildings/building-staking-rules";
 import type { RegionOption } from "@/lib/shared/regions/regionOptions";
 import type { DeedComplete } from "@/types/deed";
 import type { SplDeed } from "@/types/spl/deeds";
@@ -219,6 +223,53 @@ export async function getBuildingsPageData(
     readAt: Date.now(),
     error: errors.length ? errors.join(" ") : undefined,
   };
+}
+
+export interface BuildingAlertsSource {
+  /** Building plots whose construction finished: feed workers to activate. */
+  ready: DeedComplete[];
+  /** Orders the player placed (any building) that finished, to claim. */
+  claimableOrders: number;
+  /** When the data was read (ms). */
+  readAt: number;
+}
+
+/**
+ * Building states waiting on the player, for the Alerts panel. Costs the
+ * deeds read (shared with the other loaders), `wo/live` (shared with the
+ * Buildings page) and a construction read only per building plot still under
+ * construction.
+ */
+export async function getBuildingAlertsSource(): Promise<BuildingAlertsSource> {
+  const player = sessionPlayer();
+  if (!player) return { ready: [], claimableOrders: 0, readAt: 0 };
+  const [raw, workOrders] = await Promise.all([
+    loadPlayerDeeds(player),
+    workOrdersCache(`${player}:building-work-orders|`, () =>
+      splBrowser.fetchBuildingWorkOrders(player)
+    ),
+  ]);
+  const deeds = mapRegionDataToDeedComplete(raw);
+  const constructing = deeds.filter(
+    (deed) =>
+      !!deed.buildingDetail?.building_type && isBuildingUnderConstruction(deed)
+  );
+  const constructions = await getBuildingConstructions(
+    player,
+    constructing.map((deed) => deed.plot_id)
+  );
+  const readAt = Date.now();
+  const ready = constructing.filter((deed) => {
+    const endMs = buildingConstructionEndMs(
+      deed,
+      constructions[deed.plot_id] ?? null
+    );
+    return endMs !== null && endMs <= readAt;
+  });
+  const claimableOrders = workOrders.orders.filter((order) =>
+    isOrderFinished(order, readAt)
+  ).length;
+  return { ready, claimableOrders, readAt };
 }
 
 /**

@@ -44,11 +44,8 @@ model ResourceTracking {
   total_harvest_pp        Float
   total_base_pp_after_cap Float
   rewards_per_hour        Float?
-  cost_per_h_grain        Float?
-  cost_per_h_wood         Float?
-  cost_per_h_stone        Float?
-  cost_per_h_iron         Float?
-  costs_per_hour          Json?
+  /// symbol -> worksite cost per hour (any resource)
+  costs_per_hour          Json     @default("{}")
 
   @@id([date, token_symbol])
   @@map("resource_tracking")

@@ -1,4 +1,5 @@
 import { formatInt } from "@/lib/formatters";
+import { buildingRulesApply } from "@/lib/shared/buildings/building-staking-rules";
 import { DeedComplete } from "@/types/deed";
 import {
   allowedTerrainsByWorksite,
@@ -34,6 +35,17 @@ const projectTypeToWorksite: Record<string, WorksiteType> = Object.fromEntries(
     ws as WorksiteType,
   ])
 );
+
+/**
+ * A building plot: built, under construction or switching between buildings.
+ * The Buildings page owns it, so the Worksite page and its alerts skip it. A
+ * worksite construction on the plot keeps it a worksite.
+ */
+export function isBuildingPlot(deed: DeedComplete): boolean {
+  if (!buildingRulesApply(deed)) return false;
+  const wd = deed.worksiteDetail;
+  return !(wd?.is_construction && projectTypeToWorksite[wd.project_type ?? ""]);
+}
 
 export interface Eligibility {
   eligible: boolean;

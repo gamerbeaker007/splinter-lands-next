@@ -32,10 +32,6 @@ function tracking(
     total_harvest_pp: 0,
     total_base_pp_after_cap: 0,
     rewards_per_hour: perHour,
-    cost_per_h_grain: costs.GRAIN ?? 0,
-    cost_per_h_wood: costs.WOOD ?? 0,
-    cost_per_h_stone: costs.STONE ?? 0,
-    cost_per_h_iron: costs.IRON ?? 0,
     costs_per_hour: costs,
   };
 }

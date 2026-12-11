@@ -1,7 +1,10 @@
 import type { DeedComplete } from "@/types/deed";
 import { describe, expect, it } from "vitest";
 import { worksiteConstructionOpName } from "@/types/planner";
-import { staticallyAllowedWorksites } from "./worksiteEligibility";
+import {
+  isBuildingPlot,
+  staticallyAllowedWorksites,
+} from "./worksiteEligibility";
 
 const deed = (overrides: Partial<DeedComplete>) =>
   ({ plot_status: "natural", deed_type: null, ...overrides }) as DeedComplete;
@@ -56,5 +59,53 @@ describe("selectable worksites", () => {
     expect(worksiteConstructionOpName["Outpost"]).toBe(
       "worksite_essence_construction"
     );
+  });
+});
+
+describe("building plots on the Worksite page", () => {
+  type Building = DeedComplete["buildingDetail"];
+  type Worksite = DeedComplete["worksiteDetail"];
+  const plot = (buildingDetail: unknown, worksiteDetail: unknown = null) =>
+    deed({
+      buildingDetail: buildingDetail as Building,
+      worksiteDetail: worksiteDetail as Worksite,
+    });
+
+  it("skips built buildings and buildings under construction", () => {
+    expect(isBuildingPlot(plot({ building_type: "mill" }))).toBe(true);
+    expect(
+      isBuildingPlot(
+        plot(
+          { building_type: "mill", is_construction: true },
+          { is_construction: true, project_type: "building_mill" }
+        )
+      )
+    ).toBe(true);
+  });
+
+  it("keeps worksites, also under construction", () => {
+    expect(isBuildingPlot(plot(null, { worksite_type: "Quarry" }))).toBe(false);
+    expect(
+      isBuildingPlot(
+        plot(null, {
+          is_construction: true,
+          project_type: worksiteConstructionOpName["Quarry"],
+        })
+      )
+    ).toBe(false);
+  });
+
+  it("keeps a worksite construction on a former building plot", () => {
+    expect(
+      isBuildingPlot(
+        plot(
+          { building_type: "mill" },
+          {
+            is_construction: true,
+            project_type: worksiteConstructionOpName["Logging Camp"],
+          }
+        )
+      )
+    ).toBe(false);
   });
 });

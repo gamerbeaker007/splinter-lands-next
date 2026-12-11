@@ -35,7 +35,7 @@ function tierForBoost<T extends string>(
  * (derived from the deed's geography) already encodes the plot's biome boost.
  *
  * Plot-level boost tiers (title/totem/runi) are resolved from the deed's
- * staking detail; this mirrors the mapping used by the playground.
+ * staking detail.
  */
 /** Override the plot-level boost tiers (e.g. from a staged, not-yet-saved config). */
 export interface PlotBoostOverrides {

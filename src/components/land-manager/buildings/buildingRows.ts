@@ -2,7 +2,10 @@ import {
   buildingDefinitions,
   buildingImageSrc,
 } from "@/lib/shared/buildings/building-data";
-import { isBuildingUnderConstruction } from "@/lib/shared/buildings/building-staking-rules";
+import {
+  buildingConstructionEndMs,
+  isBuildingUnderConstruction,
+} from "@/lib/shared/buildings/building-staking-rules";
 import {
   isOrderFinished,
   WORK_ORDER_TIME_CRYSTAL_PP,
@@ -188,16 +191,7 @@ export function toBuildingRow(
 ): BuildingRow {
   const staking = deed.stakingDetail;
   const isConstruction = isBuildingUnderConstruction(deed);
-  const projectedEnd =
-    construction?.projected_end ??
-    (deed.worksiteDetail?.is_construction
-      ? deed.worksiteDetail.projected_end
-      : null);
-  const projectedEndMs = projectedEnd ? new Date(projectedEnd).getTime() : null;
-  const validEndMs =
-    projectedEndMs !== null && Number.isFinite(projectedEndMs)
-      ? projectedEndMs
-      : null;
+  const validEndMs = buildingConstructionEndMs(deed, construction);
   const constructionState = !isConstruction
     ? null
     : validEndMs !== null && validEndMs <= context.nowMs

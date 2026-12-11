@@ -1,6 +1,10 @@
 "use client";
 
 import { LandDeedCard } from "@/components/player-overview/deed-overview/land-deed-card/LandDeedCard";
+import {
+  worksiteProductionResource,
+  worksiteRewardShares,
+} from "@/lib/shared/worksiteResource";
 import LoadingComponent from "@/components/ui/LoadingComponent";
 import { Resource } from "@/constants/resource/resource";
 import { useCardDetailsAction } from "@/hooks/useCardDetails";
@@ -98,7 +102,9 @@ export default function TractAnalysisPage() {
     (acc, deed) => {
       const player = deed.player;
       const worksiteType = (getDeedWorksiteType(deed) ?? "") as WorksiteType;
-      const resource = deed.worksiteDetail?.token_symbol as Resource;
+      // Ore mines as ORE (rewards as the individual ores), a Keep/Castle as
+      // the TRIFOIL it mints.
+      const resource = worksiteProductionResource(deed) as Resource;
       const rewardsPerHour = deed.worksiteDetail?.rewards_per_hour ?? 0;
       const basePP = deed.stakingDetail?.total_base_pp_after_cap ?? 0;
       const boostedPP = deed.stakingDetail?.total_harvest_pp ?? 0;
@@ -122,9 +128,15 @@ export default function TractAnalysisPage() {
       }
 
       // Accumulate rewards per hour
-      if (rewardsPerHour && resource && rewardsPerHour > 0) {
-        acc.rewardsPerHour[resource] =
-          (acc.rewardsPerHour[resource] || 0) + rewardsPerHour;
+      if (rewardsPerHour > 0) {
+        for (const [symbol, share] of Object.entries(
+          worksiteRewardShares(deed)
+        )) {
+          if (share <= 0) continue;
+          const key = symbol as Resource;
+          acc.rewardsPerHour[key] =
+            (acc.rewardsPerHour[key] || 0) + rewardsPerHour * share;
+        }
       }
 
       // Accumulate PP

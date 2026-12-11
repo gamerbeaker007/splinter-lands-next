@@ -3,7 +3,7 @@ import { TaxIncomeChart } from "./TaxIncomeChart";
 import { RegionTax } from "@/types/regionTax";
 import { useState } from "react";
 import { ResourceSelector } from "../ResourceSelector";
-import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
+import { TAXED_RESOURCES } from "@/lib/shared/statics";
 
 type TaxChartsWrapperProps = {
   data: RegionTax[];
@@ -15,7 +15,7 @@ export const TaxChartsWrapper = ({ data }: TaxChartsWrapperProps) => {
   const theme = useTheme();
   const isSmallScreen = useMediaQuery(theme.breakpoints.down("md"));
 
-  const resourceTypes = PRODUCING_RESOURCES;
+  const resourceTypes = TAXED_RESOURCES;
 
   return (
     <>
