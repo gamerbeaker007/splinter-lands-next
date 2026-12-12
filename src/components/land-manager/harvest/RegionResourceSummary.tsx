@@ -45,11 +45,12 @@ interface Props {
 }
 
 // SPS is produced but never held as a regional balance, so it has nothing to
-// sum here. DEC and Cinder are wallet-level balances with no regional
-// breakdown. RESEARCH is a region's progress, not a resource.
-const NOT_SUMMED = new Set(["SPS", "DEC", "CINDER", "RESEARCH"]);
+// sum here. DEC, CINDER, and VOUCHER are wallet-level balances; RESEARCHP is
+// lifetime research, not the spendable RESEARCH balance.
+const NOT_SUMMED = new Set(["SPS", "DEC", "CINDER", "VOUCHER", "RESEARCHP"]);
 const DEC_SYMBOL = "DEC";
 const CINDER_SYMBOL = "CINDER";
+const VOUCHER_SYMBOL = "VOUCHER";
 
 /**
  * Every resource to sum: the produced ones always (0 included), plus anything
@@ -64,7 +65,7 @@ function summaryResources(
       .filter(([, amount]) => amount > 0)
       .map(([symbol]) => symbol)
   );
-  return [...new Set([...REGIONAL_RESOURCES, ...held])]
+  return [...new Set([...REGIONAL_RESOURCES, "RESEARCH", ...held])]
     .filter((symbol) => !NOT_SUMMED.has(symbol))
     .sort((a, b) => resourceRank(a) - resourceRank(b));
 }
@@ -161,13 +162,14 @@ export default function RegionResourceSummary({
           ? loadAllRegionData(regions.map(toRegionOption))
           : loadEnabledRegionData(enabledOptions),
         username
-          ? getWalletTokenBalances(username, ["DEC", "CINDER"])
-          : Promise.resolve({ DEC: 0, CINDER: 0 }),
+          ? getWalletTokenBalances(username, ["DEC", "CINDER", "VOUCHER"])
+          : Promise.resolve({ DEC: 0, CINDER: 0, VOUCHER: 0 }),
       ]);
       return {
         ...regionData,
         dec: walletBalances.DEC ?? 0,
         cinder: walletBalances.CINDER ?? 0,
+        voucher: walletBalances.VOUCHER ?? 0,
       };
     },
     { errorMessage: "Failed to load harvest balances" }
@@ -176,6 +178,7 @@ export default function RegionResourceSummary({
   const balances: Record<string, Record<string, number>> = data?.balances ?? {};
   const dec = data?.dec ?? null;
   const cinder = data?.cinder ?? null;
+  const voucher = data?.voucher ?? null;
   const summarySymbols = summaryResources(balances);
 
   const breakdownFor = (symbol: string): RegionAmount[] =>
@@ -394,11 +397,16 @@ export default function RegionResourceSummary({
                 symbol={symbol}
                 total={totalFor(symbol)}
                 breakdown={breakdownFor(symbol)}
-                onClick={() => setActionSymbol(symbol)}
+                onClick={
+                  symbol === "RESEARCH"
+                    ? undefined
+                    : () => setActionSymbol(symbol)
+                }
               />
             ))}
             <ResourceSummaryCard symbol={DEC_SYMBOL} total={dec ?? 0} />
             <ResourceSummaryCard symbol={CINDER_SYMBOL} total={cinder ?? 0} />
+            <ResourceSummaryCard symbol={VOUCHER_SYMBOL} total={voucher ?? 0} />
           </>
         ) : null}
       </Stack>
