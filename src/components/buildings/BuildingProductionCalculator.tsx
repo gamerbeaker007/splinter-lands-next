@@ -109,6 +109,11 @@ export default function BuildingProductionCalculator({
   const selectedProducts = productNames
     .map((name) => products.find((item) => item.name === name))
     .filter((item): item is (typeof products)[number] => item !== undefined);
+  const millRecipe =
+    buildingId === "mill"
+      ? selectedProducts[0]?.recipes[affinityId]
+      : undefined;
+  const millFoodInput = millRecipe?.inputs[millRecipe.food.name];
   const discount = workOrderDiscount(building, buildingLevel);
   const requirements = new Map<string, number>();
   const addRequirement = (label: string, amount: number) =>
@@ -317,15 +322,30 @@ export default function BuildingProductionCalculator({
           <Alert severity="info" sx={{ mt: 2 }}>
             Select one food output per simulation. Higher-level Mills can have
             multiple permanent specialties, but this calculator estimates one
-            output at a time. Each unit uses 400 base PP, plus 5 Grain for
-            workers and 10 Grain to produce the food.
+            output at a time.
+            {millRecipe && (
+              <>
+                {" "}
+                Each unit uses {formatNumber(millRecipe.pp)} base PP and{" "}
+                {formatNumber(millRecipe.food.amount)} {millRecipe.food.name}{" "}
+                for workers
+                {millFoodInput !== undefined && (
+                  <>
+                    {" "}
+                    plus {formatNumber(millFoodInput)} {millRecipe.food.name} to
+                    produce the food
+                  </>
+                )}
+                .
+              </>
+            )}
           </Alert>
         ) : isSpecializedBuilding ? (
           <Alert severity="info" sx={{ mt: 2 }}>
             A level {buildingLevel} {building.name} can specialize in up to{" "}
             {buildingLevel} output type{buildingLevel === 1 ? "" : "s"}. Each
-            level adds one permanent specialty. Every elemental stone output
-            uses 2,000 base PP per unit.
+            level adds one permanent specialty. The work-order requirements
+            below show the selected outputs&apos; PP and materials.
           </Alert>
         ) : (
           <Alert severity="info" sx={{ mt: 2 }}>
