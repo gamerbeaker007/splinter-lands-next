@@ -72,6 +72,7 @@ import {
   type BuildingSort,
   type BuildingSortKey,
   claimLines,
+  filterBuildingRegions,
   filterBuildingRows,
   type RowContext,
   rowFromCandidate,
@@ -395,6 +396,12 @@ export default function BuildingsPage({
   const sortDir = view.sort?.dir;
   // The building type filter belongs to "My buildings" only.
   const mineTab = view.tab === "mine";
+  const regionOptions =
+    mineTab && data?.kind === "own"
+      ? filterBuildingRegions(regions, data.data.buildings)
+      : mineTab
+        ? []
+        : regions;
   const rows = useMemo(
     () =>
       sortBuildingRows(
@@ -531,7 +538,7 @@ export default function BuildingsPage({
         )}
         {!historyMode && (
           <RegionPicker
-            regions={regions}
+            regions={regionOptions}
             value={view.region}
             onChange={(region) => setView({ region })}
           />

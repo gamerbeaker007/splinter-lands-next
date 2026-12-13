@@ -13,6 +13,7 @@ import {
   type WorkOrderLimits,
 } from "@/lib/shared/buildings/work-order-estimate";
 import { TAX_RATE } from "@/lib/shared/statics";
+import type { RegionOption } from "@/lib/shared/regions/regionOptions";
 import type { DeedComplete } from "@/types/deed";
 import type { SplBuildingConstruction } from "@/types/spl/buildingConstruction";
 import type { SplDeed } from "@/types/spl/deeds";
@@ -385,6 +386,17 @@ export function filterBuildingRows(
   return selected.size === 0
     ? rows
     : rows.filter((row) => selected.has(row.shorthand));
+}
+
+/** Regions containing at least one of the player's buildings or constructions. */
+export function filterBuildingRegions(
+  regions: RegionOption[],
+  buildings: Pick<DeedComplete, "region_uid">[]
+): RegionOption[] {
+  const buildingRegions = new Set(
+    buildings.map((building) => building.region_uid)
+  );
+  return regions.filter((region) => buildingRegions.has(region.uid));
 }
 
 /**

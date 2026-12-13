@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   type BuildingRow,
   claimLines,
+  filterBuildingRegions,
   rowFromCandidate,
   rowFromDeed,
   sortBuildingRows,
@@ -89,6 +90,28 @@ const deed = (patch: Partial<DeedComplete>) =>
     stakingDetail: null,
     ...patch,
   }) as unknown as DeedComplete;
+
+describe("building region options", () => {
+  const regions = [
+    { uid: "PR-PNW-1", number: 1, name: "One" },
+    { uid: "PR-PNW-2", number: 2, name: "Two" },
+    { uid: "PR-PNW-3", number: 3, name: "Three" },
+  ];
+
+  it("keeps all regions with buildings, without duplicates", () => {
+    expect(
+      filterBuildingRegions(regions, [
+        deed({ region_uid: "PR-PNW-3" }),
+        deed({ region_uid: "PR-PNW-1" }),
+        deed({ region_uid: "PR-PNW-1" }),
+      ])
+    ).toEqual([regions[0], regions[2]]);
+  });
+
+  it("has no options when the player has no buildings", () => {
+    expect(filterBuildingRegions(regions, [])).toEqual([]);
+  });
+});
 
 describe("rows from the item search", () => {
   it("rents another player's building with the live settings and queue", () => {
