@@ -27,7 +27,12 @@ describe("BuildingProductionCalculator", () => {
         catalog: mapBuildingCatalog(data),
       })
     );
-    const text = markup.replace(/<[^>]*>/g, "");
+    let text = markup;
+    let previous: string;
+    do {
+      previous = text;
+      text = text.replace(/<[^>]*>/g, "");
+    } while (text !== previous);
 
     expect(text).toContain(
       "Each unit uses 432 base PP and 2 Grain for workers plus 5 Grain to produce the food."
