@@ -372,10 +372,7 @@ const BASE_INPUT: LandManagerAlertsInput = {
   poolBufferRows: HEALTHY_POOLS,
   eligibility: { eligible: [], unpoweredSkipped: [] },
   stakedDEC: DEC_BALANCED,
-  totalStaked: 430000,
   totalRequired: 430000,
-  globalShortfall: 0,
-  globalExcess: 0,
   worksiteAlerts: NO_WORKSITE_ALERTS,
   buildingAlerts: NO_BUILDING_ALERTS,
   playerAlerts: null,
@@ -488,13 +485,11 @@ export const WorksiteActionsPending: Story = {
   args: viewProps({ worksiteAlerts: WORKSITE_ALERTS }),
 };
 
-/** Not enough DEC staked globally, with the per-region gaps listed. */
+/** A region short of DEC, with the per-region gaps listed. */
 export const DecShortfall: Story = {
   args: viewProps({
     stakedDEC: [decRegion(92, 250000, 190000), decRegion(58, 180000, 180000)],
-    totalStaked: 370000,
     totalRequired: 430000,
-    globalShortfall: 60000,
   }),
 };
 
@@ -502,19 +497,18 @@ export const DecShortfall: Story = {
 export const DecOverStaked: Story = {
   args: viewProps({
     stakedDEC: [decRegion(92, 250000, 300000), decRegion(58, 180000, 180000)],
-    totalStaked: 480000,
     totalRequired: 430000,
-    globalExcess: 50000,
   }),
 };
 
 /**
- * Global DEC is balanced but individual regions are not, so DEC has to move
- * between them rather than be staked or unstaked.
+ * One region short (building under construction reads 0 in use) while another
+ * is over-staked: the full regional shortfall is shown, not the net.
  */
-export const RegionalImbalance: Story = {
+export const ShortWithOverStakeElsewhere: Story = {
   args: viewProps({
-    stakedDEC: [decRegion(92, 250000, 190000), decRegion(58, 180000, 240000)],
+    stakedDEC: [decRegion(62, 100000, 0), decRegion(58, 180000, 195000)],
+    totalRequired: 280000,
   }),
 };
 
@@ -556,9 +550,7 @@ export const AllAlerts: Story = {
     poolBufferRows: LOW_POOLS,
     eligibility: ELIGIBILITY,
     stakedDEC: [decRegion(92, 250000, 190000), decRegion(58, 180000, 180000)],
-    totalStaked: 370000,
     totalRequired: 430000,
-    globalShortfall: 60000,
     worksiteAlerts: WORKSITE_ALERTS,
     buildingAlerts: BUILDING_ALERTS,
     playerAlerts: PLAYER_ALERTS,

@@ -32,10 +32,9 @@ export const DEC_POWER_VARIANTS: Record<DecPowerDirection, DecPowerVariant> = {
     icon: Bolt,
     amountHeader: "Stake",
     emptyMessage:
-      "No DEC stake shortfall or rebalance target across your regions. Nothing to stake.",
-    enabledTooltip:
-      "Stake DEC into regions short of needed stake (or rebalance between regions)",
-    disabledTooltip: "No DEC stake shortfall or rebalance target",
+      "No region is short of its needed DEC stake. Nothing to stake.",
+    enabledTooltip: "Stake DEC into each region short of its needed stake",
+    disabledTooltip: "No region is short of its needed DEC stake",
     showBalance: true,
   },
   down: {
@@ -46,10 +45,10 @@ export const DEC_POWER_VARIANTS: Record<DecPowerDirection, DecPowerVariant> = {
     icon: FlashOff,
     amountHeader: "Unstake",
     emptyMessage:
-      "No DEC stake excess or rebalance target across your regions. Nothing to unstake.",
+      "No region is staked beyond its needed DEC. Nothing to unstake.",
     enabledTooltip:
-      "Power down (unstake) DEC from regions staked beyond needed (or rebalance between regions)",
-    disabledTooltip: "No DEC stake excess or rebalance target",
+      "Power down (unstake) DEC from each region staked beyond its need",
+    disabledTooltip: "No region is staked beyond its needed DEC",
     showBalance: false,
   },
 };

@@ -33,7 +33,6 @@ export type LandManagerAlertKey =
   | "activateBuildings"
   | "claimWorkOrders"
   | "lowPoolBuffer"
-  | "decImbalance"
   | "decOverStaked"
   | "emptyWorkerSlots"
   | "undeveloped"
@@ -70,10 +69,8 @@ export interface LandManagerAlertsInput {
   eligibility: WorkerEligibilityResult | null;
   /** Per-region DEC rows for all of the player's regions. */
   stakedDEC: RegionDECInfo[];
-  totalStaked: number;
+  /** Sum of DEC needed across all regions. */
   totalRequired: number;
-  globalShortfall: number;
-  globalExcess: number;
   /** Worksite states blocked on the player — see `useWorksiteAlerts`. */
   worksiteAlerts: WorksiteAlertsData;
   /** Building states blocked on the player — see `useBuildingAlerts`. */
@@ -91,57 +88,39 @@ export interface RegionDecGap {
 }
 
 export interface DecStatus {
+  /** DEC to stake: sum of per-region shortfalls (rounded up). */
   shortfall: number;
+  /** DEC that can be unstaked: sum of per-region over-stake (rounded down). */
   excess: number;
   regionsWithShortfall: RegionDecGap[];
   regionsOverStaked: RegionDecGap[];
-  regionalShortfallTotal: number;
-  regionalOverTotal: number;
-  hasRegionalImbalance: boolean;
 }
 
 /**
- * Whether enough DEC is staked is decided from the GLOBAL pool, not the sum of
- * per-region gaps: while a building is in progress a region's staked DEC can
- * read 0 even though that DEC is still staked overall. Per-region rows are only
- * guidance, and a regional imbalance only counts while the global pool is even.
+ * DEC is staked per region, so shortfall and over-stake are summed per region
+ * and never net out: over-stake in one region does not power another.
  */
-export function deriveDecStatus(
-  stakedDEC: RegionDECInfo[],
-  globalShortfall: number,
-  globalExcess: number
-): DecStatus {
-  const shortfall = Math.ceil(globalShortfall);
-  const excess = Math.floor(globalExcess);
-  const regionsWithShortfall = stakedDEC
-    .map((region) => ({
-      region,
-      gap: Math.max(0, region.dec_stake_needed - region.dec_stake_in_use),
-    }))
-    .filter((x) => x.gap > 0);
-  const regionsOverStaked = stakedDEC
-    .map((region) => ({
-      region,
-      gap: Math.max(0, region.dec_stake_in_use - region.dec_stake_needed),
-    }))
-    .filter((x) => x.gap > 0);
+export function deriveDecStatus(stakedDEC: RegionDECInfo[]): DecStatus {
+  const gaps = (sign: 1 | -1) =>
+    stakedDEC
+      .map((region) => ({
+        region,
+        gap: Math.max(
+          0,
+          sign * (region.dec_stake_needed - region.dec_stake_in_use)
+        ),
+      }))
+      .filter((x) => x.gap > 0);
+  const regionsWithShortfall = gaps(1);
+  const regionsOverStaked = gaps(-1);
+  const sum = (rows: RegionDecGap[]) =>
+    rows.reduce((total, x) => total + x.gap, 0);
 
   return {
-    shortfall,
-    excess,
+    shortfall: Math.ceil(sum(regionsWithShortfall)),
+    excess: Math.floor(sum(regionsOverStaked)),
     regionsWithShortfall,
     regionsOverStaked,
-    regionalShortfallTotal: Math.ceil(
-      regionsWithShortfall.reduce((sum, x) => sum + x.gap, 0)
-    ),
-    regionalOverTotal: Math.floor(
-      regionsOverStaked.reduce((sum, x) => sum + x.gap, 0)
-    ),
-    hasRegionalImbalance:
-      shortfall === 0 &&
-      excess === 0 &&
-      regionsWithShortfall.length > 0 &&
-      regionsOverStaked.length > 0,
   };
 }
 
@@ -156,11 +135,7 @@ export function deriveDecStatus(
 export function buildLandManagerAlerts(
   input: LandManagerAlertsInput
 ): LandManagerAlert[] {
-  const dec = deriveDecStatus(
-    input.stakedDEC,
-    input.globalShortfall,
-    input.globalExcess
-  );
+  const dec = deriveDecStatus(input.stakedDEC);
   const { feedable, shortOnGrain } = input.worksiteAlerts.feedPlan;
   const emptySlots = (input.eligibility?.eligible ?? []).reduce(
     (sum, p) => sum + p.empty_slots,
@@ -230,12 +205,6 @@ export function buildLandManagerAlerts(
       severity: "warning",
       title: "Pool reserves below buffer",
       count: input.poolBufferRows.filter((r) => r.belowBuffer).length,
-    },
-    {
-      key: "decImbalance",
-      severity: "warning",
-      title: "Regional DEC imbalance",
-      count: dec.hasRegionalImbalance ? 1 : 0,
     },
     {
       key: "noWorkers",

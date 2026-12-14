@@ -564,11 +564,7 @@ export async function getRegionStakedDEC(
     `${session.username}:production-overview|`,
     () => splBrowser.fetchProductionOverview(session.username, session.token)
   );
-  return regionStakedDecFrom(
-    overview.regions,
-    regionNumbers,
-    overview.totalDecStaked
-  );
+  return regionStakedDecFrom(overview.regions, regionNumbers);
 }
 
 /** How much DEC to power up/down, and where (see `buildDecPowerPlan`). */

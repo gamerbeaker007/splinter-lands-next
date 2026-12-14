@@ -12,71 +12,38 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+---
+
+## [v2.0.0] - 2026-12-14
+
+
+## Major Release – Land 1.99 Support
+
+This release introduces support for Land 1.99, including buildings, work orders and all new resources across the platform.
+
 ### Added
 
-- Buildings **Place work order**: disabled while the region lacks the required
-  resources; a **Get resources** button plans and (after confirmation) moves only
-  the missing resources into the region with the configured strategies.
-- Land Manager **Buildings** tab: building-type multi-select filter, table with
-  level, work-order queue and time until finished, a Place work order dialog
-  (item, quantity, Time Crystals, time and tax estimate, region resource check)
-  and bulk building settings (`sm_set_building_props`) for the filtered buildings.
-  Rows open the Configure panel (workers, power core, PP/DEC only) on click;
-  broadcasts show the Hive transaction with a hivehub.dev link. Production rows
-  now also open Configure on click.
-- Land Manager **Alerts**: "Buildings waiting to be activated" (construction
-  finished, high) and "Finished work orders to claim" (medium), linking to the
-  Buildings page.
-- **Planner**: importing a building plot (or one under construction) shows a
-  notice that it falls back to the default worksite.
+- **Buildings management** – Manage and configure buildings, monitor construction progress and track work orders directly from Land Manager.
+- **Work orders** – Place work orders, check resource requirements and automatically plan transfers for missing resources.
+- **New building alerts** – Get notified when buildings are ready for activation or completed work orders are ready to claim.
+- **New resources** – Full support across dashboards, production rankings, resource tracking and harvest planning.
 
 ### Changed
 
-- Replace verified building and resource images with Splinterlands CDN URLs.
-- Update worksite resources and harvest planning for mixed ore and individual
-  regional ore balances. Ore donations use confirmed splits; they are skipped
-  when the transaction result does not provide a split.
-- Land Manager **Worksite** page and its alerts skip building plots (built or
-  under construction); worksites under construction stay.
-- Region overview **Activity**: building plots get their own Buildings card.
-- Shared filter: the building filter also reads the building detail; the
-  under-construction filter and the end-time sort include buildings
-  (`structure_type` "Construction" or the `is_construction` flags).
-- **Negative DEC alerts**: "natural / other resource" became **base resources**
-  (terrain, magical, ESSENCE, ore) and **SPS**.
-- **Land Card**: available resources come from the region balances
-  (`/land/resources/owned`, as the dashboard) plus pool positions; the legacy
-  liquidity read is gone (one SPL call less per dashboard load).
-- `/buildings/worksites` also lists the Shard Mine, Keep and Castle.
-- `resource_tracking`: worksite costs live only in `costs_per_hour` (JSON, any
-  resource). Migration `20261130153000_worker_land_api_update` moves the
-  older rows' `cost_per_h_grain/wood/stone/iron` into it and drops those columns.
+- Updated region overviews, production statistics and resource calculations for Land 1.99.
+- Improved regional DEC staking, unstaking and alert handling.
+- Updated building and resource imagery.
 
 ### Fixed
 
-- Region overview **Production**, **Activity** and **Compare**: ore mines
-  (reported by SPL under IRON) are counted as ORE again instead of being
-  dropped; resources outside the display order are kept.
-- Region overview **Tax**: ore-mine tax is split into the individual ores
-  (minimum case at the plot's base PP, like the deed overview) and priced per
-  ore; TRIFOIL is no longer offered (it is minted, not taxed).
-- **Production Rankings**: ORE and TRIFOIL (Keep/Castle mint, untaxed, no
-  upkeep) boards are shown again.
-- **Tract analysis** and the dashboard production charts: ore mines show as
-  ORE (rewards as the individual ores) and Keeps/Castles as TRIFOIL.
-- **DEC earnings chart**: no empty ORE legend entry.
-- Negative-DEC alert cards show the right icon for magical worksites and the
-  Outpost.
-- Totem fragment chance only for Keeps and Castles (planner and deed card).
-- **Resource supply**: TRIFOIL production now counts the Keep/Castle mint, so
-  its daily production and implied consumption are no longer 0 / negative
-  (from the next worker run on).
+- Corrected ore production, regional tax calculations and TRIFOIL production tracking.
+- Improved production charts, rankings and resource supply accuracy.
+- Fixed regional DEC shortfalls being offset by excess stake in other regions.
 
 ### Removed
 
-- The planning **Playground** page and its components, data loader and types.
-- The legacy resource supply fallback (leaderboard + pool reads); the worker
-  now only uses `/land/resources/supply`.
+- The legacy Planner Playground.
+- Obsolete resource supply integrations.
 
 ---
 

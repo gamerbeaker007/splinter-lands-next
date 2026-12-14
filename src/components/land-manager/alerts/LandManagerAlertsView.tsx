@@ -47,6 +47,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import type { DecPowerDirection } from "@/lib/shared/decPower";
 import Link from "next/link";
 import { ReactNode, useState } from "react";
 import AlertCountBadges from "./AlertCountBadges";
@@ -69,6 +70,11 @@ export interface LandManagerAlertsViewProps {
   onFeedWorkers: () => void;
   /** Open the Fix grain deficit proposal — the dialog lives in the container. */
   onFixGrainDeficit: () => void;
+  /**
+   * The Stake / Unstake DEC button (plan dialog + broadcast), supplied by the
+   * container. Without it the DEC alerts link to the Production page.
+   */
+  renderDecAction?: (direction: DecPowerDirection) => ReactNode;
 }
 
 interface AlertBody {
@@ -165,15 +171,12 @@ export default function LandManagerAlertsView({
   worksiteError = null,
   onFeedWorkers,
   onFixGrainDeficit,
+  renderDecAction,
 }: LandManagerAlertsViewProps) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [confirmFeed, setConfirmFeed] = useState(false);
 
-  const dec = deriveDecStatus(
-    input.stakedDEC,
-    input.globalShortfall,
-    input.globalExcess
-  );
+  const dec = deriveDecStatus(input.stakedDEC);
   const { feedable, shortOnGrain } = input.worksiteAlerts.feedPlan;
   const feedGrain = feedable.reduce((sum, c) => sum + c.grainCost, 0);
   const dashboard = input.playerAlerts;
@@ -195,25 +198,33 @@ export default function LandManagerAlertsView({
         return {
           description: (
             <>
-              {formatInt(dec.shortfall)} DEC short —{" "}
-              {formatInt(input.totalStaked)} staked vs{" "}
-              {formatInt(input.totalRequired)} required. Stake more DEC before
-              full PP can be earned.
+              {formatInt(dec.shortfall)} DEC short across{" "}
+              {plural(dec.regionsWithShortfall.length, "region")}. DEC is staked
+              per region, so stake it there before full PP can be earned.
+              {dec.excess > 0 && (
+                <>
+                  {" "}
+                  {formatInt(dec.excess)} DEC is over-staked in other regions —
+                  unstake it there to cover part of this.
+                </>
+              )}
             </>
           ),
-          action: (
+          action: renderDecAction?.("up") ?? (
             <LinkAction href="/land-manager/production" label="Stake DEC" />
           ),
-          details:
-            dec.regionsWithShortfall.length > 0 ? (
-              <DecGapTable
-                gapLabel="Shortfall"
-                rows={dec.regionsWithShortfall.map((row) => ({
+          details: (
+            <DecGapTable
+              gapLabel="Gap"
+              rows={[
+                ...dec.regionsWithShortfall.map((row) => ({
                   row,
                   short: true,
-                }))}
-              />
-            ) : undefined,
+                })),
+                ...dec.regionsOverStaked.map((row) => ({ row, short: false })),
+              ]}
+            />
+          ),
         };
       case "grainDeficit":
         return {
@@ -378,32 +389,6 @@ export default function LandManagerAlertsView({
           ),
         };
       }
-      case "decImbalance":
-        return {
-          description: (
-            <>
-              {formatInt(dec.regionalShortfallTotal)} DEC short across some
-              regions while {formatInt(dec.regionalOverTotal)} DEC is
-              over-staked in others. Global DEC is balanced, but DEC needs to be
-              moved between regions.
-            </>
-          ),
-          action: (
-            <LinkAction href="/land-manager/production" label="Rebalance DEC" />
-          ),
-          details: (
-            <DecGapTable
-              gapLabel="Gap"
-              rows={[
-                ...dec.regionsWithShortfall.map((row) => ({
-                  row,
-                  short: true,
-                })),
-                ...dec.regionsOverStaked.map((row) => ({ row, short: false })),
-              ]}
-            />
-          ),
-        };
       case "noWorkers":
         return {
           description: <>{plural(n, "plot")} have no workers assigned.</>,
@@ -535,13 +520,12 @@ export default function LandManagerAlertsView({
         return {
           description: (
             <>
-              {formatInt(dec.excess)} DEC over-staked —{" "}
-              {formatInt(input.totalStaked)} staked vs{" "}
-              {formatInt(input.totalRequired)} required. You could unstake up to{" "}
-              {formatInt(dec.excess)} DEC and still fully power your regions.
+              {formatInt(dec.excess)} DEC over-staked across{" "}
+              {plural(dec.regionsOverStaked.length, "region")}. You could
+              unstake it from those regions and still fully power them.
             </>
           ),
-          action: (
+          action: renderDecAction?.("down") ?? (
             <LinkAction href="/land-manager/production" label="Unstake DEC" />
           ),
           details:
@@ -701,9 +685,7 @@ export default function LandManagerAlertsView({
   const decHealthy =
     !loading &&
     input.totalRequired > 0 &&
-    !alerts.some((a) =>
-      ["decShortfall", "decOverStaked", "decImbalance"].includes(a.key)
-    );
+    !alerts.some((a) => ["decShortfall", "decOverStaked"].includes(a.key));
 
   return (
     <Stack gap={2}>
@@ -754,8 +736,8 @@ export default function LandManagerAlertsView({
         <Stack direction="row" gap={1} alignItems="center">
           <CheckCircleOutline sx={{ fontSize: 16, color: "success.main" }} />
           <Typography variant="caption" color="text.secondary">
-            DEC stake sufficient — {formatInt(input.totalStaked)} staked matches{" "}
-            {formatInt(input.totalRequired)} required.
+            DEC stake sufficient — every region has its needed DEC staked (
+            {formatInt(input.totalRequired)} in total).
           </Typography>
         </Stack>
       )}
