@@ -24,7 +24,10 @@ export const fetchTaxes = splServerReads.fetchTaxes;
 export async function fetchRegionData(region: number) {
   const url = SPL_VAPI.LAND_DEEDS;
   const res = await splLandClient.get(url, {
-    params: { region_number: region },
+    params: {
+      status: "map",
+      region_number: region
+    },
   });
 
   return parseDeedsResponse(

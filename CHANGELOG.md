@@ -14,6 +14,14 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v2.0.2] - 2026-12-15
+
+### Fixed
+
+- Add status map to land deeds api call.
+
+---
+
 ## [v2.0.1] - 2026-12-15
 
 ### Fixed
