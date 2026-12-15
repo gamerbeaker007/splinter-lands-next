@@ -112,6 +112,7 @@ export function sanitizeCardFilters(
   take("cardName", asString);
   take("onWagon", asBoolean);
   take("inSet", asBoolean);
+  take("foreman", asBoolean);
   take("isListed", asBoolean);
   take("owned", asBoolean);
   take("delegated", asBoolean);

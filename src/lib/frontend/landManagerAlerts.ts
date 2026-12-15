@@ -1,6 +1,7 @@
 // Type-only: these modules reach server actions (and through them Prisma), so a
 // value import would drag the whole server chain into the browser bundle.
 import type { PoolBufferRow } from "@/hooks/usePoolBufferAlerts";
+import type { BuildingAlertsData } from "@/hooks/useBuildingAlerts";
 import type { WorksiteAlertsData } from "@/hooks/useWorksiteAlerts";
 import type { RegionDECInfo } from "@/lib/shared/decPower";
 import { countUnassigned } from "@/lib/shared/player/playerAlerts";
@@ -29,8 +30,9 @@ export type LandManagerAlertKey =
   | "decShortfall"
   | "grainDeficit"
   | "feedWorkers"
+  | "activateBuildings"
+  | "claimWorkOrders"
   | "lowPoolBuffer"
-  | "decImbalance"
   | "decOverStaked"
   | "emptyWorkerSlots"
   | "undeveloped"
@@ -41,8 +43,8 @@ export type LandManagerAlertKey =
   | "finishedFull"
   | "noWorkers"
   | "missingWorkers"
-  | "negativeDecNatural"
-  | "negativeDecOther"
+  | "negativeDecBase"
+  | "negativeDecSps"
   | "negativeTerrainBoost"
   | "doublePower"
   | "missingBloodline"
@@ -67,12 +69,12 @@ export interface LandManagerAlertsInput {
   eligibility: WorkerEligibilityResult | null;
   /** Per-region DEC rows for all of the player's regions. */
   stakedDEC: RegionDECInfo[];
-  totalStaked: number;
+  /** Sum of DEC needed across all regions. */
   totalRequired: number;
-  globalShortfall: number;
-  globalExcess: number;
   /** Worksite states blocked on the player — see `useWorksiteAlerts`. */
   worksiteAlerts: WorksiteAlertsData;
+  /** Building states blocked on the player — see `useBuildingAlerts`. */
+  buildingAlerts: BuildingAlertsData;
   /** Player dashboard card/deed checks; null while loading or on error. */
   playerAlerts: PlayerAlerts | null;
   /** Player dashboard "Finished building / Full store"; null while loading. */
@@ -86,57 +88,39 @@ export interface RegionDecGap {
 }
 
 export interface DecStatus {
+  /** DEC to stake: sum of per-region shortfalls (rounded up). */
   shortfall: number;
+  /** DEC that can be unstaked: sum of per-region over-stake (rounded down). */
   excess: number;
   regionsWithShortfall: RegionDecGap[];
   regionsOverStaked: RegionDecGap[];
-  regionalShortfallTotal: number;
-  regionalOverTotal: number;
-  hasRegionalImbalance: boolean;
 }
 
 /**
- * Whether enough DEC is staked is decided from the GLOBAL pool, not the sum of
- * per-region gaps: while a building is in progress a region's staked DEC can
- * read 0 even though that DEC is still staked overall. Per-region rows are only
- * guidance, and a regional imbalance only counts while the global pool is even.
+ * DEC is staked per region, so shortfall and over-stake are summed per region
+ * and never net out: over-stake in one region does not power another.
  */
-export function deriveDecStatus(
-  stakedDEC: RegionDECInfo[],
-  globalShortfall: number,
-  globalExcess: number
-): DecStatus {
-  const shortfall = Math.ceil(globalShortfall);
-  const excess = Math.floor(globalExcess);
-  const regionsWithShortfall = stakedDEC
-    .map((region) => ({
-      region,
-      gap: Math.max(0, region.dec_stake_needed - region.dec_stake_in_use),
-    }))
-    .filter((x) => x.gap > 0);
-  const regionsOverStaked = stakedDEC
-    .map((region) => ({
-      region,
-      gap: Math.max(0, region.dec_stake_in_use - region.dec_stake_needed),
-    }))
-    .filter((x) => x.gap > 0);
+export function deriveDecStatus(stakedDEC: RegionDECInfo[]): DecStatus {
+  const gaps = (sign: 1 | -1) =>
+    stakedDEC
+      .map((region) => ({
+        region,
+        gap: Math.max(
+          0,
+          sign * (region.dec_stake_needed - region.dec_stake_in_use)
+        ),
+      }))
+      .filter((x) => x.gap > 0);
+  const regionsWithShortfall = gaps(1);
+  const regionsOverStaked = gaps(-1);
+  const sum = (rows: RegionDecGap[]) =>
+    rows.reduce((total, x) => total + x.gap, 0);
 
   return {
-    shortfall,
-    excess,
+    shortfall: Math.ceil(sum(regionsWithShortfall)),
+    excess: Math.floor(sum(regionsOverStaked)),
     regionsWithShortfall,
     regionsOverStaked,
-    regionalShortfallTotal: Math.ceil(
-      regionsWithShortfall.reduce((sum, x) => sum + x.gap, 0)
-    ),
-    regionalOverTotal: Math.floor(
-      regionsOverStaked.reduce((sum, x) => sum + x.gap, 0)
-    ),
-    hasRegionalImbalance:
-      shortfall === 0 &&
-      excess === 0 &&
-      regionsWithShortfall.length > 0 &&
-      regionsOverStaked.length > 0,
   };
 }
 
@@ -151,11 +135,7 @@ export function deriveDecStatus(
 export function buildLandManagerAlerts(
   input: LandManagerAlertsInput
 ): LandManagerAlert[] {
-  const dec = deriveDecStatus(
-    input.stakedDEC,
-    input.globalShortfall,
-    input.globalExcess
-  );
+  const dec = deriveDecStatus(input.stakedDEC);
   const { feedable, shortOnGrain } = input.worksiteAlerts.feedPlan;
   const emptySlots = (input.eligibility?.eligible ?? []).reduce(
     (sum, p) => sum + p.empty_slots,
@@ -203,22 +183,28 @@ export function buildLandManagerAlerts(
       count: feedable.length,
     },
     {
+      key: "activateBuildings",
+      severity: "error",
+      title: "Buildings waiting to be activated",
+      count: input.buildingAlerts.awaitingActivation.length,
+    },
+    {
       key: "finishedFull",
       severity: "error",
       title: "Finished building / full store",
       count: input.deedAlerts?.length ?? 0,
     },
     {
+      key: "claimWorkOrders",
+      severity: "warning",
+      title: "Finished work orders to claim",
+      count: input.buildingAlerts.claimableOrders,
+    },
+    {
       key: "lowPoolBuffer",
       severity: "warning",
       title: "Pool reserves below buffer",
       count: input.poolBufferRows.filter((r) => r.belowBuffer).length,
-    },
-    {
-      key: "decImbalance",
-      severity: "warning",
-      title: "Regional DEC imbalance",
-      count: dec.hasRegionalImbalance ? 1 : 0,
     },
     {
       key: "noWorkers",
@@ -233,16 +219,16 @@ export function buildLandManagerAlerts(
       count: dashboard?.assignedWorkersAlerts.length ?? 0,
     },
     {
-      key: "negativeDecNatural",
+      key: "negativeDecBase",
       severity: "warning",
-      title: "Negative DEC production (natural resource)",
-      count: dashboard?.negativeDECNaturalResourceDeeds.length ?? 0,
+      title: "Negative DEC production (base resources)",
+      count: dashboard?.negativeDECBaseResourceDeeds.length ?? 0,
     },
     {
-      key: "negativeDecOther",
+      key: "negativeDecSps",
       severity: "warning",
-      title: "Negative DEC production (other resource)",
-      count: dashboard?.negativeDECOtherResourceDeeds.length ?? 0,
+      title: "Negative DEC production (SPS)",
+      count: dashboard?.negativeDECSpsDeeds.length ?? 0,
     },
     {
       key: "negativeTerrainBoost",

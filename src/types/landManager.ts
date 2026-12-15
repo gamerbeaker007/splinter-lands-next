@@ -1,5 +1,12 @@
 // === Action plan (shared across bulk action hooks) ===
 
+import {
+  ORE_RESOURCES,
+  ORE_TYPICAL_SHARE,
+  REGIONAL_RESOURCES,
+  TRADE_HUB_FEE_PCT,
+  WORKSITE_MINT_RATES,
+} from "@/lib/shared/statics";
 import { BiomeModifiers } from "@/lib/utils/cardUtil";
 import { ActionPreviewRow } from "@/types/actionPreview";
 import { DeedComplete } from "@/types/deed";
@@ -43,20 +50,44 @@ export const DEFAULT_DONATION_PCT = 2;
 export const DEFAULT_DONATION_RECIPIENT = "beaker007";
 export const DEFAULT_DONATION_RECIPIENT_REGION = "PR-CEF-65";
 
+/** Daily donation cap expressed in grain; other resources scale by mint rate. */
+export const DONATION_DAILY_CAP_GRAIN = 40_000;
+
 /**
- * Daily maximum donation per resource per account.
+ * Daily maximum donation per resource per account, one cap per symbol.
  *
- * Ratios follow in-game relative values:
- *   1 Iron = 40 Grain, 1 Stone = 10 Grain, 1 Wood = 4 Grain
+ * Derived from WORKSITE_MINT_RATES so every cap is worth the same in
+ * production: GRAIN 40,000 · WOOD 10,000 · STONE 4,000 · each magical
+ * resource 2,000 · ESSENCE / TRIFOIL 200. Ore's 1,000 is split by each ore's
+ * typical share: IRON 580 · TIN 250 · COPPER 100 · RHODIUM 50 · VANADIUM 20.
  *
  * Symbols not listed (e.g. SPS, AURA) have no daily cap.
  */
-export const DEFAULT_DONATION_DAILY_CAPS: Record<string, number> = {
-  GRAIN: 40_000,
-  WOOD: 10_000,
-  STONE: 4_000,
-  IRON: 1_000,
-};
+export const DEFAULT_DONATION_DAILY_CAPS: Record<string, number> =
+  Object.fromEntries(
+    REGIONAL_RESOURCES.map((symbol) => {
+      const isOre = ORE_RESOURCES.includes(symbol);
+      const rate =
+        WORKSITE_MINT_RATES[isOre ? "ORE" : symbol] *
+        (isOre ? ORE_TYPICAL_SHARE[symbol] : 1);
+      return [
+        symbol,
+        Math.round(
+          (DONATION_DAILY_CAP_GRAIN * rate) / WORKSITE_MINT_RATES.GRAIN
+        ),
+      ];
+    })
+  );
+
+/**
+ * A saved config's caps over the defaults, so symbols added after the player
+ * saved still get their default cap.
+ */
+export function withDefaultDailyCaps(
+  saved: Record<string, number> | null | undefined
+): Record<string, number> {
+  return { ...DEFAULT_DONATION_DAILY_CAPS, ...(saved ?? {}) };
+}
 
 export interface DonationConfig {
   enabled: boolean;
@@ -76,8 +107,8 @@ export type MakeHarvestableStrategy = "pool" | "transfer" | "swap" | "buy_dec";
 
 /**
  * `pool` is first by default: withdrawing liquidity that has matured past the
- * 30-day vesting lock costs nothing, while transfer/swap/buy all pay the 10%
- * trade-hub fee.
+ * 30-day vesting lock costs nothing, while transfer/swap/buy all pay the
+ * trade-hub fee (TRADE_HUB_FEE_RATE).
  */
 export const DEFAULT_MAKE_HARVESTABLE_STRATEGIES: MakeHarvestableStrategy[] = [
   "pool",
@@ -97,7 +128,7 @@ export const MAKE_HARVESTABLE_STRATEGY_LABELS: Record<
   MakeHarvestableStrategy,
   string
 > = {
-  pool: "Pool (withdraw unlocked liquidity — no 10% fee)",
+  pool: `Pool (withdraw unlocked liquidity — no ${TRADE_HUB_FEE_PCT}% fee)`,
   transfer: "Transfer (move resource from another region)",
   swap: "Swap (trade surplus resource for needed one)",
   buy_dec: "Buy with DEC",
@@ -358,6 +389,12 @@ export interface RentalConfig {
    * currently staked on a land plot (stake_plot = 0).
    */
   land_renters_only: boolean;
+  /**
+   * When true, building plots get workers too (within the building's base PP
+   * cap; for rentals only buildings that are not for rent and have no other
+   * players' orders queued). Off by default: buildings are skipped.
+   */
+  include_buildings: boolean;
 }
 
 export const DEFAULT_RENTAL_CONFIG: RentalConfig = {
@@ -369,6 +406,7 @@ export const DEFAULT_RENTAL_CONFIG: RentalConfig = {
   terrain_boost_only: false,
   rental_batch_size: 10,
   land_renters_only: false,
+  include_buildings: false,
 };
 
 export const WORKER_BATCH_SIZE_MIN = 1;
@@ -412,6 +450,8 @@ export interface BuyConfig {
   terrain_boost_only: boolean;
   /** Max plots to process per run (1..100). */
   buy_batch_size: number;
+  /** When true, building plots get workers too (within the building's base PP cap). */
+  include_buildings: boolean;
 }
 
 export const DEFAULT_BUY_CONFIG: BuyConfig = {
@@ -422,6 +462,7 @@ export const DEFAULT_BUY_CONFIG: BuyConfig = {
   min_foil: 0,
   terrain_boost_only: false,
   buy_batch_size: 10,
+  include_buildings: false,
 };
 
 // === Worker eligibility (computed from region data) ===
@@ -610,7 +651,7 @@ export interface MythicDeed {
   region_number: number;
   tract_number: number;
   kingdom_type: "keep" | "castle";
-  last_action_time: Date | null;
+  last_action_time: string | null;
   estimated_totem_chance: number | null;
   taxes: import("@/types/splTaxes").SplTax[];
   capacity: number;

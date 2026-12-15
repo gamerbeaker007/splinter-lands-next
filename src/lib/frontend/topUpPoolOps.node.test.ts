@@ -245,3 +245,26 @@ describe("Top Up Pools — targets are sized on the external need", () => {
     expect(plan.log.join("\n")).toContain("External need: 122.505/hr");
   });
 });
+
+describe("Top Up Pools — participating resources", () => {
+  it("plans only the resources a harvest burns, in resource order", () => {
+    const plan = buildTopUpPoolPlan(
+      params({
+        weeklyConsumption: { WOOD: 50_000, GRAIN: 100_000, SEED: 0 },
+        weeklyExternalNeed: { WOOD: 50_000, GRAIN: 100_000 },
+      })
+    );
+    expect(plan.resources.map((r) => r.symbol)).toEqual(["GRAIN", "WOOD"]);
+  });
+
+  it("still lists a consumed resource the regions fully produce", () => {
+    const plan = buildTopUpPoolPlan(
+      params({
+        weeklyConsumption: { GRAIN: 100_000, STONE: 10 },
+        weeklyExternalNeed: { GRAIN: 100_000, STONE: 0 },
+      })
+    );
+    expect(plan.resources.map((r) => r.symbol)).toEqual(["GRAIN", "STONE"]);
+    expect(forSymbol(plan, "STONE").status).toBe("SKIPPED");
+  });
+});

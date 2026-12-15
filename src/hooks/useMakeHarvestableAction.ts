@@ -9,7 +9,7 @@ import {
 import { buildMakeHarvestableOps } from "@/lib/frontend/makeHarvestableOps";
 import { makeHarvestablePreviewRows } from "@/lib/frontend/preview/actionPreviewRows";
 import { computePoolHolding } from "@/lib/shared/poolPositionUtils";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { formatError } from "@/lib/frontend/errorFormat";
 import {
   BroadcastResult,
@@ -92,7 +92,7 @@ export function useMakeHarvestableAction({
         const [{ pools }, positions] = await Promise.all([
           getLandPools(),
           usesPool
-            ? getPlayerPoolPositions(username, NATURAL_RESOURCES, !planOnly)
+            ? getPlayerPoolPositions(username, REGIONAL_RESOURCES, !planOnly)
             : Promise.resolve({} as Record<string, SplPlayerPoolPosition>),
         ]);
         const poolHoldings = Object.fromEntries(

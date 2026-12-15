@@ -29,7 +29,7 @@ import {
   getLandPools,
   getPlayerPoolPositions,
 } from "@/lib/frontend/land-data";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import {
   CustomPlan,
   CustomPlanRowDraft,
@@ -90,7 +90,7 @@ export default function CustomPlanDialog({
           getBulkRegionData(enabledUids, false),
           getLandPools(),
           getDecBalance(username),
-          getPlayerPoolPositions(username, NATURAL_RESOURCES, false),
+          getPlayerPoolPositions(username, REGIONAL_RESOURCES, false),
         ]
       );
       return {

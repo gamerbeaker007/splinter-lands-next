@@ -71,7 +71,9 @@ function makePlot(i: number): WorkerEligiblePlot {
     stats: null,
     deed_type: TERRAIN_TYPES[i % TERRAIN_TYPES.length],
     land_stats: null,
-    worksite_type: "Grain Farm",
+    structure_type: null,
+    project_type: null,
+    building_type: null,
     rarity: "common",
     rarity_sort_value: 1,
     hex_code: null,
@@ -95,6 +97,7 @@ function makePlot(i: number): WorkerEligiblePlot {
     created_block_num: null,
     created_tx: null,
     is_construction: false,
+    buildingDetail: null,
     worksiteDetail: null,
     stakingDetail: null,
     worker_count: 0,
@@ -143,6 +146,7 @@ async function RentalPlanDevContent({
     terrain_boost_only: terrainOnly,
     rental_batch_size: Number(params.batch ?? 3),
     land_renters_only: false,
+    include_buildings: false,
   };
 
   const buyConfig: BuyConfig = {
@@ -153,6 +157,7 @@ async function RentalPlanDevContent({
     min_foil: Number(params.min_foil ?? 0),
     terrain_boost_only: terrainOnly,
     buy_batch_size: Number(params.batch ?? 3),
+    include_buildings: false,
   };
 
   // ── Quick-launch link (all params explicit for easy editing in URL bar) ──────

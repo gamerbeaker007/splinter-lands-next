@@ -1,4 +1,5 @@
 import { TAX_RATE } from "@/lib/shared/statics";
+import { worksiteOutputShares } from "@/lib/shared/worksiteResource";
 import { DeedComplete } from "@/types/deed";
 import { FilterInput } from "@/types/filters";
 import {
@@ -10,7 +11,11 @@ import {
 import { Prices } from "@/types/price";
 import { RegionSummary } from "@/types/regionSummary";
 import { RegionTax } from "@/types/regionTax";
-import { filterDeeds, parseLandStatsResources } from "../../filters";
+import {
+  filterDeeds,
+  getDeedWorksiteType,
+  parseLandStatsResources,
+} from "../../filters";
 import { getCachedRegionDataSSR } from "../api/internal/deed-data";
 import {
   enrichWithProductionInfo as enrichWithProductionInfoShared,
@@ -20,6 +25,10 @@ import {
 import { SplTaxes } from "@/types/splTaxes";
 import { fetchTaxes } from "../api/spl/spl-land-api";
 import { cache } from "../cache/cache";
+import {
+  type RegionOption,
+  regionOptionsFromDeeds,
+} from "@/lib/shared/regions/regionOptions";
 
 /**
  * Taxes of a TAX deed, shared by every visitor of the region / tract views
@@ -46,16 +55,7 @@ export async function getRegionSummary(
 export async function getUniquePlayerCountFromBlob() {
   const blob = await getCachedRegionDataSSR();
 
-  const uniquePlayers = new Set<string>();
-
-  for (const deed of blob) {
-    const player = deed.player ?? deed.player ?? null;
-    if (player) {
-      uniquePlayers.add(player);
-    }
-  }
-
-  return uniquePlayers.size;
+  return new Set(blob.map((deed) => deed.player)).size;
 }
 
 export async function getActiveDeedCountByRegion(
@@ -135,6 +135,7 @@ export async function getAvailableFilterValues(
     filter_rarity: new Set<string>(),
     filter_resources: new Set<string>(),
     filter_worksites: new Set<string>(),
+    filter_buildings: new Set<string>(),
     filter_deed_type: new Set<string>(),
     filter_plot_status: new Set<string>(),
     filter_players: new Set<string>(),
@@ -150,7 +151,12 @@ export async function getAvailableFilterValues(
     const resource =
       deed.resource_symbol ?? parseLandStatsResources(deed.land_stats)[0];
     if (resource) values.filter_resources.add(resource);
-    if (deed.worksite_type) values.filter_worksites.add(deed.worksite_type);
+    // Building plots belong to the buildings filter, keyed by building_type.
+    if (deed.building_type) values.filter_buildings.add(deed.building_type);
+    else {
+      const worksiteType = getDeedWorksiteType(deed);
+      if (worksiteType) values.filter_worksites.add(worksiteType);
+    }
     if (deed.deed_type) values.filter_deed_type.add(deed.deed_type);
     if (deed.plot_status) values.filter_plot_status.add(deed.plot_status);
     if (deed.player) values.filter_players.add(deed.player);
@@ -171,6 +177,7 @@ export async function getAvailableFilterValues(
     filter_rarity: [...values.filter_rarity].sort(),
     filter_resources: [...values.filter_resources].sort(),
     filter_worksites: [...values.filter_worksites].sort(),
+    filter_buildings: [...values.filter_buildings].sort(),
     filter_deed_type: [...values.filter_deed_type].sort(),
     filter_plot_status: [...values.filter_plot_status].sort(),
     filter_players: [...values.filter_players].sort(),
@@ -250,7 +257,7 @@ export function calculateRegionTax(
     ensureTractBucket(region, tractNumber);
 
     if (resource === "TAX") {
-      const player = deed.player!;
+      const player = deed.player;
       const captureRate = deed.worksiteDetail?.captured_tax_rate ?? 0;
       if (worksiteType === "CASTLE") {
         region.castleOwner = {
@@ -272,11 +279,18 @@ export function calculateRegionTax(
         };
       }
     } else {
-      region.resourceRewardsPerHour[resource] =
-        (region.resourceRewardsPerHour[resource] ?? 0) + rewardsPerHour;
-      region.perTract[tractNumber].resourceRewardsPerHour[resource] =
-        (region.perTract[tractNumber].resourceRewardsPerHour[resource] ?? 0) +
-        rewardsPerHour;
+      // Taxed as harvested: an ore mine as the individual ores.
+      const tract = region.perTract[tractNumber];
+      for (const [symbol, share] of Object.entries(
+        worksiteOutputShares(deed)
+      )) {
+        if (share <= 0) continue;
+        const amount = rewardsPerHour * share;
+        region.resourceRewardsPerHour[symbol] =
+          (region.resourceRewardsPerHour[symbol] ?? 0) + amount;
+        tract.resourceRewardsPerHour[symbol] =
+          (tract.resourceRewardsPerHour[symbol] ?? 0) + amount;
+      }
     }
   }
 
@@ -308,4 +322,9 @@ export function calculateRegionTax(
   }
 
   return Object.values(result);
+}
+
+/** Every region (uid, number, name) for region pickers, from the DB deeds. */
+export async function getRegionOptions(): Promise<RegionOption[]> {
+  return regionOptionsFromDeeds(await getCachedRegionDataSSR());
 }

@@ -2,7 +2,10 @@
 import { getCachedSplPriceData } from "@/lib/backend/services/tokenService";
 import { Prices, SplPriceData } from "@/types/price";
 import { cacheLife } from "next/cache";
-import { getResourceDECPrices } from "../../helpers/resourcePrices";
+import {
+  getResourceDECPrices,
+  getTradeHubPrices,
+} from "../../helpers/resourcePrices";
 
 /**
  * Get resource prices with hourly cache.
@@ -13,6 +16,21 @@ export async function getActualResourcePrices(): Promise<Prices> {
 
   const data = await getResourceDECPrices();
   return data;
+}
+
+/**
+ * Every trade hub pool symbol and the DEC price of each liquid one (plus SPS
+ * and VOUCHER), for the resource conversion page. Shared by every visitor
+ * (server cache).
+ */
+export async function getTradeHubResourcePrices(): Promise<{
+  prices: Prices;
+  pools: string[];
+}> {
+  "use cache";
+  cacheLife("seconds");
+
+  return getTradeHubPrices();
 }
 
 /**

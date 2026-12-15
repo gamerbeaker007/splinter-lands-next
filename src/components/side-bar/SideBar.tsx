@@ -30,12 +30,12 @@ import Link from "../ui/LinkWrapper";
 const links = [
   { href: "/", label: "Home", icon: <FiHome /> },
   { href: "/resource/conversion", label: "Resource", icon: <FiDatabase /> },
-  { href: "/buildings", label: "Buildings", icon: <FiBox /> },
   {
     href: "/region-overview/activity",
     label: "Region Overview",
     icon: <FiMap />,
   },
+  { href: "/buildings", label: "Buildings", icon: <FiBox /> },
   {
     href: "/player-efficiency/rankings",
     label: "Player Efficiency",

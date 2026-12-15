@@ -7,18 +7,19 @@ import React from "react";
 
 interface Props {
   data: ResourceSupplyOverview[];
+  /** Period unit for the title: day, week, month or year. */
+  unit?: string;
 }
 
-const ProduceConsumeBarChart: React.FC<Props> = ({ data }) => {
+const ProduceConsumeBarChart: React.FC<Props> = ({ data, unit = "day" }) => {
   const resourceMap: Record<string, { x: string[]; y: number[] }> = {};
 
   data.forEach((entry) => {
     const date = entry.date;
     for (const [resource, values] of Object.entries(entry.resource)) {
-      if (!resourceMap[resource]) {
-        resourceMap[resource] = { x: [], y: [] };
-      }
-      const value = values["daily_production"] - values["daily_consume"];
+      const value = values.net_change;
+      if (value === null) continue;
+      resourceMap[resource] ??= { x: [], y: [] };
       resourceMap[resource].x.push(date);
       resourceMap[resource].y.push(value);
     }
@@ -46,7 +47,10 @@ const ProduceConsumeBarChart: React.FC<Props> = ({ data }) => {
         data={traces}
         layout={{
           title: {
-            text: "Net Daily Production (Produce - Consume)",
+            text:
+              unit === "day"
+                ? "Net Daily Change (measured: today − yesterday)"
+                : `Net Change per ${unit} (sum of daily changes)`,
           },
           legend: {
             font: {
@@ -60,7 +64,7 @@ const ProduceConsumeBarChart: React.FC<Props> = ({ data }) => {
             // type: "category",
           },
           yaxis: {
-            title: { text: "Net Production" },
+            title: { text: "Change in supply" },
           },
         }}
       />

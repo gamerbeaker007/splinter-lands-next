@@ -14,9 +14,8 @@ import { SplPlayerCardCollection } from "@/types/splPlayerCardDetails";
 /**
  * A player's land-eligible cards, normalized for display and scoring.
  *
- * Feature-neutral: used by both the planning Playground and the Land Manager
- * Production worker picker. Returns cards sorted by land base PP (highest
- * first). Non-land cards are filtered out. Pure.
+ * Used by the Land Manager Production worker picker. Returns cards sorted by
+ * land base PP (highest first). Non-land cards are filtered out. Pure.
  */
 export function toPlayerLandCards(
   player: string,
@@ -73,6 +72,7 @@ export function toPlayerLandCards(
         onWagon: card.wagon_uid !== null,
         onLand: card.stake_plot != null && card.stake_end_date == null,
         owned: card.player === player,
+        owner: card.player,
         delegated: card.delegated_to != null,
         landCooldownDate: card.stake_end_date ?? null,
         survivalDate: card.survival_date ?? null,

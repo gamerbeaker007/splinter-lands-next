@@ -117,28 +117,29 @@ export default function AlertSection({
       ),
     },
     {
-      key: "NegativeDECAlertsNaturalResource",
+      key: "NegativeDECAlertsBaseResource",
       label: "Negative DEC",
-      subLabel: "Natural Resource",
-      alertsCount: playerAlerts?.negativeDECNaturalResourceDeeds.length ?? 0,
+      subLabel: "Base Resources",
+      alertsCount: playerAlerts?.negativeDECBaseResourceDeeds.length ?? 0,
       icon: <Warning fontSize="large" />,
-      dialogTitle: "Deeds with Negative DEC Production Natural resource",
+      dialogTitle:
+        "Deeds with Negative DEC Production: base resources (incl. magical, ESSENCE, ore)",
       dialogContent: (
         <NegativeDECAlerts
-          negativeDECAlerts={playerAlerts.negativeDECNaturalResourceDeeds}
+          negativeDECAlerts={playerAlerts.negativeDECBaseResourceDeeds}
         />
       ),
     },
     {
-      key: "NegativeDECAlertsOtherResource",
+      key: "NegativeDECAlertsSps",
       label: "Negative DEC",
-      subLabel: "Other Resource",
-      alertsCount: playerAlerts?.negativeDECOtherResourceDeeds.length ?? 0,
+      subLabel: "SPS",
+      alertsCount: playerAlerts?.negativeDECSpsDeeds.length ?? 0,
       icon: <Warning fontSize="large" />,
-      dialogTitle: "Deeds with Negative DEC Production Non Natural resource",
+      dialogTitle: "Deeds with Negative DEC Production: SPS",
       dialogContent: (
         <NegativeDECAlerts
-          negativeDECAlerts={playerAlerts.negativeDECOtherResourceDeeds}
+          negativeDECAlerts={playerAlerts.negativeDECSpsDeeds}
         />
       ),
     },

@@ -243,7 +243,7 @@ export default function InactivityDashboard({
                             {deed.deed_uid.substring(0, 12)}...
                           </Typography>
                         </TableCell>
-                        <TableCell>{deed.player || "N/A"}</TableCell>
+                        <TableCell>{deed.player}</TableCell>
                         <TableCell>{deed.region_name || "N/A"}</TableCell>
                         <TableCell>{deed.plot_id}</TableCell>
                         <TableCell>
@@ -306,7 +306,7 @@ export default function InactivityDashboard({
                     <TableBody>
                       {bucket.deeds.slice(0, 100).map((deed) => (
                         <TableRow key={deed.deed_uid} hover>
-                          <TableCell>{deed.player || "N/A"}</TableCell>
+                          <TableCell>{deed.player}</TableCell>
                           <TableCell>{deed.region_name || "N/A"}</TableCell>
                           <TableCell>{deed.plot_id}</TableCell>
                           <TableCell>{deed.resource_symbol || "N/A"}</TableCell>

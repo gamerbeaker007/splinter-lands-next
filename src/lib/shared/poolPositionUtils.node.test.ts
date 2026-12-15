@@ -51,7 +51,7 @@ const region = (
     iron_per_hr: perHr.IRON ?? 0,
   }) as SplProductionOverviewRegion;
 
-/** The standard SPS/RESEARCH/AURA recipe. */
+/** The default SPS recipe. */
 const RECIPE = [
   { symbol: "WOOD", qty: 0.005 },
   { symbol: "STONE", qty: 0.002 },
@@ -71,7 +71,7 @@ describe("regionConsumptionPerHour — gross consumption", () => {
     expect(consumed.GRAIN).toBeCloseTo(200, 6);
   });
 
-  it("adds recipe inputs from the advanced resources' base PP", () => {
+  it("adds SPS recipe inputs but ignores obsolete research worksite recipes", () => {
     const consumed = regionConsumptionPerHour(
       overview(
         [
@@ -90,10 +90,9 @@ describe("regionConsumptionPerHour — gross consumption", () => {
       )
     );
 
-    // 30k PP producing recipe-based resources.
-    expect(consumed.WOOD).toBeCloseTo(30_000 * 0.005, 6);
-    expect(consumed.STONE).toBeCloseTo(30_000 * 0.002, 6);
-    expect(consumed.IRON).toBeCloseTo(30_000 * 0.0005, 6);
+    expect(consumed.WOOD).toBeCloseTo(10_000 * 0.005, 6);
+    expect(consumed.STONE).toBeCloseTo(10_000 * 0.002, 6);
+    expect(consumed.IRON).toBeCloseTo(10_000 * 0.0005, 6);
     expect(consumed.GRAIN).toBeCloseTo(15, 6);
   });
 
@@ -144,7 +143,7 @@ describe("regionProductionPerHour", () => {
       region("R1", { GRAIN: 359.37, WOOD: 12, STONE: 3, IRON: 1 })
     );
 
-    expect(produced).toEqual({
+    expect(produced).toMatchObject({
       GRAIN: 359.37,
       WOOD: 12,
       STONE: 3,
@@ -153,11 +152,33 @@ describe("regionProductionPerHour", () => {
   });
 
   it("is all zeroes without a region row", () => {
-    expect(regionProductionPerHour(null)).toEqual({
-      GRAIN: 0,
-      WOOD: 0,
-      STONE: 0,
+    expect(
+      Object.values(regionProductionPerHour(null)).every((n) => n === 0)
+    ).toBe(true);
+  });
+
+  it("uses the new resource rates without treating mixed ore as iron", () => {
+    const r = region("R1");
+    r.resources = [
+      {
+        symbol: "IRON",
+        amount_per_hr: 40,
+        pp: 0,
+        worksites: 1,
+        amount_ready: 100,
+      },
+      {
+        symbol: "SEED",
+        amount_per_hr: 6,
+        pp: 0,
+        worksites: 1,
+        amount_ready: 10,
+      },
+    ];
+    expect(regionProductionPerHour(r)).toMatchObject({
       IRON: 0,
+      TIN: 0,
+      SEED: 6,
     });
   });
 });

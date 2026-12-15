@@ -26,6 +26,8 @@ interface Props {
   onSuccess: () => void;
   menuItem?: boolean;
   onMenuAction?: () => void;
+  /** Compact button for an Alert's action slot; feedback floats. */
+  alertAction?: boolean;
 }
 
 export default function DecPowerRow({
@@ -37,6 +39,7 @@ export default function DecPowerRow({
   onSuccess,
   menuItem = false,
   onMenuAction,
+  alertAction = false,
 }: Props) {
   const variant = DEC_POWER_VARIANTS[direction];
   const Icon = variant.icon;
@@ -73,7 +76,23 @@ export default function DecPowerRow({
 
   return (
     <>
-      {menuItem ? (
+      {alertAction ? (
+        <Button
+          size="small"
+          color="inherit"
+          disabled={disabled}
+          startIcon={
+            action.busy ? (
+              <CircularProgress size={14} color="inherit" />
+            ) : (
+              <Icon fontSize="small" />
+            )
+          }
+          onClick={() => void openPlan()}
+        >
+          {variant.verb} DEC…
+        </Button>
+      ) : menuItem ? (
         <MenuItem disabled={disabled} onClick={() => void openPlan()}>
           {action.busy ? (
             <CircularProgress size={18} sx={{ mr: 1 }} />
@@ -120,7 +139,7 @@ export default function DecPowerRow({
       )}
 
       <FloatingFeedback
-        floating={menuItem}
+        floating={menuItem || alertAction}
         feedbackKey={action.result ?? action.error}
       >
         {action.result?.success && (

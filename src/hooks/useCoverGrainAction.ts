@@ -11,7 +11,7 @@ import {
 } from "@/lib/frontend/land-data";
 import { ActionPhase } from "@/lib/shared/actionPhase";
 import { computePoolHolding } from "@/lib/shared/poolPositionUtils";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import {
   buildCoverGrainOpsMulti,
   CoverGrainResult,
@@ -103,7 +103,7 @@ export function useCoverGrainAction({
             getDecBalance(username),
             getLandPools(),
             usesPool
-              ? getPlayerPoolPositions(username, NATURAL_RESOURCES, true)
+              ? getPlayerPoolPositions(username, REGIONAL_RESOURCES, true)
               : Promise.resolve({} as Record<string, SplPlayerPoolPosition>),
           ]);
         const poolHoldings = Object.fromEntries(

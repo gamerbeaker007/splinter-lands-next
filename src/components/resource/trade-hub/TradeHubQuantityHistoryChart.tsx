@@ -1,12 +1,12 @@
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
-import { ResourceHubMetrics } from "@/generated/prisma/client";
 import { resourceChartColor } from "@/components/resource/resourceChartColor";
 import { Box } from "@mui/material";
 import { ScatterData } from "plotly.js";
 import React from "react";
+import { TradeHubPoolPoint } from "@/lib/shared/tradeHubHistoryPeriod";
 
 interface Props {
-  data: ResourceHubMetrics[];
+  data: TradeHubPoolPoint[];
 }
 
 const TradeHubQuantityHistoryChart: React.FC<Props> = ({ data }) => {
@@ -17,13 +17,13 @@ const TradeHubQuantityHistoryChart: React.FC<Props> = ({ data }) => {
 
   data.forEach((entry) => {
     const symbol = entry.token_symbol;
-    const date = new Date(entry.date).toISOString().split("T")[0];
+    const date = entry.date;
     if (!grouped[symbol]) {
       grouped[symbol] = { x: [], resourceY: [], decY: [] };
     }
     grouped[symbol].x.push(date);
-    grouped[symbol].resourceY.push(Number(entry.resource_quantity));
-    grouped[symbol].decY.push(Number(entry.dec_quantity));
+    grouped[symbol].resourceY.push(entry.resource_quantity);
+    grouped[symbol].decY.push(entry.dec_quantity);
   });
 
   const traces: Partial<ScatterData>[] = Object.entries(grouped).flatMap(

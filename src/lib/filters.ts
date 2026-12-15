@@ -1,7 +1,17 @@
 import { getBiomeModifiersFromStakingDetail } from "@/lib/utils/cardUtil";
+import { Deed, WorksiteDetail } from "@/generated/prisma/client";
+import {
+  buildingConstructionEndMs,
+  isBuildingUnderConstruction,
+} from "@/lib/shared/buildings/building-staking-rules";
 import { DeedComplete } from "@/types/deed";
+import type { SplDeed } from "@/types/spl/deeds";
 import { FilterInput } from "@/types/filters";
-import { titleModifiers, totemModifiers } from "@/types/planner";
+import {
+  titleModifiers,
+  totemModifiers,
+  worksiteTypeOptions,
+} from "@/types/planner";
 import { SortDirection, SortOptionKey } from "@/types/sorting";
 
 const BOOST_EPSILON = 1e-9;
@@ -66,6 +76,71 @@ function inRange(
   return true;
 }
 
+const KNOWN_WORKSITE_NAMES = new Set<string>(worksiteTypeOptions);
+
+/**
+ * The finished worksite on a plot in deed-list data (deeds + detail rows), or
+ * null: undeveloped, building, or a construction project still running.
+ *
+ * `worksiteDetail.worksite_type` is set for every running worksite,
+ * KEEP/CASTLE included; empty while a construction project runs.
+ *
+ * `deed.structure_type` is deliberately not used here: it is also
+ * "Construction" or a building name. For a single deed read without detail
+ * rows use `getPlotWorksiteType`.
+ */
+export function getDeedWorksiteType(deed: {
+  worksiteDetail?: Pick<WorksiteDetail, "worksite_type"> | null;
+}): string | null {
+  return deed.worksiteDetail?.worksite_type || null;
+}
+
+/**
+ * Worksite of a deed read on its own (`/land/deeds/:plotId`, market listings),
+ * which carries no worksite detail. Land 2.0 puts the name in
+ * `structure_type` — counted only when it names a known worksite on a plot
+ * without a building (not "Construction", not a building name).
+ */
+export function getPlotWorksiteType(
+  deed: Pick<SplDeed, "structure_type" | "building_type">
+): string | null {
+  const structure = deed.structure_type;
+  if (structure && !deed.building_type && KNOWN_WORKSITE_NAMES.has(structure))
+    return structure;
+  return null;
+}
+
+/** Resources a deed's terrain decides (land_stats); other worksites ignore it. */
+const TERRAIN_RESOURCES = new Set(["GRAIN", "WOOD", "STONE", "IRON"]);
+
+/**
+ * Land 1.75 leftover: the deed's `resource_symbol` is a terrain resource its
+ * `land_stats` doesn't allow (e.g. GRAIN on a Badlands deed with
+ * `land_stats.resources = ["ore"]`). TAX (Keep/Castle) and non-terrain
+ * resources (SPS, ESSENCE, research, aura, magical) are never incompatible.
+ */
+export function isIncompatibleDeedDefinition(
+  deed: Pick<Deed, "resource_symbol" | "land_stats">
+): boolean {
+  const raw = deed.resource_symbol?.toUpperCase();
+  if (!raw) return false;
+  const symbol = LAND_STATS_RESOURCE_ALIASES[raw] ?? raw;
+  if (!TERRAIN_RESOURCES.has(symbol)) return false;
+  const allowed = parseLandStatsResources(deed.land_stats);
+  return allowed.length > 0 && !allowed.includes(symbol);
+}
+
+/**
+ * A worksite or a building under construction: SPL marks the deed's
+ * `structure_type` "Construction" for both, and the worksite / building
+ * detail carries `is_construction` (the only signal on some reads).
+ */
+function isUnderConstructionPlot(deed: DeedComplete): boolean {
+  return (
+    deed.structure_type === "Construction" || isBuildingUnderConstruction(deed)
+  );
+}
+
 export function filterDeeds<T extends DeedComplete>(
   data: T[],
   filters: FilterInput
@@ -76,22 +151,33 @@ export function filterDeeds<T extends DeedComplete>(
     if (!isInFilter(filters.filter_plots, deed.plot_number)) return false;
     if (!isInFilter(filters.filter_rarity, deed.rarity)) return false;
 
-    const effectiveResource =
+    const rawResource =
       deed.resource_symbol ?? parseLandStatsResources(deed.land_stats)[0];
-    if (!isInFilter(filters.filter_resources, effectiveResource)) return false;
+    const effectiveResource = rawResource === "ORE" ? "IRON" : rawResource;
+    const resourceFilters = filters.filter_resources?.map((resource) =>
+      resource === "ORE" ? "IRON" : resource
+    );
+    if (!isInFilter(resourceFilters, effectiveResource)) return false;
 
-    if (!isInFilter(filters.filter_worksites, deed.worksite_type)) return false;
+    const worksiteType = getDeedWorksiteType(deed);
+    if (!isInFilter(filters.filter_worksites, worksiteType)) return false;
+    // SPL's browser deeds carry the type on the joined building detail.
+    const buildingType =
+      deed.buildingDetail?.building_type ?? deed.building_type;
+    if (!isInFilter(filters.filter_buildings, buildingType)) return false;
     if (!isInFilter(filters.filter_deed_type, deed.deed_type)) return false;
     if (!isInFilter(filters.filter_plot_status, deed.plot_status)) return false;
     if (!isInFilter(filters.filter_players, deed.player)) return false;
 
     if (filters.filter_developed !== undefined) {
-      const isDeveloped = (deed.worksite_type ?? "") !== "";
+      const isDeveloped = Boolean(
+        worksiteType || deed.structure_type || buildingType
+      );
       if (filters.filter_developed !== isDeveloped) return false;
     }
 
     if (filters.filter_under_construction !== undefined) {
-      const isUnderConstruction = deed.worksiteDetail?.is_construction ?? false;
+      const isUnderConstruction = isUnderConstructionPlot(deed);
       if (filters.filter_under_construction !== isUnderConstruction)
         return false;
     }
@@ -238,15 +324,10 @@ function getSortValue(
     case "netDEC":
       return deed.productionInfo?.netDEC ?? 0;
     case "projectedEnd": {
-      // Only sort by projected end when the deed is actively under construction.
-      const isUnderConstruction = deed.worksiteDetail?.is_construction ?? false;
-      if (!isUnderConstruction) return undefined;
-
-      const projectedEnd = deed.worksiteDetail?.projected_end;
-      if (!projectedEnd) return undefined;
-
-      const projectedEndMs = new Date(projectedEnd).getTime();
-      return Number.isNaN(projectedEndMs) ? undefined : projectedEndMs;
+      // Only sort by projected end while a worksite or building is under
+      // construction.
+      if (!isUnderConstructionPlot(deed)) return undefined;
+      return buildingConstructionEndMs(deed, null) ?? undefined;
     }
     default:
       return undefined;

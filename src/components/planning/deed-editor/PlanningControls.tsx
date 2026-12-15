@@ -1,7 +1,7 @@
 "use client";
 
 import { NumberSelection } from "@/components/planning/deed-editor/NumberSelector";
-import { DeedComplete } from "@/types/deed";
+import { DeedWithStakedAssets } from "@/types/deed";
 import {
   DeedType,
   MagicType,
@@ -26,7 +26,7 @@ type Props = {
   onDeedTypeChange: (d: DeedType) => void;
   onRegionChange: (n: number) => void;
   onTractChange: (n: number) => void;
-  applyImportedDeed: (d: DeedComplete) => void;
+  applyImportedDeed: (d: DeedWithStakedAssets) => void;
 };
 
 export function PlannerControls({

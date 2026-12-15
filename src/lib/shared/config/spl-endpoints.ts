@@ -37,7 +37,9 @@ export const SPL_API = {
 /** `SPL_VAPI_BASE` (vapi.splinterlands.com). */
 export const SPL_VAPI = {
   // Deeds
+  /** List data has separate worksite, building and staking detail arrays. */
   LAND_DEEDS: "/land/deeds",
+  /** A single raw deed, without detail rows; its worksite is in structure_type. */
   LAND_DEED: (plotId: number | string) => `/land/deeds/${enc(plotId)}`,
   LAND_STAKED_ASSETS: (deedUid: string) =>
     `/land/stake/deeds/${enc(deedUid)}/assets`,
@@ -58,16 +60,15 @@ export const SPL_VAPI = {
     `/land/stake/cards/${enc(stakeTypeUid)}/available`,
 
   // Liquidity
-  LAND_LIQUIDITY_REGION: (player: string) =>
-    `/land/liquidity/region/${enc(player)}`,
   LAND_LIQUIDITY_POOLS_ALL: (player: string) =>
     `/land/liquidity/pools/${enc(player)}/all-no-vesting`,
-  LAND_LIQUIDITY_POOL: (player: string, symbol: string) =>
-    `/land/liquidity/pools/${enc(player)}/${enc(symbol)}`,
+  /** Every LP position (`positions`) and, on newer SPL, the 30-day locked part (`vestings`). */
+  LAND_LIQUIDITY_POOLS_WITH_VESTING: (player: string) =>
+    `/land/liquidity/pools/${enc(player)}/all`,
   LAND_LIQUIDITY_LANDPOOLS: "/land/liquidity/landpools",
 
   // Resources
-  LAND_RESOURCE_LEADERBOARDS: "/land/resources/leaderboards",
+  LAND_RESOURCE_SUPPLY: "/land/resources/supply",
 
   // JWT-authenticated production reads
   LAND_PRODUCTION_OVERVIEW: "/land/resources/production/overview",
@@ -76,6 +77,21 @@ export const SPL_VAPI = {
 
   // Market
   MARKET_LANDING: "/market/landing",
+
+  // Static game data
+  LAND_BUILDINGS_STATIC: "/land/buildings/static",
+
+  // Building work orders (queue of a player's own and placed orders)
+  LAND_BUILDING_WORK_ORDERS_LIVE: "/land/buildings/wo/live",
+  /** `?player[&limit&offset]`: the player's claimed work orders, last claimed first. */
+  LAND_BUILDING_WORK_ORDER_HISTORY: "/land/buildings/wo/history",
+  /** Buildings (own and rentable) that can make an item, with SPL's queue estimate. */
+  LAND_BUILDING_CANDIDATES: "/land/buildings/candidate",
+  /** `?player[&resource]`: every region holding that resource, or all resources. */
+  LAND_RESOURCES_OWNED: "/land/resources/owned",
+  /** One plot's building: settings and the full queue (every player's orders). */
+  LAND_BUILDING_PLOT: (plotId: number | string) =>
+    `/land/buildings/plot/${enc(plotId)}`,
 } as const;
 
 /** prices.splinterlands.com. */

@@ -1,5 +1,14 @@
 import { Resource } from "@/constants/resource/resource";
+import {
+  worksiteOutputShares,
+  worksiteProductionResource,
+  worksiteRewardShares,
+} from "@/lib/shared/worksiteResource";
 import { getProgressInfo } from "@/lib/backend/helpers/productionUtils";
+import {
+  getDeedWorksiteType,
+  isIncompatibleDeedDefinition,
+} from "@/lib/filters";
 import { formatCompactNumber } from "@/lib/formatters";
 import { calcCostsWithDEC, calcDECPrice } from "@/lib/shared/costCalc";
 import { ResourceRecipeItem, TAX_RATE } from "@/lib/shared/statics";
@@ -22,9 +31,19 @@ import { SplTaxes } from "@/types/splTaxes";
 /** Tax vault of one Keep/Castle deed (`/land/resources/taxes/<uid>`). */
 export type GetDeedTaxes = (deedUid: string) => Promise<SplTaxes>;
 
+/** Building DEC is locked per plot, separately from the regional worksite pool. */
+export function buildingDecStaked(deed: DeedComplete): number {
+  return (
+    deed.stakingDetail?.building_dec_staked ??
+    deed.buildingDetail?.building_dec_staked ??
+    0
+  );
+}
+
 export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   // Initialize all count buckets
   const worksiteCounts: Record<string, number> = {};
+  const buildingCounts: Record<string, number> = {};
   const playerCounts: Record<string, number> = {};
   const rarityCounts: Record<string, number> = {};
   const deedTypeCounts: Record<string, number> = {};
@@ -41,8 +60,11 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   let totalDecNeeded = 0;
   let totalDecInUse = 0;
   let totalDecStaked = 0;
+  let totalBuildingDecStaked = 0;
   let totalDecSaved = 0;
   let totalDeeds = 0;
+  let incompatiblePlotDefinitions = 0;
+  let incompatibleLand2Plots = 0;
   let totalRawPP = 0;
   let totalBoostedPP = 0;
   let countEnergized = 0;
@@ -59,7 +81,7 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   let totalBloodlinesBoostPP = 0;
 
   for (const deed of deeds) {
-    const player = deed.player!;
+    const player = deed.player;
     const regionUid = deed.region_uid!;
     const key = `${regionUid}-${player}`;
     const stats = JSON.parse(deed.stats?.toString() ?? "{}");
@@ -69,8 +91,36 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
 
     totalDeeds += 1;
 
-    const worksite = deed.worksite_type ?? "unknown";
-    worksiteCounts[worksite] = (worksiteCounts[worksite] ?? 0) + 1;
+    const buildingType =
+      deed.buildingDetail?.building_type || deed.building_type;
+    const isBuildingPlot = Boolean(buildingType || deed.buildingDetail);
+
+    // Building plots (built or under construction) are counted under
+    // buildings only. A worksite construction project shows as "Construction".
+    if (!isBuildingPlot) {
+      const worksite =
+        getDeedWorksiteType(deed) ??
+        (deed.structure_type === "Construction" ? "Construction" : "unknown");
+      worksiteCounts[worksite] = (worksiteCounts[worksite] ?? 0) + 1;
+    }
+
+    if (isIncompatibleDeedDefinition(deed)) incompatiblePlotDefinitions += 1;
+
+    const resource = deed.resource_symbol?.toUpperCase();
+    const worksite = getDeedWorksiteType(deed) || deed.structure_type;
+    const building = buildingType?.toLowerCase();
+    if (
+      ((resource === "RESEARCH" || worksite === "Research Hut") &&
+        building !== "tower") ||
+      ((resource === "AURA" || worksite === "Aura Lab") && building !== "aura")
+    ) {
+      incompatibleLand2Plots += 1;
+    }
+
+    if (isBuildingPlot) {
+      const building = buildingType || "Unknown";
+      buildingCounts[building] = (buildingCounts[building] ?? 0) + 1;
+    }
 
     playerCounts[player] = (playerCounts[player] ?? 0) + 1;
 
@@ -84,6 +134,19 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
     plotStatusCounts[plotStatus] = (plotStatusCounts[plotStatus] ?? 0) + 1;
 
     const staking = deed.stakingDetail;
+    const buildingStake = buildingDecStaked(deed);
+    totalBuildingDecStaked += buildingStake;
+    totalDecNeeded += buildingStake;
+    totalDecInUse += buildingStake;
+    totalDecStaked += buildingStake;
+    if (
+      (deed.buildingDetail &&
+        (staking?.building_dec_staked != null ||
+          deed.buildingDetail.building_dec_staked != null)) ||
+      buildingStake > 0
+    ) {
+      totalDecSaved += Math.max(0, 50_000 - buildingStake);
+    }
     if (staking) {
       const runiBoost = staking.runi_boost ?? 0;
       runiBoostCounts[runiBoost] = (runiBoostCounts[runiBoost] ?? 0) + 1;
@@ -138,7 +201,9 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
 
       totalBloodlinesBoostPP += staking.total_card_bloodlines_boost_pp ?? 0;
 
-      const resource = deed.worksiteDetail?.token_symbol as Resource;
+      // Ore mines as ORE (rewards as the individual ores), a Keep/Castle as
+      // the TRIFOIL it mints.
+      const resource = worksiteProductionResource(deed) as Resource;
       if (resource) {
         // Production points are calculated per resource
         productionPoints[resource] = {
@@ -152,7 +217,13 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
 
         // Rewards per hour accumulation
         const rewards = deed.worksiteDetail?.rewards_per_hour ?? 0;
-        rewardsPerHour[resource] = (rewardsPerHour[resource] ?? 0) + rewards;
+        for (const [symbol, share] of Object.entries(
+          worksiteRewardShares(deed)
+        )) {
+          if (share <= 0) continue;
+          const key = symbol as Resource;
+          rewardsPerHour[key] = (rewardsPerHour[key] ?? 0) + rewards * share;
+        }
       }
       //staked DEC is based on region only add it one per region-player combination
       totalDecStaked += !seenPairs.has(key)
@@ -164,6 +235,9 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
 
   return {
     worksites: worksiteCounts,
+    buildings: buildingCounts,
+    incompatiblePlotDefinitions,
+    incompatibleLand2Plots,
     players: playerCounts,
     rarities: rarityCounts,
     deedTypes: deedTypeCounts,
@@ -180,6 +254,7 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
     totalDecNeeded: totalDecNeeded,
     totalDecInUse: totalDecInUse,
     totalDecStaked: totalDecStaked,
+    totalBuildingDecStaked,
     totalDecSaved: totalDecSaved,
     deedsCount: totalDeeds,
     totalBasePP: totalRawPP,
@@ -287,9 +362,23 @@ export function enrichWithProductionInfo(
             sellPriceDEC: calcDECPrice("sell", resource, amount, prices),
           };
         });
+        const trifoilAmount = ws.projected_amount_received ?? 0;
+        if (trifoilAmount > 0) {
+          produces.unshift({
+            resource: "TRIFOIL" as Resource,
+            amount: trifoilAmount,
+            buyPriceDEC: calcDECPrice("buy", "TRIFOIL", trifoilAmount, prices),
+            sellPriceDEC: calcDECPrice(
+              "sell",
+              "TRIFOIL",
+              trifoilAmount,
+              prices
+            ),
+          });
+        }
 
         const totalProducedInDEC = produces.reduce(
-          (sum, row) => sum + Number(row.buyPriceDEC || 0),
+          (sum, row) => sum + row.sellPriceDEC,
           0
         );
         const netDEC = totalProducedInDEC - sellConsumeDEC;
@@ -307,13 +396,27 @@ export function enrichWithProductionInfo(
         };
       } else {
         const production = (ws.rewards_per_hour ?? 0) * (1 - TAX_RATE);
-        const decIncomeBuy = calcDECPrice("buy", resource, production, prices);
-        const decIncomeSell = calcDECPrice(
-          "sell",
-          resource,
-          production,
-          prices
-        );
+        // An ore mine as the individual ores, at its base PP (minimum case).
+        const produce: ResourceWithDEC[] = Object.entries(
+          worksiteOutputShares(deed)
+        )
+          .filter(([, share]) => share > 0)
+          .map(([symbol, share]) => ({
+            resource: symbol as Resource,
+            amount: production * share,
+            buyPriceDEC: calcDECPrice(
+              "buy",
+              symbol,
+              production * share,
+              prices
+            ),
+            sellPriceDEC: calcDECPrice(
+              "sell",
+              symbol,
+              production * share,
+              prices
+            ),
+          }));
 
         const consumeCosts = calcCostsWithDEC(
           st.total_base_pp_after_cap ?? 0,
@@ -329,18 +432,13 @@ export function enrichWithProductionInfo(
           (sum, row) => sum + Number(row.sellPriceDEC || 0),
           0
         );
-        const netDEC = decIncomeSell - totalDECConsume;
+        const netDEC =
+          produce.reduce((sum, row) => sum + row.sellPriceDEC, 0) -
+          totalDECConsume;
 
         const productionIfo: ProductionInfo = {
           resource,
-          produce: [
-            {
-              resource: resource,
-              amount: production,
-              buyPriceDEC: decIncomeBuy,
-              sellPriceDEC: decIncomeSell,
-            },
-          ],
+          produce,
           consume: consumeCosts,
           netDEC: netDEC,
         };

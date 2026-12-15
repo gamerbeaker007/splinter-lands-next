@@ -4,6 +4,10 @@ import {
   invalidateActiveDataCache,
 } from "@/lib/backend/api/internal/active-data-cache";
 import {
+  getAllBurnData,
+  invalidateBurnDataCache,
+} from "@/lib/backend/api/internal/burn-data-cache";
+import {
   getCachedRegionDataSSR,
   invalidateDeedCache,
 } from "@/lib/backend/api/internal/deed-data-cache";
@@ -63,6 +67,7 @@ export async function POST(request: NextRequest) {
       invalidateResourceSupplyDataCache(),
       invalidateResourceTrackingDataCache(),
       invalidateTradeHubDataCache(),
+      invalidateBurnDataCache(),
     ]);
 
     // Step 2: Warm up all caches by fetching fresh data
@@ -76,6 +81,7 @@ export async function POST(request: NextRequest) {
       tradeHub,
       playerTradeHub,
       landCardCollection,
+      burn,
     ] = await Promise.all([
       getCachedRegionDataSSR(true),
       getAllActiveData(true),
@@ -85,6 +91,7 @@ export async function POST(request: NextRequest) {
       getAllTradeHubData(true),
       getPlayerTradeHubPositionData(),
       getLandCardCollectionData(),
+      getAllBurnData(true),
     ]);
 
     const duration = Date.now() - startTime;
@@ -105,6 +112,7 @@ export async function POST(request: NextRequest) {
         tradeHub: tradeHub.length,
         playerTradeHub: playerTradeHub.length,
         landCard: landCardCollection.totalRows,
+        burn: burn.length,
       },
       durationMs: duration,
       timestamp: new Date().toISOString(),

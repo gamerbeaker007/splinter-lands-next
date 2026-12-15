@@ -2,7 +2,10 @@
 
 import { getCachedRegionDataSSR } from "@/lib/backend/api/internal/deed-data";
 import { filterDeeds } from "@/lib/filters";
-import { DEFAULT_ORDER_RESOURCES } from "@/lib/shared/statics";
+import {
+  orderByResource,
+  worksiteResource,
+} from "@/lib/shared/worksiteResource";
 import { FilterInput } from "@/types/filters";
 import { ProductionPoints } from "@/types/productionPoints";
 import { CompareProductionPoint } from "@/types/regionCompareProduction";
@@ -33,7 +36,7 @@ export async function getRegionCompare(
   };
 
   for (const deed of filteredDeeds) {
-    const resource = deed.worksiteDetail?.token_symbol ?? "";
+    const resource = worksiteResource(deed);
     if (!resource) continue;
 
     const groupKey =
@@ -63,21 +66,10 @@ export async function getRegionCompare(
     result.perResource[resource][groupKey].boostedPP += harvestPP;
   }
 
-  // Optional: reorder resources if needed
-  const orderedPerResource: Record<
-    string,
-    Record<string, ProductionPoints>
-  > = {};
-  for (const res of DEFAULT_ORDER_RESOURCES) {
-    if (result.perResource[res]) {
-      orderedPerResource[res] = result.perResource[res];
-    }
-  }
-
   const retVal: CompareProductionPoint = {
     method,
     totalPP: result.totalPP,
-    perResource: orderedPerResource,
+    perResource: orderByResource(result.perResource),
   };
 
   return retVal;

@@ -3,7 +3,11 @@ import {
   calculatePriceImpact,
   calculatePriceImpactInverse,
 } from "@/lib/shared/priceUtils";
-import { TRADE_HUB_FEE, TRADE_HUB_FEE_PER_HOP } from "@/lib/shared/statics";
+import {
+  REGIONAL_RESOURCES,
+  TRADE_HUB_FEE,
+  TRADE_HUB_FEE_PER_HOP,
+} from "@/lib/shared/statics";
 import { SplHarvestableResource } from "@/types/spl/landManager";
 import { SplLandPool } from "@/types/spl/landPools";
 
@@ -46,13 +50,15 @@ export function effectiveBalance(
     wood_ready: number;
     stone_ready: number;
     iron_ready: number;
+    resources?: unknown[];
   }
 ): Record<string, number> {
   return {
+    ...balance,
     GRAIN: (balance["GRAIN"] ?? 0) + region.grain_ready,
     WOOD: (balance["WOOD"] ?? 0) + region.wood_ready,
     STONE: (balance["STONE"] ?? 0) + region.stone_ready,
-    IRON: (balance["IRON"] ?? 0) + region.iron_ready,
+    IRON: (balance["IRON"] ?? 0) + (region.resources ? 0 : region.iron_ready),
   };
 }
 
@@ -68,9 +74,9 @@ export function canHarvestRegion(
 // ── Pool-based AMM quote utilities ────────────────────────────────────────
 //
 // All resource↔DEC pools use a constant-product AMM: x * y = k.
-// Single-hop ops (same-symbol transfer, single AMM swap) use TRADE_HUB_FEE (0.9 = 10%).
-// 2-hop resource↔resource swaps route through DEC and pay TRADE_HUB_FEE_PER_HOP (0.95 = 5%)
-// on EACH hop, for a total fee of ~9.75%.
+// Single-hop ops (same-symbol transfer, single AMM swap) use TRADE_HUB_FEE (the
+// full trade hub fee). 2-hop resource↔resource swaps route through DEC and pay
+// TRADE_HUB_FEE_PER_HOP (half the fee) on EACH hop, about one fee in total.
 
 type SwapResult = { out_amount_1: number; out_amount_2: number };
 const ZERO_RESULT: SwapResult = { out_amount_1: 0, out_amount_2: 0 };
@@ -82,6 +88,28 @@ export function poolFor(
   symbol: string
 ): SplLandPool | undefined {
   return pools.find((p) => p.token_symbol === symbol);
+}
+
+/** Spot DEC per unit of a resource (the pool's ratio); 0 without a usable pool. */
+export function decPerResource(pools: SplLandPool[], symbol: string): number {
+  const pool = poolFor(pools, symbol);
+  if (!pool) return 0;
+  const resourceQty = Number.parseFloat(pool.resource_quantity);
+  if (!(resourceQty > 0)) return 0;
+  return Number.parseFloat(pool.dec_quantity) / resourceQty || 0;
+}
+
+/**
+ * Every resource that has a liquidity pool, in SPL's order (GRAIN, WOOD,
+ * STONE, IRON, AURA, …, PLANK, bars, stones, foods). Read from the live pool
+ * list so a pool SPL adds can be pooled, swapped and traded without a code
+ * change; the produced resources are the fallback while pools aren't loaded.
+ */
+export function pooledResources(pools: SplLandPool[]): string[] {
+  const symbols = pools
+    .filter((p) => !p.is_external_resource)
+    .map((p) => p.token_symbol);
+  return symbols.length > 0 ? [...new Set(symbols)] : [...REGIONAL_RESOURCES];
 }
 
 // Same-resource cross-region transfer — trade hub fee only, no AMM.
@@ -122,7 +150,7 @@ export function computeResourceToDec(
 }
 
 // Two AMM hops: resource → DEC → resource.
-// Each hop pays TRADE_HUB_FEE_PER_HOP (5%). Total fee ≈ 9.75%.
+// Each hop pays TRADE_HUB_FEE_PER_HOP (half the trade hub fee).
 // out_amount_1 = DEC received after hop-1 fee; out_amount_2 = resource received after hop-2 fee.
 // These are minimum-output guarantees; the engine aborts if actual output < declared.
 export function computeResourceToResource(
@@ -135,7 +163,7 @@ export function computeResourceToResource(
   const toPool = poolFor(pools, toSymbol);
   if (!fromPool || !toPool) return ZERO_RESULT;
 
-  // Hop 1: resource → DEC (5% fee).
+  // Hop 1: resource → DEC (per-hop fee).
   const decOut = calculatePriceImpact(
     resourceAmount,
     Number.parseFloat(fromPool.resource_quantity),
@@ -143,7 +171,7 @@ export function computeResourceToResource(
     TRADE_HUB_FEE_PER_HOP
   ).amountReceived;
 
-  // Hop 2: DEC → resource (5% fee).
+  // Hop 2: DEC → resource (per-hop fee).
   const resourceOut = calculatePriceImpact(
     decOut,
     Number.parseFloat(toPool.dec_quantity),
@@ -170,7 +198,7 @@ export function computeSwapAmounts(
 
 /**
  * Compute how much DEC is needed to purchase `deficit` units of `resourceSymbol`
- * from the trade hub pool (accounting for AMM price impact and the 10% fee).
+ * from the trade hub pool (accounting for AMM price impact and the trade-hub fee).
  *
  * Returns `Infinity` when the pool cannot supply the required amount.
  */
@@ -222,9 +250,9 @@ export function computeDecNeededForAddLiquidity(
  * Inverse of computeSwapAmounts: given a desired output amount, return how much
  * input is needed. Returns Infinity when the pool cannot supply the output.
  *
- * Transfer (same symbol): invert 10% fee → in = out / TRADE_HUB_FEE
- * DEC → resource:         invert AMM + 10% fee (single-hop)
- * resource → resource:    invert two hops, each paying TRADE_HUB_FEE_PER_HOP (5%)
+ * Transfer (same symbol): invert the fee → in = out / TRADE_HUB_FEE
+ * DEC → resource:         invert AMM + TRADE_HUB_FEE (single-hop)
+ * resource → resource:    invert two hops, each paying TRADE_HUB_FEE_PER_HOP
  */
 export function computeInputForDesiredOutput(
   pools: SplLandPool[],
@@ -253,12 +281,12 @@ export function computeInputForDesiredOutput(
       : Infinity;
   }
 
-  // resource → DEC → resource: two hops, 5% fee on each
+  // resource → DEC → resource: two hops, each paying the per-hop fee
   const fromPool = poolFor(pools, fromSymbol);
   const toPool = poolFor(pools, toSymbol);
   if (!fromPool || !toPool) return Infinity;
 
-  // Invert hop 2 (DEC → toSymbol, 5% fee)
+  // Invert hop 2 (DEC → toSymbol, per-hop fee)
   const decMid = calculatePriceImpactInverse(
     desiredOut,
     Number.parseFloat(toPool.dec_quantity),
@@ -267,7 +295,7 @@ export function computeInputForDesiredOutput(
   );
   if (!Number.isFinite(decMid)) return Infinity;
 
-  // Invert hop 1 (fromSymbol → DEC, 5% fee)
+  // Invert hop 1 (fromSymbol → DEC, per-hop fee)
   const fromIn = calculatePriceImpactInverse(
     decMid,
     Number.parseFloat(fromPool.resource_quantity),

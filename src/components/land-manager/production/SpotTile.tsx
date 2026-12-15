@@ -7,17 +7,32 @@ import { Box, IconButton, Paper, Tooltip, Typography } from "@mui/material";
 import Image from "next/image";
 import { SpotCardVM, SpotItemVM } from "./productionConfigTypes";
 
-const SPOT_WIDTH = 95;
+export const SPOT_WIDTH = 95;
 
-function SpotLabel({ label }: { label: string }) {
+function SpotLabel({
+  label,
+  color = "text.secondary",
+  tooltip,
+}: {
+  label: string;
+  color?: string;
+  tooltip?: string;
+}) {
   return (
-    <Typography
-      variant="caption"
-      color="text.secondary"
-      sx={{ display: "block", textAlign: "center", mb: 0.25 }}
-    >
-      {label}
-    </Typography>
+    <Tooltip title={tooltip ?? ""}>
+      <Typography
+        variant="caption"
+        color={color}
+        sx={{
+          display: "block",
+          textAlign: "center",
+          mb: 0.25,
+          fontWeight: color === "text.secondary" ? undefined : 600,
+        }}
+      >
+        {label}
+      </Typography>
+    </Tooltip>
   );
 }
 
@@ -39,6 +54,7 @@ function ClearButton({
             position: "absolute",
             top: -8,
             right: -8,
+            zIndex: 2,
             bgcolor: "background.paper",
             border: 1,
             borderColor: "divider",
@@ -99,30 +115,63 @@ export function FilledCardSpot({
   card,
   onClear,
   disabled,
+  labelColor,
+  labelTooltip,
+  overCap = false,
 }: {
   label: string;
   card: SpotCardVM;
   onClear: () => void;
   disabled?: boolean;
+  /** Highlights the label (e.g. the building's foreman, a card SPL refuses). */
+  labelColor?: string;
+  labelTooltip?: string;
+  /** Shows that none or part of this worker's base PP is used by the building. */
+  overCap?: boolean;
 }) {
   return (
     <Box sx={{ width: SPOT_WIDTH }}>
-      <SpotLabel label={label} />
+      <SpotLabel label={label} color={labelColor} tooltip={labelTooltip} />
       <Box
         sx={{ position: "relative", display: "flex", justifyContent: "center" }}
       >
-        <CardTile
-          name={card.name}
-          rarity={card.rarity}
-          edition={card.edition}
-          foil={card.foil}
-          terrain_boost={card.terrainBoost}
-          actual_bcx={card.bcx}
-          max_bcx={card.maxBcx}
-          base_pp={card.landBasePP}
-          boosted_pp={card.landBoostedPP}
-          uid={card.uid}
-        />
+        <Box sx={{ position: "relative" }}>
+          <CardTile
+            name={card.name}
+            rarity={card.rarity}
+            edition={card.edition}
+            foil={card.foil}
+            terrain_boost={card.terrainBoost}
+            actual_bcx={card.bcx}
+            max_bcx={card.maxBcx}
+            base_pp={card.landBasePP}
+            boosted_pp={card.landBoostedPP}
+            uid={card.uid}
+          />
+          {overCap && (
+            <Box
+              sx={{
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: "10px",
+                bgcolor: "rgba(211, 47, 47, 0.48)",
+                color: "common.white",
+                pointerEvents: "none",
+              }}
+            >
+              <Typography
+                variant="caption"
+                fontWeight={800}
+                sx={{ textShadow: "0 1px 3px rgba(0,0,0,0.9)" }}
+              >
+                OVER CAP
+              </Typography>
+            </Box>
+          )}
+        </Box>
         <ClearButton onClear={onClear} disabled={disabled} />
       </Box>
     </Box>

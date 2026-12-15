@@ -1,15 +1,16 @@
 import {
+  findBlueprint,
+  findCatalogBuilding,
+  levelNumbers,
+  workOrderDiscount,
+  type BuildingCatalog,
+  type ProductionItem,
+} from "@/lib/shared/buildings/building-catalog";
+import {
   affinities,
-  auraBlueprintResearchByLevel,
-  blueprintFoodByLevel,
-  blueprintPpByLevel,
-  blueprintResearchByLevel,
-  productionDiscount,
-  productionItems,
   worksites,
   type AffinityId,
   type BuildingId,
-  type ProductionItem,
 } from "@/lib/shared/buildings/building-data";
 
 export type FlowSettings = Partial<
@@ -22,6 +23,8 @@ export type FlowNode = {
   building?: BuildingId;
   level?: number;
   minimumLevel?: number;
+  /** The building's levels that can make this item (minimumLevel and up). */
+  levelOptions?: number[];
   pp?: number;
   source?: string;
   inputs: FlowNode[];
@@ -30,15 +33,17 @@ export type FlowNode = {
 export type BlueprintChoice = { building: BuildingId; level: number };
 
 export const rawResources = [
-  ...worksites.flatMap((site) =>
-    site.resource === "Ores"
-      ? ["Iron Ore", "Tin Ore", "Copper Ore", "Rhodium Ore", "Vanadium Ore"]
-      : [site.resource]
-  ),
-  "Trifoil Shards",
-  "Cinder",
-  "Vouchers",
-  "DEC",
+  ...new Set([
+    ...worksites.flatMap((site) =>
+      site.resource === "Ores"
+        ? ["Iron Ore", "Tin Ore", "Copper Ore", "Rhodium Ore", "Vanadium Ore"]
+        : [site.resource]
+    ),
+    "Trifoil Shards",
+    "Cinder",
+    "Vouchers",
+    "DEC",
+  ]),
 ];
 
 export function getFlowWorksite(name: string) {
@@ -59,7 +64,11 @@ export function getWorksitePlotDescription(
     ? `Magical · ${affinity.name} · ${affinity.terrains}`
     : site.plots === "Occupied"
       ? "Occupied plots"
-      : `Terrain: ${site.plots}`;
+      : site.plots === "Kingdom"
+        ? "Kingdom plots"
+        : site.plots === "Any"
+          ? "Any plot"
+          : `Terrain: ${site.plots}`;
 }
 
 export function getFlowSource(name: string): string {
@@ -81,17 +90,22 @@ export function sumBaseResources(flow: FlowNode): Map<string, number> {
 }
 
 export function buildProductionFlow(
+  catalog: BuildingCatalog,
   name: string,
   quantity: number,
   settings: FlowSettings,
   blueprint?: BlueprintChoice
 ): FlowNode {
-  const towerMinimum = blueprint
-    ? blueprint.building === "runology-tower"
-      ? Math.max(1, blueprint.level - 1)
-      : blueprint.level
-    : 1;
-  const effectiveSettings: FlowSettings = blueprint
+  const blueprintItem = blueprint
+    ? findBlueprint(catalog, blueprint.building, blueprint.level)
+    : undefined;
+  if (blueprint && !blueprintItem) {
+    throw new Error(
+      `No blueprint for ${blueprint.building} level ${blueprint.level}`
+    );
+  }
+  const towerMinimum = blueprintItem?.unlocksAt ?? 1;
+  const effectiveSettings: FlowSettings = blueprintItem
     ? {
         ...settings,
         "runology-tower": {
@@ -104,7 +118,7 @@ export function buildProductionFlow(
     itemName: string,
     amount: number,
     ancestors: string[],
-    blueprintChoice?: BlueprintChoice
+    item?: ProductionItem
   ): FlowNode {
     if (ancestors.includes(itemName)) {
       throw new Error(
@@ -112,28 +126,7 @@ export function buildProductionFlow(
       );
     }
 
-    let item: ProductionItem | undefined = productionItems.find(
-      (entry) => entry.name === itemName
-    );
-    if (blueprintChoice) {
-      const index = blueprintChoice.level - 1;
-      item = {
-        name: itemName,
-        building: "runology-tower",
-        unlocksAt:
-          blueprintChoice.building === "runology-tower"
-            ? Math.max(1, blueprintChoice.level - 1)
-            : blueprintChoice.level,
-        costs: {
-          pp: blueprintPpByLevel[index],
-          elementalFood: blueprintFoodByLevel[index],
-          Research:
-            blueprintChoice.building === "aura-lab"
-              ? auraBlueprintResearchByLevel[index]
-              : blueprintResearchByLevel[index],
-        },
-      };
-    }
+    item ??= catalog.productionItems.find((entry) => entry.name === itemName);
     if (!item) {
       return {
         name: itemName,
@@ -149,34 +142,13 @@ export function buildProductionFlow(
       item.building === "runology-tower" ? towerMinimum : 1
     );
     const level = Math.max(config?.level ?? 1, minimumLevel);
-    const affinity = affinities.find(
-      (entry) => entry.id === (config?.affinity ?? "life")
-    )!;
-    const inputs = new Map<string, number>();
-    for (const [key, cost] of Object.entries(item.costs)) {
-      if (key === "pp") continue;
-      const resource =
-        key === "elementalFood"
-          ? affinity.food
-          : key === "elementalStone"
-            ? affinity.stone
-            : key === "magicalResource"
-              ? affinity.magicalResource
-              : key.startsWith("Grain (")
-                ? "Grain"
-                : key;
-      if (!resource) continue;
-      const multiplier =
-        key === "Essence" &&
-        item.building === "runology-tower" &&
-        affinity.id === "neutral" &&
-        !blueprintChoice
-          ? 2
-          : 1;
-      inputs.set(
-        resource,
-        (inputs.get(resource) ?? 0) + cost * amount * multiplier
-      );
+    const building = findCatalogBuilding(catalog, item.building);
+    const recipe = item.recipes[config?.affinity ?? "life"];
+    const inputs = new Map<string, number>([
+      [recipe.food.name, recipe.food.amount * amount],
+    ]);
+    for (const [resource, cost] of Object.entries(recipe.inputs)) {
+      inputs.set(resource, (inputs.get(resource) ?? 0) + cost * amount);
     }
 
     return {
@@ -185,11 +157,18 @@ export function buildProductionFlow(
       building: item.building,
       level,
       minimumLevel,
-      pp: item.costs.pp * amount * (1 - productionDiscount[level - 1]),
-      inputs: [...inputs].map(([resource, inputAmount]) =>
-        build(resource, inputAmount, [...ancestors, itemName])
+      levelOptions: levelNumbers(building).filter(
+        (option) => option >= minimumLevel
       ),
+      pp: recipe.pp * amount * (1 - workOrderDiscount(building, level)),
+      inputs: [...inputs]
+        .filter(([, inputAmount]) => inputAmount > 0)
+        .map(([resource, inputAmount]) =>
+          build(resource, inputAmount, [...ancestors, itemName])
+        ),
     };
   }
-  return build(name, quantity, [], blueprint);
+  return blueprintItem
+    ? build(blueprintItem.name, quantity, [], blueprintItem)
+    : build(name, quantity, []);
 }

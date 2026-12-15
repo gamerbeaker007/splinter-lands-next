@@ -13,7 +13,6 @@ import { enrichPoolData } from "@/lib/shared/poolPositionEnrich";
 import { DeedComplete } from "@/types/deed";
 import { PlayerOverview } from "@/types/playerOverview";
 import { Prices } from "@/types/price";
-import { RegionLiquidityInfo } from "@/types/regionLiquidityInfo";
 import { SplBalance } from "@/types/spl/balance";
 import { SplLandPool } from "@/types/spl/landPools";
 
@@ -46,7 +45,6 @@ export interface PlayerOverviewGlobals {
 export interface PlayerOverviewInput {
   /** The player's deeds, already enriched with progress info. */
   deeds: DeedComplete[];
-  liquidityInfo: RegionLiquidityInfo[];
   poolInfo: PlayerTradeHubPosition[];
   landPools: SplLandPool[];
   balances: SplBalance[];
@@ -60,7 +58,6 @@ export interface PlayerOverviewInput {
  */
 export function buildPlayerOverview({
   deeds,
-  liquidityInfo,
   poolInfo,
   landPools,
   balances,
@@ -82,22 +79,22 @@ export function buildPlayerOverview({
   );
   const total_dec = playerRegionInfo.totals.totalDEC;
 
-  const LDE_ratio = calculateLDERatio(
-    total_dec,
-    summarizedRegionInfo.totalDecInUse
-  );
-  const LCE_ratio_base = calculateLCERatio(
-    total_dec,
-    summarizedRegionInfo.totalBasePP
-  );
-  const LCE_ratio_boosted = calculateLCERatio(
-    total_dec,
-    summarizedRegionInfo.totalBoostedPP
-  );
-  const LPE_ratio = calculateLPERatio(
-    total_dec,
-    summarizedRegionInfo.deedsCount
-  );
+  const LDE_ratio =
+    total_dec === null
+      ? null
+      : calculateLDERatio(total_dec, summarizedRegionInfo.totalDecInUse);
+  const LCE_ratio_base =
+    total_dec === null
+      ? null
+      : calculateLCERatio(total_dec, summarizedRegionInfo.totalBasePP);
+  const LCE_ratio_boosted =
+    total_dec === null
+      ? null
+      : calculateLCERatio(total_dec, summarizedRegionInfo.totalBoostedPP);
+  const LPE_ratio =
+    total_dec === null
+      ? null
+      : calculateLPERatio(total_dec, summarizedRegionInfo.deedsCount);
 
   const { totalBasePP, totalBasePPIncludingEfficiency } = globals;
 
@@ -118,7 +115,6 @@ export function buildPlayerOverview({
 
   return {
     summarizedRegionInfo: summarizedRegionInfo,
-    liquidityInfo: liquidityInfo,
     liquidityPoolInfo: poolInfo,
     balances: balances,
     alerts: alerts,

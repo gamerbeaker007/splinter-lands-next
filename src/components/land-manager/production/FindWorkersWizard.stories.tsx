@@ -64,7 +64,6 @@ const plot: WorkerEligiblePlot = {
   item_detail_id: null,
   created_block_num: null,
   created_tx: null,
-  worksite_type: "Grain Farm",
   time_crystal_value: null,
   rarity_sort_value: null,
   is_construction: false,
@@ -152,9 +151,6 @@ const manyItems: WorkerPlanItem[] = Array.from({ length: 24 }, (_, index) => {
     territory: index % 2 === 0 ? "centerra" : "northreach",
     rarity: ["common", "rare", "epic", "legendary"][index % 4],
     resource_symbol: ["GRAIN", "WOOD", "STONE", "IRON"][index % 4],
-    worksite_type: ["Grain Farm", "Logging Camp", "Quarry", "Iron Mine"][
-      index % 4
-    ],
     worksiteDetail: {
       ...plot.worksiteDetail,
       deed_uid: deedUid,

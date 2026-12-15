@@ -1,7 +1,8 @@
 "use client";
 
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
-import { PRODUCING_RESOURCES, RESOURCE_COLOR_MAP } from "@/lib/shared/statics";
+import { RESOURCE_COLOR_MAP } from "@/lib/shared/statics";
+import { compareResources } from "@/lib/shared/worksiteResource";
 import { PlayerProductionSummaryEnriched } from "@/types/PlayerProductionSummaryEnriched";
 import { Box } from "@mui/material";
 
@@ -12,31 +13,52 @@ type Props = {
 
 export default function DECEarningCharts({ data, currentPlayer }: Props) {
   const sorted = [...data]
-    .filter((d) => d.total_dec !== undefined)
+    .filter(
+      (d) => typeof d.total_dec === "number" && Number.isFinite(d.total_dec)
+    )
     .sort((a, b) => (b.total_dec ?? 0) - (a.total_dec ?? 0));
 
   const players = sorted.map((d) => d.player);
 
   const traces: Partial<Plotly.Data>[] = [];
 
-  for (const res of PRODUCING_RESOURCES) {
-    const col = `dec_${res.toLowerCase()}`;
+  // The nightly worker stores DEC per individual ore (each ore mine split at
+  // its base PP); the mixed ORE total has no DEC value (null), so it is
+  // skipped. Only resources with a value get a legend entry.
+  const resourceSet = new Set<string>();
+  for (const row of sorted) {
+    if (
+      row.dec_resources &&
+      typeof row.dec_resources === "object" &&
+      !Array.isArray(row.dec_resources)
+    ) {
+      Object.entries(row.dec_resources).forEach(([resource, value]) => {
+        if (typeof value === "number" && value !== 0) resourceSet.add(resource);
+      });
+    }
+  }
+  const resources = [...resourceSet].sort(compareResources);
+
+  for (const res of resources) {
     const positive: number[] = [];
     const negative: number[] = [];
 
     for (const d of sorted) {
-      const val = d[col as keyof PlayerProductionSummaryEnriched] as
-        number | undefined;
-      positive.push(val && val > 0 ? val : 0);
-      negative.push(val && val < 0 ? val : 0);
+      const breakdown = d.dec_resources;
+      const val =
+        breakdown && typeof breakdown === "object" && !Array.isArray(breakdown)
+          ? breakdown[res]
+          : undefined;
+      positive.push(typeof val === "number" && val > 0 ? val : 0);
+      negative.push(typeof val === "number" && val < 0 ? val : 0);
     }
 
     traces.push({
       type: "bar",
       x: players,
       y: positive,
-      name: col,
-      legendgroup: col,
+      name: res,
+      legendgroup: res,
       marker: { color: RESOURCE_COLOR_MAP[res] },
       showlegend: true,
     });
@@ -45,8 +67,8 @@ export default function DECEarningCharts({ data, currentPlayer }: Props) {
       type: "bar",
       x: players,
       y: negative,
-      name: col,
-      legendgroup: col,
+      name: res,
+      legendgroup: res,
       marker: { color: RESOURCE_COLOR_MAP[res] },
       showlegend: false,
     });

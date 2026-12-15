@@ -18,8 +18,10 @@ export default function WorksitesPage() {
         Worksites
       </Typography>
       <Typography color="text.secondary" mb={3}>
-        Worksites extract resources from land. Choose one that matches the
-        resource available on the plot.
+        Worksites extract resources from land. Natural plots take the worksite
+        of their terrain, magical plots the one of their element, occupied plots
+        an Outpost; a Shard Mine fits any of them. Keeps and Castles sit on
+        kingdom plots and mint Trifoil Shards.
       </Typography>
       <Box
         display="grid"

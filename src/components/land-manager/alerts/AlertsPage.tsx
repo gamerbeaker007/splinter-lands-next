@@ -1,11 +1,13 @@
 "use client";
 
+import DecPowerRow from "@/components/land-manager/production/dec-actions/DecPowerRow";
 import FixGrainDeficitDialog from "@/components/land-manager/worksites/FixGrainDeficitDialog";
 import {
   bulkBusyKey,
   useBulkWorksiteAction,
 } from "@/hooks/useBulkWorksiteAction";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
+import { deriveDecStatus } from "@/lib/frontend/landManagerAlerts";
 import { actionButtonLabel } from "@/lib/shared/actionPhase";
 import { useState } from "react";
 import { useLandManagerAlerts } from "./LandManagerAlertsProvider";
@@ -15,9 +17,9 @@ import LandManagerAlertsView from "./LandManagerAlertsView";
  * Data container for the Alerts page.
  *
  * The alert data comes from LandManagerAlertsProvider (shared with the tab
- * title); this container owns the worksite broadcast and the Fix grain deficit
- * dialog. Keeping the broadcast here is what lets the view render from props
- * alone: `splBroadcast` imports a server action, and through it Prisma, which
+ * title); this container owns the worksite broadcast, the Fix grain deficit
+ * dialog and the Stake / Unstake DEC plan dialogs. Keeping the broadcasts here
+ * is what lets the view render from props alone: `splBroadcast` imports a server action, and through it Prisma, which
  * cannot be bundled for the browser.
  */
 export default function AlertsPage() {
@@ -27,6 +29,9 @@ export default function AlertsPage() {
 
   const action = useBulkWorksiteAction();
   const [fixOpen, setFixOpen] = useState(false);
+  const [stakeBusy, setStakeBusy] = useState(false);
+  const [unstakeBusy, setUnstakeBusy] = useState(false);
+  const dec = deriveDecStatus(input.stakedDEC);
 
   const username = auth.username ?? "";
   const { feedPlan, fixTargets } = input.worksiteAlerts;
@@ -62,6 +67,17 @@ export default function AlertsPage() {
         worksiteError={action.error}
         onFeedWorkers={handleFeedWorkers}
         onFixGrainDeficit={() => setFixOpen(true)}
+        renderDecAction={(direction) => (
+          <DecPowerRow
+            username={username}
+            direction={direction}
+            availableTotal={direction === "up" ? dec.shortfall : dec.excess}
+            anyBusy={stakeBusy || unstakeBusy || action.busy}
+            onBusyChange={direction === "up" ? setStakeBusy : setUnstakeBusy}
+            onSuccess={triggerRefresh}
+            alertAction
+          />
+        )}
       />
 
       {fixOpen && (

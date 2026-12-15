@@ -2,7 +2,6 @@
 
 import { renderResourceIcon } from "@/components/ui/resource/Resource";
 import { Resource } from "@/constants/resource/resource";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
 import {
   CUSTOM_PLAN_ACTION_LABELS,
   CustomPlanActionType,
@@ -12,6 +11,7 @@ import {
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import {
   FormControl,
+  FormHelperText,
   InputLabel,
   MenuItem,
   Select,
@@ -50,7 +50,7 @@ interface ActionSpec {
 
 // Each action's inputs in display order. Every field unlocks once the field
 // before it is set, which is the enable chain the row has always had.
-const ACTION_FIELDS: Record<CustomPlanActionType, ActionSpec> = {
+export const ACTION_FIELDS: Record<CustomPlanActionType, ActionSpec> = {
   transfer: {
     fields: [
       { kind: "region", key: "from_region_uid", label: "From" },
@@ -149,21 +149,30 @@ const ACTION_FIELDS: Record<CustomPlanActionType, ActionSpec> = {
   },
 };
 
-function RegionSelect({
+export function RegionSelect({
   label,
   value,
   regions,
   onChange,
   disabled,
+  fullWidth,
+  helperText,
 }: {
   label: string;
   value: string;
-  regions: SplProductionOverviewRegion[];
+  regions: Pick<SplProductionOverviewRegion, "region_uid" | "name">[];
   onChange: (v: string) => void;
   disabled?: boolean;
+  fullWidth?: boolean;
+  helperText?: string;
 }) {
   return (
-    <FormControl size="small" sx={{ minWidth: 140 }} disabled={disabled}>
+    <FormControl
+      size="small"
+      sx={{ minWidth: 140 }}
+      disabled={disabled}
+      fullWidth={fullWidth}
+    >
       <InputLabel>{label}</InputLabel>
       <Select
         value={value}
@@ -176,6 +185,7 @@ function RegionSelect({
           </MenuItem>
         ))}
       </Select>
+      {helperText && <FormHelperText>{helperText}</FormHelperText>}
     </FormControl>
   );
 }
@@ -189,22 +199,33 @@ function ResourceLabel({ symbol }: { symbol: string }) {
   );
 }
 
-function ResourceSelect({
+export function ResourceSelect({
   label,
   value,
+  options: all,
   exclude,
   onChange,
   disabled,
+  fullWidth,
 }: {
   label: string;
   value: string;
+  options: string[];
   exclude?: string;
   onChange: (v: string) => void;
   disabled?: boolean;
+  fullWidth?: boolean;
 }) {
-  const options = NATURAL_RESOURCES.filter((r) => r !== exclude);
+  const options = all.filter((r) => r !== exclude);
+  // A saved plan may name a resource whose pool isn't loaded (yet).
+  if (value && !options.includes(value)) options.push(value);
   return (
-    <FormControl size="small" sx={{ minWidth: 130 }} disabled={disabled}>
+    <FormControl
+      size="small"
+      sx={{ minWidth: 130 }}
+      disabled={disabled}
+      fullWidth={fullWidth}
+    >
       <InputLabel>{label}</InputLabel>
       <Select
         value={value}
@@ -252,6 +273,8 @@ function AmountToggle({
 interface Props {
   draft: CustomPlanRowDraft;
   regions: SplProductionOverviewRegion[];
+  /** Every resource with a liquidity pool (`pooledResources`). */
+  resources: string[];
   onChange: (updated: Partial<CustomPlanRowDraft>) => void;
 }
 
@@ -259,6 +282,7 @@ interface Props {
 export default function CustomPlanRowFields({
   draft,
   regions,
+  resources,
   onChange,
 }: Props) {
   const actionType = draft.action_type as CustomPlanActionType | "";
@@ -318,6 +342,7 @@ export default function CustomPlanRowFields({
             key={field.key}
             label={field.label}
             value={draft[field.key]}
+            options={resources}
             exclude={
               field.excludeFromResource ? draft.from_resource : undefined
             }

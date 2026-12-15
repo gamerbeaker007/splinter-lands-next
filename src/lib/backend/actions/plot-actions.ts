@@ -4,24 +4,17 @@ import {
   fetchDeedUid,
   fetchStakedAssets,
 } from "@/lib/backend/api/spl/spl-land-api";
-import { NotFoundError } from "@/lib/backend/error";
-import type { DeedComplete } from "@/types/deed";
+import type { DeedWithStakedAssets } from "@/types/deed";
 
 /**
  * Get plot detail by ID.
  */
-export async function getPlotById(id: number): Promise<DeedComplete> {
+export async function getPlotById(id: number): Promise<DeedWithStakedAssets> {
   if (!Number.isFinite(id)) {
     throw new Error("Invalid 'id' parameter");
   }
 
-  const deed = (await fetchDeedUid(id)) as DeedComplete | null;
-
-  if (!deed) {
-    throw new NotFoundError(`Plot ${id} not found`);
-  }
-
-  deed.stakedAssets = await fetchStakedAssets(deed.deed_uid);
-
-  return deed;
+  const deed = await fetchDeedUid(id);
+  const stakedAssets = await fetchStakedAssets(deed.deed_uid);
+  return { ...deed, stakedAssets };
 }

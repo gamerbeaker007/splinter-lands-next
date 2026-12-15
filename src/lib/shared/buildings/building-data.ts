@@ -1,369 +1,237 @@
-import { resource_voucher_icon_url } from "@/lib/shared/statics_icon_urls";
-
-export type BuildingLevelCost = {
-  pp: number;
-  dec: number;
-  planks: number;
-  elementalStone: number;
-  ironBars: number;
-  tinBars: number;
-  copperBars: number;
-  rhodiumBars: number;
-  vanadiumBars: number;
-};
+import {
+  BUILDING_ASSET_URLS,
+  land_castle_icon_url,
+  land_keep_icon_url,
+  land_shard_mine_icon_url,
+  resource_research_icon_url,
+  resource_voucher_icon_url,
+  sps_icon_url,
+} from "@/lib/shared/statics_icon_urls";
 
 export const buildingImageSrc = (filename: string) =>
-  filename.startsWith("https://") ? filename : `/images/buildings/${filename}`;
+  filename.startsWith("https://")
+    ? filename
+    : (BUILDING_ASSET_URLS[filename] ?? `/images/buildings/${filename}`);
 
-type CostOverrides = Partial<
-  Record<Exclude<keyof BuildingLevelCost, "pp" | "dec">, number[]>
->;
-
-const standardCosts = {
-  dec: [1_000, 2_000, 4_000, 8_000, 16_000],
-  planks: [1_000, 2_000, 4_000, 6_500, 10_000],
-  elementalStone: [1_000, 2_000, 4_000, 6_500, 10_000],
-  ironBars: [1_000, 1_500, 2_000, 3_000, 5_000],
-  tinBars: [0, 750, 1_000, 1_500, 2_000],
-  copperBars: [0, 0, 500, 600, 700],
-  rhodiumBars: [0, 0, 0, 250, 350],
-  vanadiumBars: [0, 0, 0, 0, 100],
-} satisfies Record<keyof Omit<BuildingLevelCost, "pp">, number[]>;
-
-function makeLevels(
-  pp: number[],
-  overrides: CostOverrides = {}
-): BuildingLevelCost[] {
-  return pp.map((levelPp, index) => {
-    const costAtLevel = (key: keyof CostOverrides) =>
-      (overrides[key] ?? standardCosts[key])[index];
-
-    return {
-      pp: levelPp,
-      dec: standardCosts.dec[index],
-      planks: costAtLevel("planks"),
-      elementalStone: costAtLevel("elementalStone"),
-      ironBars: costAtLevel("ironBars"),
-      tinBars: costAtLevel("tinBars"),
-      copperBars: costAtLevel("copperBars"),
-      rhodiumBars: costAtLevel("rhodiumBars"),
-      vanadiumBars: costAtLevel("vanadiumBars"),
-    };
-  });
-}
-
-export const buildings = [
-  {
-    id: "mill",
-    name: "Mill",
-    image: "mill.webp",
-    levels: makeLevels([1, 2, 4, 7, 12].map((value) => value * 1_000_000)),
-    food: [2_500, 5_000, 10_000, 17_500, 30_000],
-  },
+/** Buildings the app knows, keyed by the API `shorthand`. Numbers come from the API (building-catalog.ts). */
+export const buildingDefinitions = [
+  { id: "mill", shorthand: "mill", name: "Mill", image: "mill.webp" },
   {
     id: "sawmill",
+    shorthand: "sawmill",
     name: "Sawmill",
     image: "sawmill.webp",
-    levels: makeLevels(
-      [1.5, 3, 6, 12, 24].map((value) => value * 1_000_000),
-      { ironBars: [1_250, 2_000, 3_000, 4_500, 7_000] }
-    ),
-    food: [3_750, 7_500, 15_000, 30_000, 60_000],
   },
   {
     id: "blast-furnace",
+    shorthand: "furnace",
     name: "Blast Furnace",
     image: "blast_furnace.webp",
-    levels: makeLevels(
-      [1.5, 3, 6, 12, 24].map((value) => value * 1_000_000),
-      {
-        ironBars: [1_250, 1_500, 2_000, 3_000, 5_000],
-        tinBars: [0, 850, 1_000, 1_500, 2_000],
-      }
-    ),
-    food: [3_750, 7_500, 15_000, 30_000, 60_000],
   },
   {
     id: "foundry",
+    shorthand: "foundry",
     name: "Foundry",
     image: "foundry.webp",
-    levels: makeLevels(
-      [1.5, 3, 6, 12, 24].map((value) => value * 1_000_000),
-      {
-        tinBars: [0, 0, 1_000, 1_500, 2_000],
-        copperBars: [0, 0, 0, 600, 700],
-        rhodiumBars: [0, 0, 0, 0, 350],
-        vanadiumBars: [0, 0, 0, 0, 0],
-      }
-    ),
-    food: [3_750, 7_500, 15_000, 30_000, 60_000],
   },
   {
     id: "aura-lab",
+    shorthand: "aura",
     name: "Aura Lab",
     image: "aura_lab.webp",
-    levels: makeLevels([1.5, 3, 6, 12, 24].map((value) => value * 1_000_000)),
-    food: [3_750, 7_500, 15_000, 30_000, 60_000],
   },
   {
     id: "runology-tower",
+    shorthand: "tower",
     name: "Runology Tower",
     image: "runology_tower.webp",
-    levels: makeLevels(
-      [2, 4, 8, 16, 32].map((value) => value * 1_000_000),
-      {
-        planks: [750, 1_500, 3_000, 4_500, 6_000],
-        elementalStone: [1_250, 2_500, 5_000, 8_500, 14_000],
-        ironBars: [1_000, 1_500, 2_000, 3_000, 5_000],
-        tinBars: [0, 0, 1_000, 1_500, 2_000],
-        copperBars: [0, 0, 0, 600, 700],
-        rhodiumBars: [0, 0, 0, 0, 350],
-        vanadiumBars: [0, 0, 0, 0, 0],
-      }
-    ),
-    food: [5_000, 10_000, 20_000, 40_000, 80_000],
   },
   {
     id: "artifice-assembly",
+    shorthand: "assembly",
     name: "Artifice Assembly",
     image: "artifice_assembly.webp",
-    levels: makeLevels(
-      [1.5, 3, 6, 12, 24].map((value) => value * 1_000_000),
-      {
-        planks: [1_250, 2_500, 5_000, 8_500, 14_000],
-        elementalStone: [750, 1_500, 3_000, 4_500, 6_000],
-      }
-    ),
-    food: [3_750, 7_500, 15_000, 30_000, 60_000],
   },
   {
     id: "arcane-dispensary",
+    shorthand: "dispensary",
     name: "Arcane Dispensary",
     image: "arcane_dispensary.webp",
-    levels: makeLevels(
-      [1.5, 3, 6, 12, 24].map((value) => value * 1_000_000),
-      {
-        planks: [1_250, 2_500, 5_000, 8_500, 14_000],
-        elementalStone: [750, 1_500, 3_000, 4_500, 6_000],
-      }
-    ),
-    food: [3_750, 7_500, 15_000, 30_000, 60_000],
   },
 ] as const;
 
-export type BuildingId = (typeof buildings)[number]["id"];
+export type BuildingId = (typeof buildingDefinitions)[number]["id"];
 
 export const affinities = [
   {
     id: "life",
     name: "Life",
     terrains: "Plains, Hills",
+    /** API biome names; the first is used to read this affinity's costs. */
+    biomes: ["Plains", "Hills"],
     food: "Lathemeal",
+    foodSymbol: "LATHEMEAL",
     stone: "Quartz",
+    stoneSymbol: "QUARTZ",
     magicalResource: "Virtulium",
   },
   {
     id: "earth",
     name: "Earth",
     terrains: "Forest, Jungle",
+    biomes: ["Forest", "Jungle"],
     food: "Elana Bread",
+    foodSymbol: "BREAD",
     stone: "Limestone",
+    stoneSymbol: "LIMESTONE",
     magicalResource: "Ulana Seeds",
   },
   {
     id: "fire",
     name: "Fire",
     terrains: "Mountain, Badlands",
+    biomes: ["Mountain", "Badlands"],
     food: "Froxmash",
+    foodSymbol: "FROXMASH",
     stone: "Granite",
+    stoneSymbol: "GRANITE",
     magicalResource: "Sparkstone",
   },
   {
     id: "water",
     name: "Water",
     terrains: "River, Lake",
+    biomes: ["River", "Lake"],
     food: "Wrul Stew",
+    foodSymbol: "STEW",
     stone: "Sandstone",
+    stoneSymbol: "SANDSTONE",
     magicalResource: "Bottled Storms",
   },
   {
     id: "death",
     name: "Death",
     terrains: "Swamp, Bog",
+    biomes: ["Swamp", "Bog"],
     food: "Dekku Pie",
+    foodSymbol: "PIE",
     stone: "Hematite",
+    stoneSymbol: "HEMATITE",
     magicalResource: "Reclaimed Souls",
   },
   {
     id: "dragon",
     name: "Dragon",
     terrains: "Desert, Caldera",
+    biomes: ["Desert", "Caldera"],
     food: "Dreidak Bites",
+    foodSymbol: "DREIDAK",
     stone: "Obsidian",
+    stoneSymbol: "OBSIDIAN",
     magicalResource: "Heliostones",
   },
   {
     id: "neutral",
     name: "Neutral",
     terrains: "Tundra, Canyon",
+    biomes: ["Tundra", "Canyon"],
     food: "Karn Mix",
+    foodSymbol: "KARNMIX",
     stone: "Basalt",
+    stoneSymbol: "BASALT",
     magicalResource: null,
   },
 ] as const;
 
 export type AffinityId = (typeof affinities)[number]["id"];
+export type Affinity = (typeof affinities)[number];
 
-export type ProductionItem = {
-  name: string;
-  building: BuildingId;
-  unlocksAt: number;
-  costs: Record<string, number>;
+/**
+ * The affinity of a plot by its terrain (deed type, "River" → water), which
+ * decides the elemental food its work orders take (`foodSymbol`, SPL's
+ * `food_symbol` per biome) and the stone used in construction costs
+ * (`stoneSymbol`). Artifice Assembly work orders also use the affinity stone.
+ * Null when unknown.
+ */
+export function affinityOfTerrain(
+  deedType: string | null | undefined
+): Affinity | null {
+  const terrain = deedType?.trim().toLowerCase();
+  if (!terrain) return null;
+  return (
+    affinities.find((a) =>
+      a.biomes.some((biome) => biome.toLowerCase() === terrain)
+    ) ?? null
+  );
+}
+
+/**
+ * SPL token symbol → display name used across the building pages (and as the
+ * key into the image maps below). Blueprint symbols are not listed: their
+ * names are derived from the building and level that consumes them.
+ */
+export const splSymbolNames: Record<string, string> = {
+  // Raw and magical resources
+  GRAIN: "Grain",
+  WOOD: "Wood",
+  STONE: "Stone",
+  IRON: "Iron Ore",
+  TIN: "Tin Ore",
+  COPPER: "Copper Ore",
+  RHODIUM: "Rhodium Ore",
+  VANADIUM: "Vanadium Ore",
+  VIRTULIUM: "Virtulium",
+  SEED: "Ulana Seeds",
+  SPARKSTONE: "Sparkstone",
+  STORM: "Bottled Storms",
+  SOUL: "Reclaimed Souls",
+  HELIO: "Heliostones",
+  ESSENCE: "Essence",
+  TRIFOIL: "Trifoil Shards",
+  RESEARCH: "Research",
+  AURA: "Aura",
+  // Elemental food
+  LATHEMEAL: "Lathemeal",
+  BREAD: "Elana Bread",
+  FROXMASH: "Froxmash",
+  STEW: "Wrul Stew",
+  PIE: "Dekku Pie",
+  DREIDAK: "Dreidak Bites",
+  KARNMIX: "Karn Mix",
+  // Elemental stone
+  QUARTZ: "Quartz",
+  LIMESTONE: "Limestone",
+  GRANITE: "Granite",
+  SANDSTONE: "Sandstone",
+  HEMATITE: "Hematite",
+  OBSIDIAN: "Obsidian",
+  BASALT: "Basalt",
+  // Refined
+  PLANK: "Planks",
+  IBAR: "Iron Bars",
+  TBAR: "Tin Bars",
+  CBAR: "Copper Bars",
+  RBAR: "Rhodium Bars",
+  VBAR: "Vanadium Bars",
+  // Player balances
+  DEC: "DEC",
+  VOUCHER: "Vouchers",
+  CINDER: "Cinder",
+  // Crafted items
+  TC: "Time Crystal",
+  PASH: "Phoenix Ash",
+  FLUX: "Capacity Flux",
+  FT: "Fortune Ticket",
+  AM: "Auction Mark",
+  WAGONKIT: "Wagon Kit",
+  MIDNIGHTPOT: "Midnight Potion",
+  LUSTROUS: "Lustrous Potion",
+  POLYMORPH: "Polymorph Potion",
+  UNBIND_CA_C: "Unbinding Scroll (Common)",
+  UNBIND_CA_R: "Unbinding Scroll (Rare)",
+  UNBIND_CA_E: "Unbinding Scroll (Epic)",
+  UNBIND_CA_L: "Unbinding Scroll (Legendary)",
 };
-
-export const productionItems: ProductionItem[] = [
-  ...[
-    ["Lathemeal", "Virtulium", 0.1],
-    ["Elana Bread", "Ulana Seeds", 0.1],
-    ["Froxmash", "Sparkstone", 0.1],
-    ["Wrul Stew", "Bottled Storms", 0.1],
-    ["Dekku Pie", "Reclaimed Souls", 0.1],
-    ["Dreidak Bites", "Heliostones", 0.1],
-    ["Karn Mix", null, 0.5],
-  ].map(([name, magicalResource, essence]) => ({
-    name: name as string,
-    building: "mill" as const,
-    unlocksAt: 1,
-    costs: {
-      pp: 400,
-      "Grain (worker food)": 5,
-      "Grain (refining)": 10,
-      Wood: 1,
-      ...(magicalResource ? { [magicalResource as string]: 4 } : {}),
-      Essence: essence as number,
-    },
-  })),
-  {
-    name: "Planks",
-    building: "sawmill",
-    unlocksAt: 1,
-    costs: { pp: 2_000, elementalFood: 5, Wood: 1 },
-  },
-  ...[
-    ["Quartz", "Virtulium", 0.03],
-    ["Limestone", "Ulana Seeds", 0.03],
-    ["Granite", "Sparkstone", 0.03],
-    ["Sandstone", "Bottled Storms", 0.03],
-    ["Hematite", "Reclaimed Souls", 0.03],
-    ["Obsidian", "Heliostones", 0.03],
-    ["Basalt", null, 0.2],
-  ].map(([name, magicalResource, essence]) => ({
-    name: name as string,
-    building: "blast-furnace" as const,
-    unlocksAt: 1,
-    costs: {
-      pp: 2_000,
-      elementalFood: 5,
-      Wood: 1,
-      Stone: 1,
-      ...(magicalResource ? { [magicalResource as string]: 2 } : {}),
-      Essence: essence as number,
-    },
-  })),
-  ...[
-    ["Iron Bars", 1, 1_000, 2.5, "Iron Ore"],
-    ["Tin Bars", 2, 2_000, 5, "Tin Ore"],
-    ["Copper Bars", 3, 4_000, 10, "Copper Ore"],
-    ["Rhodium Bars", 4, 10_000, 25, "Rhodium Ore"],
-    ["Vanadium Bars", 5, 20_000, 50, "Vanadium Ore"],
-  ].map(([name, unlocksAt, pp, food, ore]) => ({
-    name: name as string,
-    building: "foundry" as const,
-    unlocksAt: unlocksAt as number,
-    costs: {
-      pp: pp as number,
-      elementalFood: food as number,
-      Wood: 1,
-      [ore as string]: 1,
-    },
-  })),
-  {
-    name: "Aura",
-    building: "aura-lab",
-    unlocksAt: 1,
-    costs: {
-      pp: 200,
-      elementalFood: 0.5,
-      Virtulium: 1,
-      "Ulana Seeds": 1,
-      Sparkstone: 1,
-      "Bottled Storms": 1,
-      "Reclaimed Souls": 1,
-      Heliostones: 1,
-      Essence: 0.4,
-      "Trifoil Shards": 1,
-    },
-  },
-  {
-    name: "Research",
-    building: "runology-tower",
-    unlocksAt: 1,
-    costs: {
-      pp: 400,
-      elementalFood: 1,
-      magicalResource: 1,
-      Essence: 0.1,
-      "Trifoil Shards": 0.1,
-    },
-  },
-  ...[
-    ["Time Crystal", 1, 2_000, 5, { Cinder: 150 }],
-    ["Phoenix Ash", 1, 1_000, 2.5, { Aura: 10 }],
-    ["Capacity Flux", 2, 1_000, 2.5, { Aura: 1_000 }],
-    ["Fortune Ticket", 3, 10_000, 25, { Aura: 200, Vouchers: 10, DEC: 200 }],
-    ["Auction Mark", 4, 25_000, 62.5, { Aura: 1_000, Vouchers: 50, DEC: 500 }],
-    [
-      "Wagon Kit",
-      5,
-      100_000,
-      250,
-      { Planks: 1_000, elementalStone: 1_000, "Iron Bars": 1_000 },
-    ],
-  ].map(([name, unlocksAt, pp, food, inputs]) => ({
-    name: name as string,
-    building: "artifice-assembly" as const,
-    unlocksAt: unlocksAt as number,
-    costs: {
-      pp: pp as number,
-      elementalFood: food as number,
-      ...(inputs as Record<string, number>),
-    },
-  })),
-  ...[
-    ["Midnight Potion", 1, 2_000, 5, { Aura: 40 }],
-    ["Lustrous Potion", 1, 25_000, 62.5, { Aura: 100 }],
-    ["Polymorph Potion", 1, 25_000, 62.5, { Aura: 400 }],
-    ["Unbinding Scroll (Common)", 2, 1_000, 2.5, { Aura: 100, Cinder: 5 }],
-    ["Unbinding Scroll (Rare)", 3, 5_000, 12.5, { Aura: 500, Cinder: 25 }],
-    ["Unbinding Scroll (Epic)", 4, 15_000, 37.5, { Aura: 2_000, Cinder: 100 }],
-    [
-      "Unbinding Scroll (Legendary)",
-      5,
-      25_000,
-      62.5,
-      { Aura: 10_000, Cinder: 500 },
-    ],
-  ].map(([name, unlocksAt, pp, food, inputs]) => ({
-    name: name as string,
-    building: "arcane-dispensary" as const,
-    unlocksAt: unlocksAt as number,
-    costs: {
-      pp: pp as number,
-      elementalFood: food as number,
-      ...(inputs as Record<string, number>),
-    },
-  })),
-];
 
 export const worksites = [
   {
@@ -432,6 +300,24 @@ export const worksites = [
     resource: "Essence",
     plots: "Occupied",
   },
+  {
+    name: "Shard Mine",
+    image: land_shard_mine_icon_url,
+    resource: "SPS",
+    plots: "Any",
+  },
+  {
+    name: "Keep",
+    image: land_keep_icon_url,
+    resource: "Trifoil Shards",
+    plots: "Kingdom",
+  },
+  {
+    name: "Castle",
+    image: land_castle_icon_url,
+    resource: "Trifoil Shards",
+    plots: "Kingdom",
+  },
 ] as const;
 
 export const buildingImages = {
@@ -467,7 +353,7 @@ export const productionImages: Record<string, string> = {
   "Rhodium Bars": "rhodium_bars.webp",
   "Vanadium Bars": "vanadium_bars.webp",
   Aura: "aura.webp",
-  Research: "runology_tower.webp",
+  Research: resource_research_icon_url,
   "Time Crystal": "time_crystal.png",
   "Phoenix Ash": "phoenix_ashes.webp",
   "Capacity Flux": "capacity.webp",
@@ -504,15 +390,5 @@ export const resourceImages: Record<string, string> = {
   DEC: "dec.png",
   Vouchers: resource_voucher_icon_url,
   "Trifoil Shards": "trifoil_shards.webp",
+  SPS: sps_icon_url,
 };
-
-export const productionDiscount = [0, 0.1, 0.2, 0.3, 0.5] as const;
-
-export const blueprintPpByLevel = [
-  200_000, 400_000, 800_000, 1_600_000, 3_200_000,
-];
-export const blueprintFoodByLevel = [500, 1_000, 2_000, 4_000, 8_000];
-export const blueprintResearchByLevel = [1_000, 2_000, 4_000, 6_500, 10_000];
-export const auraBlueprintResearchByLevel = [
-  2_000, 5_000, 10_000, 15_000, 20_000,
-];

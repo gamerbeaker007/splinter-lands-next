@@ -7,6 +7,14 @@ export interface SplProductionOverviewPlot {
   active: string;
 }
 
+export interface SplProductionResource {
+  symbol: string;
+  amount_per_hr: number;
+  pp: number;
+  worksites: number;
+  amount_ready: number;
+}
+
 export interface SplProductionOverviewRegion {
   player: string;
   region_uid: string;
@@ -48,6 +56,23 @@ export interface SplProductionOverviewRegion {
   last_claimed: string;
   grain_required: number;
   grain_req_per_hour: number;
+  /** Present in the newer API; IRON here is the unsplit ore estimate. */
+  resources?: SplProductionResource[];
+}
+
+export interface SplProductionOverviewRegionV2 {
+  region_uid: string;
+  region_name: string;
+  region_number: number;
+  plots_owned: number;
+  dark_energy_required: number;
+  dark_energy_staked: number;
+  active_worksites: number;
+  plots_ready_to_harvest: number;
+  last_claimed: string;
+  grain_required: number;
+  grain_req_per_hour: number;
+  resources: SplProductionResource[];
 }
 
 /**
@@ -56,6 +81,7 @@ export interface SplProductionOverviewRegion {
  * pool figure (`data.dark_energy.total_dec_staked`) and is the source of truth
  * for whether enough DEC is staked overall — per-region `dark_energy_staked`
  * can temporarily read 0 while a building is in progress.
+ * The global pool excludes DEC locked separately in buildings.
  */
 export interface SplProductionOverview {
   regions: SplProductionOverviewRegion[];
@@ -75,9 +101,9 @@ export interface SplProductionOverviewResponse {
     dark_energy: {
       total_dec_staked: number;
     };
-    regions: {
-      items: SplProductionOverviewRegion[];
-    };
+    regions:
+      | { items: SplProductionOverviewRegion[] }
+      | SplProductionOverviewRegionV2[];
   };
 }
 
@@ -135,7 +161,7 @@ export interface SplRegionOverviewPlot {
   total_dec_stake_needed: number;
   dec_stake_needed_discount: number;
   total_base_pp_after_cap: number;
-  resource_symbol: string;
+  resource_symbol: string | null;
   site_efficiency: number;
   should_apply_recipe: boolean;
   dec_staked: number;
@@ -146,6 +172,8 @@ export interface SplRegionOverviewPlot {
   plot_id: number;
   territory: string;
   site_capacity: number;
+  /** TRIFOIL a keep/castle plot hands out on its next tax collection. */
+  projected_trifoil_accumulation?: number;
 }
 
 export interface SplRegionOverviewData {
@@ -153,6 +181,7 @@ export interface SplRegionOverviewData {
   uid: string;
   region_number: number;
   resource_recipes: Record<string, SplRegionOverviewResourceRecipe[]>;
+  resource_balances?: { symbol: string; amount: number }[];
   darkEnergy: SplRegionOverviewDarkEnergy;
   grain: SplRegionOverviewGrain;
   research: SplRegionOverviewResearch;

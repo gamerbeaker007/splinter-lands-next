@@ -2,6 +2,7 @@ import { buildPostHarvestOps } from "@/lib/frontend/postHarvestOps";
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import { SplLandPool } from "@/types/spl/landPools";
 import { describe, expect, it } from "vitest";
+import { TRADE_HUB_FEE } from "@/lib/shared/statics";
 
 const pool = (symbol: string): SplLandPool =>
   ({
@@ -53,7 +54,7 @@ describe("buildPostHarvestOps — transfer_to_region", () => {
       (m) => m.from_region_uid === "R-1" && m.from_symbol === "GRAIN"
     );
     expect(grainFromR1.in_amount).toBe(1000);
-    expect(grainFromR1.out_amount_2).toBe(900);
+    expect(grainFromR1.out_amount_2).toBe(1000 * TRADE_HUB_FEE); // 950 at the 5% fee
     expect(actions).toHaveLength(3);
   });
 
@@ -72,6 +73,33 @@ describe("buildPostHarvestOps — transfer_to_region", () => {
 
     expect(transferOps.map(payload).some((m) => m.from_symbol === "WOOD")).toBe(
       false
+    );
+  });
+
+  it("transfers individual ores and base resources, never the unsplit ore estimate", () => {
+    const result = buildPostHarvestOps(
+      REGIONS,
+      "player",
+      {
+        "R-1": {
+          ORE: 100,
+          IRON: 40,
+          TIN: 30,
+          COPPER: 20,
+          RHODIUM: 10,
+          VANADIUM: 15,
+          SEED: 19,
+        },
+      },
+      POOLS,
+      "transfer_to_region",
+      [],
+      0,
+      100,
+      "R-3"
+    );
+    expect(result.transferOps.map(payload).map((op) => op.from_symbol)).toEqual(
+      ["IRON", "TIN", "COPPER", "RHODIUM", "VANADIUM", "SEED"]
     );
   });
 

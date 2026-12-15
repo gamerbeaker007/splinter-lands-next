@@ -10,9 +10,7 @@ import {
 /**
  * A player's land-eligible card, normalized for display and scoring.
  *
- * Intentionally feature-neutral: consumed by both the planning Playground and
- * the Land Manager Production page. Do not couple this to either feature — the
- * Playground may be removed in a future release.
+ * Consumed by the Land Manager Production page (worker picker, scoring).
  */
 export type PlayerLandCard = {
   uid: string;
@@ -38,6 +36,8 @@ export type PlayerLandCard = {
   onLand: boolean;
   /** Owned by the player (not delegated in from another account). */
   owned: boolean;
+  /** The account that owns the card (`player`); differs when delegated in or rented. */
+  owner: string;
   /** is listed on the market */
   isListed: boolean;
   /** Delegated out to another account. */

@@ -2,10 +2,8 @@
 
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
 import { Resource } from "@/constants/resource/resource";
-import {
-  DEFAULT_ORDER_RESOURCES,
-  RESOURCE_COLOR_MAP,
-} from "@/lib/shared/statics";
+import { RESOURCE_COLOR_MAP } from "@/lib/shared/statics";
+import { compareResources } from "@/lib/shared/worksiteResource";
 import { Box } from "@mui/material";
 import { Data } from "plotly.js";
 
@@ -16,12 +14,8 @@ type Props = {
 export default function ResourceRewardChart({ rewardsPerHour }: Props) {
   // Filter out Unknown Resource
   const resourceLabels = Object.keys(rewardsPerHour)
-    .filter((r) => r !== "" && r !== "TAX")
-    .sort((a, b) => {
-      const indexA = DEFAULT_ORDER_RESOURCES.indexOf(a as Resource);
-      const indexB = DEFAULT_ORDER_RESOURCES.indexOf(b as Resource);
-      return indexA - indexB;
-    }) as Resource[];
+    .filter((r) => r !== "")
+    .sort(compareResources) as Resource[];
 
   const rawTraces: Partial<Data>[] = resourceLabels.map((resourceLabel) => {
     const rawPP = rewardsPerHour[resourceLabel];

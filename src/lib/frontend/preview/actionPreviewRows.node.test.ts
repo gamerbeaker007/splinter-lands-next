@@ -350,3 +350,24 @@ describe("processResourcesPreviewRows", () => {
     expect(rows[0].receive).toEqual([{ symbol: "DEC", amount: 10 }]);
   });
 });
+
+describe("harvest preview estimates", () => {
+  it("marks estimated ores on both rows and explains them", () => {
+    const rows = harvestPreviewRows(
+      { GRAIN: 10, IRON: 58, TIN: 25 },
+      { GRAIN: 1, TIN: 5 },
+      "Harvest",
+      new Set(["IRON", "TIN"])
+    );
+    expect(rows[0].receive).toEqual([
+      { symbol: "GRAIN", amount: 10 },
+      { symbol: "IRON", amount: 58, estimate: true },
+      { symbol: "TIN", amount: 25, estimate: true },
+    ]);
+    expect(rows[1].spend).toEqual([
+      { symbol: "GRAIN", amount: 1 },
+      { symbol: "TIN", amount: 5, estimate: true },
+    ]);
+    expect(rows[0].estimateNote).toMatch(/after the harvest is confirmed/);
+  });
+});

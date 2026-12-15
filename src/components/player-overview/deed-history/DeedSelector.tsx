@@ -1,6 +1,7 @@
 "use client";
 
 import { useEnrichedPlayerDeeds } from "@/hooks/useEnrichedPlayerDeeds";
+import { getDeedWorksiteType } from "@/lib/filters";
 import { useFilters } from "@/lib/frontend/context/FilterContext";
 import { usePlayer } from "@/lib/frontend/context/PlayerContext";
 import {
@@ -30,7 +31,7 @@ export default function DeedSelector({ currentDeedUid }: DeedSelectorProps) {
       .filter((deed) => deed.deed_uid)
       .map((deed) => ({
         deed_uid: deed.deed_uid!,
-        label: `R${deed.region_number} (${deed.region_name}) T${deed.tract_number} P${deed.plot_number} (${deed.worksite_type || "Undeveloped"})`,
+        label: `R${deed.region_number} (${deed.region_name}) T${deed.tract_number} P${deed.plot_number} (${getDeedWorksiteType(deed) || "Undeveloped"})`,
       }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [deeds]);

@@ -1,13 +1,13 @@
 import { DECInfo } from "@/components/player-overview/deed-overview/land-deed-card/info-sections/DECInfo";
 import { CSSSize } from "@/types/cssSize";
 import { resourceWorksiteMap, WorksiteType } from "@/types/planner";
-import { ProductionInfo } from "@/types/productionInfo";
+import { PlannerProductionInfo } from "@/types/productionInfo";
 import { Box } from "@mui/material";
 import React from "react";
 
 type Props = {
   worksiteType: WorksiteType;
-  productionInfo: ProductionInfo;
+  productionInfo: PlannerProductionInfo;
   pos?: { x?: CSSSize; y?: CSSSize; w?: CSSSize };
 };
 
@@ -35,7 +35,7 @@ export const DECOutput: React.FC<Props> = ({
         <DECInfo
           productionInfo={productionInfo}
           resource={resource}
-          includeFee={false}
+          includeFee
           isPerHour={true}
         />
       </Box>

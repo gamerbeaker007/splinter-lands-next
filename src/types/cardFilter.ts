@@ -7,6 +7,8 @@ export type CardFilterOptions = {
   cardName?: string;
   onWagon?: boolean;
   inSet?: boolean;
+  /** Card is a Land foreman for building production. */
+  foreman?: boolean;
   /** Card is listed on the market */
   isListed?: boolean;
   /** Owned by the player (vs delegated in). */

@@ -16,6 +16,7 @@ export interface SplPlayerPoolPosition {
 export interface SplLandPool {
   id: number;
   token_symbol: string;
+  is_external_resource?: boolean;
   resource_quantity: string;
   resource_volume: number;
   resource_volume_1: number;

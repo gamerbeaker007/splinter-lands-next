@@ -1,12 +1,17 @@
 "use client";
 
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import WorkerCardPicksCell, {
   WorkerMode,
 } from "@/components/land-manager/production/rental-actions/WorkerCardPicksCell";
-import { projectWorkerPlanPlot } from "@/components/land-manager/production/worker-actions/workerScoring";
-import { parseLandStatsResources } from "@/lib/filters";
+import {
+  projectBuildingWorkerPlanPlot,
+  projectWorkerPlanPlot,
+} from "@/components/land-manager/production/worker-actions/workerScoring";
+import { getDeedWorksiteType, parseLandStatsResources } from "@/lib/filters";
 import { formatFixed, formatInt } from "@/lib/formatters";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { buildingRulesApply } from "@/lib/shared/buildings/building-staking-rules";
+import { CalculationUnavailableError } from "@/lib/shared/costCalc";
 import {
   dec_icon_url,
   land_castle_icon_url,
@@ -86,7 +91,7 @@ function PlotArtwork({
           deed.deed_type,
           deed.plot_status ?? "",
           deed.rarity ?? "",
-          deed.worksite_type ?? undefined
+          getDeedWorksiteType(deed) ?? undefined
         )
       : land_unsurveyd_deed_url;
   const statusIcon = deed.castle
@@ -203,10 +208,10 @@ function ResourceRates({
     <Stack direction="row" gap={1} flexWrap="wrap">
       {validRates.map(({ resource, amount }) => (
         <Stack key={resource} direction="row" alignItems="center" spacing={0.4}>
-          {RESOURCE_ICON_MAP[resource.toUpperCase()] && (
+          {resourceIconSrc(resource.toUpperCase()) && (
             <Box
               component="img"
-              src={RESOURCE_ICON_MAP[resource.toUpperCase()]}
+              src={resourceIconSrc(resource.toUpperCase())}
               alt=""
               sx={{ width: 18, height: 18, objectFit: "contain" }}
             />
@@ -230,19 +235,45 @@ export default function WorkerPlotResultCard({
   spsRatio,
   regionTax,
 }: Readonly<Props>) {
-  const projection =
-    prices && currentWorkers
-      ? projectWorkerPlanPlot(
-          deed,
-          currentWorkers,
-          item.picks,
-          emptySlots,
-          prices,
-          spsRatio,
-          regionTax
-        )
-      : null;
+  let projection: ReturnType<typeof projectWorkerPlanPlot> | null = null;
+  let projectionError: string | null = null;
+  // A building makes PP for work orders, not resources: its estimate is the
+  // PP/h it works its queue with.
+  const isBuilding = buildingRulesApply(deed);
+  let buildingProjection: ReturnType<
+    typeof projectBuildingWorkerPlanPlot
+  > | null = null;
+  if (isBuilding && currentWorkers) {
+    try {
+      buildingProjection = projectBuildingWorkerPlanPlot(
+        deed,
+        currentWorkers,
+        item.picks,
+        emptySlots
+      );
+    } catch (error) {
+      if (!(error instanceof CalculationUnavailableError)) throw error;
+      projectionError = error.message;
+    }
+  }
+  if (!isBuilding && prices && currentWorkers) {
+    try {
+      projection = projectWorkerPlanPlot(
+        deed,
+        currentWorkers,
+        item.picks,
+        emptySlots,
+        prices,
+        spsRatio,
+        regionTax
+      );
+    } catch (error) {
+      if (!(error instanceof CalculationUnavailableError)) throw error;
+      projectionError = error.message;
+    }
+  }
   const resourceValue =
+    (getDeedWorksiteType(deed) === "Ore Mine" ? "ORE" : null) ??
     deed.worksiteDetail?.token_symbol ??
     deed.productionInfo?.resource ??
     parseLandStatsResources(deed.land_stats)[0] ??
@@ -260,7 +291,8 @@ export default function WorkerPlotResultCard({
       resource: rate.resource,
       amount: rate.amount - (currentProduced.get(rate.resource) ?? 0),
     })) ?? [];
-  const selectedPPByUid = projection?.selectedPPByUid ?? {};
+  const selectedPPByUid =
+    projection?.selectedPPByUid ?? buildingProjection?.selectedPPByUid ?? {};
   const selectedTotalDec = item.picks.reduce(
     (sum, pick) => sum + pick.total_dec,
     0
@@ -348,17 +380,17 @@ export default function WorkerPlotResultCard({
           <Stack spacing={0.75}>
             <Stack direction="row" alignItems="center" spacing={0.5}>
               <Typography variant="subtitle1" fontWeight={800}>
-                {deed.worksite_type ?? "No worksite"}
+                {getDeedWorksiteType(deed) ?? "No worksite"}
               </Typography>
               {resourceSymbol && (
                 <>
                   <Typography variant="subtitle1" fontWeight={800}>
                     ·
                   </Typography>
-                  {RESOURCE_ICON_MAP[resourceSymbol.toUpperCase()] && (
+                  {resourceIconSrc(resourceSymbol.toUpperCase()) && (
                     <Box
                       component="img"
-                      src={RESOURCE_ICON_MAP[resourceSymbol.toUpperCase()]}
+                      src={resourceIconSrc(resourceSymbol.toUpperCase())}
                       alt=""
                       sx={{ width: 22, height: 22, objectFit: "contain" }}
                     />
@@ -369,7 +401,38 @@ export default function WorkerPlotResultCard({
                 </>
               )}
             </Stack>
-            {projection ? (
+            {buildingProjection ? (
+              <Stack spacing={0.6}>
+                <Stack direction="row" gap={0.75} alignItems="center">
+                  <Typography variant="caption" color="text.secondary">
+                    Estimated production:
+                  </Typography>
+                  <Typography variant="body2" fontWeight={700}>
+                    {formatInt(buildingProjection.nextPpPerHour)} PP/h
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    (now {formatInt(buildingProjection.currentPpPerHour)} PP/h)
+                  </Typography>
+                </Stack>
+                <Stack direction="row" gap={0.75} alignItems="center">
+                  <Typography variant="caption" color="text.secondary">
+                    Expected increase:
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    fontWeight={700}
+                    color="success.main"
+                  >
+                    +
+                    {formatInt(
+                      buildingProjection.nextPpPerHour -
+                        buildingProjection.currentPpPerHour
+                    )}{" "}
+                    PP/h
+                  </Typography>
+                </Stack>
+              </Stack>
+            ) : projection ? (
               <Stack spacing={0.6}>
                 <Stack direction="row" gap={0.75} alignItems="center">
                   <Typography variant="caption" color="text.secondary">
@@ -388,15 +451,21 @@ export default function WorkerPlotResultCard({
                     Estimated net:
                   </Typography>
                   <Typography variant="body2" fontWeight={700}>
-                    {formatFixed(projection.next.netDEC * 24, 3)}
+                    {projection.next.netDEC === null
+                      ? "Unavailable (ore mix varies)"
+                      : formatFixed(projection.next.netDEC * 24, 3)}
                   </Typography>
-                  <Box
-                    component="img"
-                    src={dec_icon_url}
-                    alt="DEC"
-                    sx={{ width: 17, height: 17, objectFit: "contain" }}
-                  />
-                  <Typography variant="caption">/day</Typography>
+                  {projection.next.netDEC !== null && (
+                    <Box
+                      component="img"
+                      src={dec_icon_url}
+                      alt="DEC"
+                      sx={{ width: 17, height: 17, objectFit: "contain" }}
+                    />
+                  )}
+                  {projection.next.netDEC !== null && (
+                    <Typography variant="caption">/day</Typography>
+                  )}
                 </Stack>
                 <Typography variant="body2" fontWeight={700} sx={{ pt: 0.25 }}>
                   Plot total: {formatInt(projection.next.basePP)} PP ·{" "}
@@ -405,8 +474,9 @@ export default function WorkerPlotResultCard({
               </Stack>
             ) : (
               <Alert severity="info" sx={{ py: 0, px: 1 }}>
-                Current worker data or prices are unavailable; planner
-                production estimate not shown.
+                {projectionError
+                  ? `Production estimate unavailable: ${projectionError}`
+                  : "Current worker data or prices are unavailable; planner production estimate not shown."}
               </Alert>
             )}
           </Stack>

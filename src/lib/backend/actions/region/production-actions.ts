@@ -3,7 +3,12 @@
 import { Resource } from "@/constants/resource/resource";
 import { getCachedRegionDataSSR } from "@/lib/backend/api/internal/deed-data";
 import { filterDeeds } from "@/lib/filters";
-import { DEFAULT_ORDER_RESOURCES } from "@/lib/shared/statics";
+import { buildingRulesApply } from "@/lib/shared/buildings/building-staking-rules";
+import { BUILDINGS_ACTIVITY_KEY } from "@/types/regionActiveSummary";
+import {
+  orderByResource,
+  worksiteResource,
+} from "@/lib/shared/worksiteResource";
 import { FilterInput } from "@/types/filters";
 import { ProductionPoints } from "@/types/productionPoints";
 import { RegionActiveSummary } from "@/types/regionActiveSummary";
@@ -22,7 +27,7 @@ export async function getRegionProductionData(
   };
 
   for (const deed of filteredDeeds) {
-    const resource = (deed.worksiteDetail?.token_symbol ?? "") as Resource;
+    const resource = worksiteResource(deed) as Resource;
     const region = deed.region_uid;
 
     const basePP = deed.stakingDetail?.total_base_pp_after_cap ?? 0;
@@ -77,7 +82,11 @@ export async function getActiveProductionSummary(
   const result: Record<string, RegionActiveSummary> = {};
 
   for (const deed of filteredDeeds) {
-    const resource = deed.worksiteDetail?.token_symbol ?? "";
+    // Building plots get their own card; like a worksite, a building is
+    // active once it has harvest PP (PP and a power source).
+    const resource = buildingRulesApply(deed)
+      ? BUILDINGS_ACTIVITY_KEY
+      : worksiteResource(deed);
 
     const isActive = (deed.stakingDetail?.total_harvest_pp ?? 0) > 0;
     const isEmpty = deed.worksiteDetail?.worksite_type === "";
@@ -104,24 +113,11 @@ export async function getActiveProductionSummary(
     result[resource].productionPoints.boostedPP += harvestPP;
   }
 
-  const orderedResourceMap: Record<string, RegionActiveSummary> = {};
-  for (const res of DEFAULT_ORDER_RESOURCES) {
-    if (result[res]) {
-      orderedResourceMap[res] = result[res];
-    }
-  }
-  return orderedResourceMap;
+  return orderByResource(result);
 }
 
 function orderPerResource(
   perResource: Record<Resource, RegionResourcePP>
 ): Record<Resource, RegionResourcePP> {
-  const ordered: Partial<Record<Resource, RegionResourcePP>> = {};
-  for (const res of DEFAULT_ORDER_RESOURCES) {
-    const resource = res as Resource;
-    if (perResource[resource]) {
-      ordered[resource] = perResource[resource];
-    }
-  }
-  return ordered as Record<Resource, RegionResourcePP>;
+  return orderByResource(perResource) as Record<Resource, RegionResourcePP>;
 }

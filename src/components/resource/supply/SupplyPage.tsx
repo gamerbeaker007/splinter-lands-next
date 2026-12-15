@@ -2,42 +2,53 @@
 
 import { ResourceIconToggleGroup } from "@/components/resource/ResourceIconToggleGroup";
 import { useAsyncData } from "@/hooks/useAsyncData";
+import { ChartPeriodToggle } from "@/components/ui/graph/ChartPeriodToggle";
 import {
-  getAllResourceSupply,
-  getLatestResourceSupply,
+  getRecentResourceSupply,
+  getResourceSupplySeries,
 } from "@/lib/backend/actions/resources/supply-actions";
+import { ChartPeriod, DEFAULT_CHART_PERIOD } from "@/lib/shared/chartPeriod";
 import { ResourceSupplyOverview } from "@/types/resourceSupplyOverview";
 import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import { DailyProduceConsumeOverview } from "./daily/DailyProductionConsumeOverview";
 import { ProduceConsumeHistoricalOverview } from "./historical/ProduceConsumeHistoricalOverview";
+import { SupplyConsumptionTable } from "./SupplyConsumptionTable";
+import { SupplyMethodInfo } from "./SupplyMethodInfo";
 
 export function SupplyPage() {
-  const {
-    data: latest,
-    loading: latestLoading,
-    error: latestError,
-  } = useAsyncData("latest-resource-supply", () => getLatestResourceSupply(), {
-    errorMessage: "Failed to load latest resource supply",
-  });
+  const [period, setPeriod] = useState<ChartPeriod>(DEFAULT_CHART_PERIOD);
   const {
     data: historical,
-    loading: historicalLoading,
-    error: historicalError,
-  } = useAsyncData("resource-supply", () => getAllResourceSupply(), {
-    errorMessage: "Failed to load historical resource supply",
+    loading,
+    error,
+  } = useAsyncData("resource-supply-recent", () => getRecentResourceSupply(), {
+    errorMessage: "Failed to load resource supply",
   });
+  // Daily charts reuse the recent days; other periods load their own series.
+  const { data: periodSeries, error: seriesError } = useAsyncData(
+    period === "daily" ? null : `resource-supply-series:${period}`,
+    () => getResourceSupplySeries(period),
+    { errorMessage: "Failed to load resource supply history" }
+  );
+  const series = period === "daily" ? historical : periodSeries;
+  const latest = historical?.at(-1);
   const [excluded, setExcluded] = useState<string[]>([]);
   const resources = Array.from(
     new Set([
       ...Object.keys(latest?.resource ?? {}),
-      ...(historical ?? []).flatMap((entry) => Object.keys(entry.resource)),
+      ...[...(historical ?? []), ...(series ?? [])].flatMap((entry) =>
+        Object.keys(entry.resource)
+      ),
     ])
   );
   const selected = resources.filter((resource) => !excluded.includes(resource));
   const selectedSet = new Set(selected);
   const filteredLatest = latest && filterResourceSupply(latest, selectedSet);
   const filteredHistory = historical?.map((entry) =>
+    filterResourceSupply(entry, selectedSet)
+  );
+  const filteredSeries = series?.map((entry) =>
     filterResourceSupply(entry, selectedSet)
   );
 
@@ -49,6 +60,7 @@ export function SupplyPage() {
           <Box display="flex" justifyContent="center" width="100%">
             <ResourceIconToggleGroup
               label="Supply resources"
+              grouped
               options={resources.map((resource) => ({
                 value: resource,
                 resource,
@@ -75,28 +87,20 @@ export function SupplyPage() {
           </Stack>
         </Stack>
       )}
-      {latestError && (
+      <SupplyMethodInfo />
+      {(error ?? seriesError) && (
         <Alert severity="error" sx={{ mb: 2 }}>
-          Latest supply: {latestError}
+          {error ?? seriesError}
         </Alert>
       )}
-      {historicalError && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          Historical supply: {historicalError}
-        </Alert>
-      )}
-      {resources.length === 0 && (latestLoading || historicalLoading) && (
+      {resources.length === 0 && loading && (
         <Typography color="text.secondary">Loading resources...</Typography>
       )}
-      {resources.length === 0 &&
-        !latestLoading &&
-        !historicalLoading &&
-        !latestError &&
-        !historicalError && (
-          <Typography color="text.secondary">
-            No resource supply data available.
-          </Typography>
-        )}
+      {resources.length === 0 && !loading && !error && (
+        <Typography color="text.secondary">
+          No resource supply data available.
+        </Typography>
+      )}
       {resources.length > 0 && selected.length === 0 && (
         <Typography color="text.secondary">
           Select resources to view supply cards and charts.
@@ -105,7 +109,14 @@ export function SupplyPage() {
       {selected.length > 0 && (
         <>
           <DailyProduceConsumeOverview data={filteredLatest} />
-          <ProduceConsumeHistoricalOverview data={filteredHistory} />
+          {filteredHistory && <SupplyConsumptionTable data={filteredHistory} />}
+          <Box display="flex" justifyContent="flex-end" mt={4}>
+            <ChartPeriodToggle value={period} onChange={setPeriod} />
+          </Box>
+          <ProduceConsumeHistoricalOverview
+            data={filteredSeries}
+            period={period}
+          />
         </>
       )}
     </Box>

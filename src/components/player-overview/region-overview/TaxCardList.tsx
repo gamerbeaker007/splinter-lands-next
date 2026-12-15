@@ -4,7 +4,7 @@ import {
   TaxCard,
   TaxData,
 } from "@/components/player-overview/region-overview/TaxCard";
-import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
+import { ACCOUNTING_RESOURCES } from "@/lib/shared/statics";
 import { RegionTaxSummary } from "@/types/resource";
 
 type Props = {
@@ -21,16 +21,19 @@ const TaxCardList: React.FC<Props> = ({ data }) => {
       tract_number: region.tract_number,
       type: region.type,
       capture_rate: region.capture_rate,
-      resources: PRODUCING_RESOURCES.map((res) => {
-        const r = resourceMap[res.toLowerCase()] || {};
-        return {
-          token: res.toLowerCase(),
-          total_rewards_per_hour: Number(r.total_rewards_per_hour ?? 0),
-          total_tax: Number(r.total_tax ?? 0),
-          captured: Number(r.captured ?? 0),
-          dec: Number(r.dec ?? 0),
-        };
-      }),
+      // TRIFOIL is minted by the Keep/Castle itself, never taxed.
+      resources: ACCOUNTING_RESOURCES.filter((res) => res !== "TRIFOIL").map(
+        (res) => {
+          const r = resourceMap[res.toLowerCase()] || {};
+          return {
+            token: res.toLowerCase(),
+            total_rewards_per_hour: Number(r.total_rewards_per_hour ?? 0),
+            total_tax: Number(r.total_tax ?? 0),
+            captured: Number(r.captured ?? 0),
+            dec: Number(r.dec ?? 0),
+          };
+        }
+      ),
     };
   });
 

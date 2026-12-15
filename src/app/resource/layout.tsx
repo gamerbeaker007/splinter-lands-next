@@ -11,6 +11,7 @@ type ResourceLayoutProps = {
 
 const pages = [
   { key: "conversion", label: "Conversion", path: "/resource/conversion" },
+  { key: "history", label: "History", path: "/resource/history" },
   { key: "supply", label: "Supply", path: "/resource/supply" },
   { key: "tradehub", label: "TradeHub", path: "/resource/tradehub" },
   {

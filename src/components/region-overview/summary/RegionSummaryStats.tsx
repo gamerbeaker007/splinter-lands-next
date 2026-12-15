@@ -10,6 +10,7 @@ type Props = {
   totalDecNeeded: number;
   totalDecInUse: number;
   totalDecStaked: number;
+  totalBuildingDecStaked: number;
   totalDecSaved: number;
   runiCount: number;
 };
@@ -19,6 +20,7 @@ const RegionSummaryStats: React.FC<Props> = ({
   totalDecNeeded,
   totalDecInUse,
   totalDecStaked,
+  totalBuildingDecStaked,
   totalDecSaved,
   runiCount,
 }) => {
@@ -34,6 +36,7 @@ const RegionSummaryStats: React.FC<Props> = ({
         <Typography variant="h6">Land staked DEC Info</Typography>
         <DecInfoTooltip
           totalDecStaked={totalDecStaked}
+          totalBuildingDecStaked={totalBuildingDecStaked}
           totalDecNeeded={totalDecNeeded}
           totalDecInUse={totalDecInUse}
           totalDecSaved={totalDecSaved}
@@ -58,17 +61,16 @@ const RegionSummaryStats: React.FC<Props> = ({
           title="DEC Staked (all land)"
           maxPossibleStakedDec={maxDecPossible}
           totalDecStaked={totalDecStaked}
+          totalBuildingDecStaked={totalBuildingDecStaked}
           totalDecNeeded={totalDecNeeded}
           totalDecSaved={totalDecSaved}
           runiStakedDEC={runiStakedDEC}
         />
         <DecStakeIndicator
           title="DEC Staked (selected)"
-          maxPossibleStakedDec={Math.max(
-            totalDecNeeded + totalDecSaved + runiStakedDEC,
-            totalDecStaked
-          )}
+          maxPossibleStakedDec={deedsCount * 50_000}
           totalDecStaked={totalDecStaked}
+          totalBuildingDecStaked={totalBuildingDecStaked}
           totalDecNeeded={totalDecNeeded}
           totalDecSaved={totalDecSaved}
           runiStakedDEC={runiStakedDEC}

@@ -10,6 +10,7 @@ import { getRegionSummary } from "@/lib/backend/actions/region/summary-actions";
 import { useFilters } from "@/lib/frontend/context/FilterContext";
 import { Box, Stack, Typography } from "@mui/material";
 import BoostTile from "./BoostTile";
+import BuildingTypeTile from "./BuildingTypeTile";
 import DeedRarityTile from "./DeedRarityTile";
 import DeedStatusTile from "./DeedStatusTile";
 import DeedTypeTile from "./DeedTypeTile";
@@ -45,12 +46,18 @@ export default function SummaryPage() {
               totalDecNeeded={summary.totalDecNeeded}
               totalDecInUse={summary.totalDecInUse}
               totalDecStaked={summary.totalDecStaked}
+              totalBuildingDecStaked={summary.totalBuildingDecStaked}
               totalDecSaved={summary.totalDecSaved}
               runiCount={summary.runiCount}
             />
           </Box>
           <Stack spacing={3}>
-            <WorksiteTypeTile data={summary.worksites ?? {}} />
+            <WorksiteTypeTile
+              data={summary.worksites ?? {}}
+              incompatiblePlotDefinitions={summary.incompatiblePlotDefinitions}
+              incompatibleLand2Plots={summary.incompatibleLand2Plots}
+            />
+            <BuildingTypeTile data={summary.buildings} />
             <DeedTypeTile data={summary.deedTypes ?? {}} />
             <DeedRarityTile data={summary.rarities ?? {}} />
             <DeedStatusTile data={summary.plotStatuses ?? {}} />

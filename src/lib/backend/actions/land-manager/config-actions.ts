@@ -22,6 +22,7 @@ import {
   RentalConfig,
   RentalStrategy,
   TopUpPoolStrategy,
+  withDefaultDailyCaps,
 } from "@/types/landManager";
 import { formatError } from "@/lib/frontend/errorFormat";
 import { getAuthStatus } from "../auth-actions";
@@ -43,9 +44,9 @@ export async function getLandManagerConfig(): Promise<LandManagerConfig | null> 
     donation: {
       enabled: row?.donation_enabled ?? DEFAULT_DONATION_CONFIG.enabled,
       pct: row?.donation_pct ?? DEFAULT_DONATION_CONFIG.pct,
-      daily_caps:
-        (row?.donation_daily_caps_json as Record<string, number>) ??
-        DEFAULT_DONATION_CONFIG.daily_caps,
+      daily_caps: withDefaultDailyCaps(
+        row?.donation_daily_caps_json as Record<string, number> | null
+      ),
     },
     post_harvest_strategy:
       (row?.post_harvest_strategy as PostHarvestStrategy) ??
@@ -75,6 +76,7 @@ export async function getLandManagerConfig(): Promise<LandManagerConfig | null> 
         ? normalizeWorkerBatchSize(row.rental_batch_size)
         : DEFAULT_RENTAL_CONFIG.rental_batch_size,
       land_renters_only: row?.rental_land_renters_only ?? false,
+      include_buildings: row?.rental_include_buildings ?? false,
     },
     buy: {
       strategy: (row?.buy_strategy as BuyStrategy) ?? DEFAULT_BUY_STRATEGY,
@@ -84,6 +86,7 @@ export async function getLandManagerConfig(): Promise<LandManagerConfig | null> 
       min_foil: row?.buy_min_foil ?? 0,
       terrain_boost_only: row?.buy_terrain_boost_only ?? false,
       buy_batch_size: normalizeWorkerBatchSize(row?.buy_batch_size ?? 10),
+      include_buildings: row?.buy_include_buildings ?? false,
     },
   };
 }
@@ -106,6 +109,7 @@ export async function saveBuyConfig(
     buy_min_foil: buy.min_foil,
     buy_terrain_boost_only: buy.terrain_boost_only,
     buy_batch_size: batchSize,
+    buy_include_buildings: buy.include_buildings,
   };
 
   try {
@@ -178,6 +182,7 @@ export async function saveRentalConfig(
         rental_terrain_boost_only: rental.terrain_boost_only,
         rental_batch_size: normalizeWorkerBatchSize(rental.rental_batch_size),
         rental_land_renters_only: rental.land_renters_only,
+        rental_include_buildings: rental.include_buildings,
       },
       create: {
         player: auth.username,
@@ -190,6 +195,7 @@ export async function saveRentalConfig(
         rental_terrain_boost_only: rental.terrain_boost_only,
         rental_batch_size: normalizeWorkerBatchSize(rental.rental_batch_size),
         rental_land_renters_only: rental.land_renters_only,
+        rental_include_buildings: rental.include_buildings,
       },
     });
     return { success: true };

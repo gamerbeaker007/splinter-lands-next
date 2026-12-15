@@ -34,6 +34,8 @@ interface Props {
   draft: CustomPlanRowDraft;
   validation: CustomPlanRowValidation | null;
   regions: SplProductionOverviewRegion[];
+  /** Resources that can be picked: every one with a liquidity pool. */
+  resources: string[];
   onChange: (updated: Partial<CustomPlanRowDraft>) => void;
   onDelete?: () => void;
   onDuplicate?: () => void;
@@ -84,6 +86,7 @@ export default function CustomPlanRow({
   draft,
   validation,
   regions,
+  resources,
   onChange,
   onDelete,
   onDuplicate,
@@ -185,6 +188,7 @@ export default function CustomPlanRow({
             <CustomPlanRowFields
               draft={draft}
               regions={regions}
+              resources={resources}
               onChange={onChange}
             />
 

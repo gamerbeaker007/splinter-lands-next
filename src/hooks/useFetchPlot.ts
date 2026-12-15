@@ -1,10 +1,10 @@
 import { getPlotById } from "@/lib/backend/actions/plot-actions";
 import logger from "@/lib/frontend/log/logger.client";
-import type { DeedComplete } from "@/types/deed";
+import type { DeedWithStakedAssets } from "@/types/deed";
 import { useCallback, useState } from "react";
 
 export function useFetchPlot() {
-  const [plot, setPlot] = useState<DeedComplete | null>(null);
+  const [plot, setPlot] = useState<DeedWithStakedAssets | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

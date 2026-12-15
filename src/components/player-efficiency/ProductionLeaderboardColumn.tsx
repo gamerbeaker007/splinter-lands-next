@@ -1,9 +1,9 @@
 "use client";
 
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { RankedItemBox } from "@/components/region-overview/RankedItemBox";
 import { ResourceLeaderboard } from "@/lib/backend/actions/production-leaderboard-actions";
 import { formatCompactNumber } from "@/lib/formatters";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { Box, Card, Divider, Typography } from "@mui/material";
 import Image from "next/image";
 import { FullscreenPlotWrapper } from "../ui/graph/FullscreenPlotWrapper";
@@ -93,7 +93,7 @@ export default function ProductionLeaderboardColumn({
         }}
       >
         <Image
-          src={RESOURCE_ICON_MAP[resource]}
+          src={resourceIconUrl(resource)}
           alt={resource}
           width={60}
           height={60}

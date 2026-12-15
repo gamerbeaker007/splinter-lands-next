@@ -51,6 +51,11 @@ export interface SpotCardVM {
   terrainBoost: number;
   /** True when this is the currently-staked occupant (no change needed). */
   fromChain: boolean;
+  /**
+   * The account that owns the card; another account's when it is delegated
+   * in or rented (`isBorrowedCard`). Unknown for hand-built picks.
+   */
+  owner?: string;
   onWagon: boolean;
   inSet: boolean;
   isListed: boolean;
@@ -92,15 +97,18 @@ function cardToVM(card: ConfigCard): SpotCardVM {
  * array is always {@link MAX_WORKER_SLOTS} long; how many slots are actually
  * editable depends on whether the plot is powered (decided by the panel).
  */
-export function initStagedConfig(data: PlotConfigureData): StagedConfig {
+export function initStagedConfig(
+  data: PlotConfigureData,
+  slotCount: number = MAX_WORKER_SLOTS
+): StagedConfig {
   const workers: (SpotCardVM | null)[] = Array.from(
-    { length: MAX_WORKER_SLOTS },
+    { length: slotCount },
     () => null
   );
   for (const w of data.workers) {
     // Worker slots are 1-based on-chain.
     const idx = w.slot - 1;
-    if (idx >= 0 && idx < MAX_WORKER_SLOTS) workers[idx] = cardToVM(w);
+    if (idx >= 0 && idx < slotCount) workers[idx] = cardToVM(w);
   }
   return {
     powerCore: data.powerCore ? { ...data.powerCore, fromChain: true } : null,

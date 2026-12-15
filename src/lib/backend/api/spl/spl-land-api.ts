@@ -1,12 +1,13 @@
-import { Deed } from "@/generated/prisma/client";
 import { SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
-import { DeedComplete } from "@/types/deed";
+import { parseDeedsResponse } from "@/lib/shared/spl/splReads";
 import { Assets } from "@/types/planner/market/market";
-import { AuraPrices } from "@/types/price";
-import { ResourceSupplyResponse } from "@/types/resourceSupplyResponse";
+import type {
+  SplBuildingStatic,
+  SplBuildingsStaticResponse,
+} from "@/types/spl/buildingsStatic";
 import { SplMarketAsset } from "@/types/splMarketAsset";
 import { NotFoundError } from "../../error";
-import logger, { logError } from "../../log/logger.server";
+import logger from "../../log/logger.server";
 import { splLandClient, splServerReads } from "./spl-clients";
 
 /**
@@ -26,43 +27,58 @@ export async function fetchRegionData(region: number) {
     params: { region_number: region },
   });
 
-  const data = res.data?.data;
-
-  if (!data) throw new Error("Invalid response from Splinterlands API");
-
-  return {
-    deeds: data.deeds,
-    worksite_details: data.worksite_details,
-    staking_details: data.staking_details,
-  };
+  return parseDeedsResponse(
+    res.data,
+    `Invalid region ${region} response from Splinterlands API`
+  );
 }
 
 export async function fetchDeedUid(plotId: number) {
-  const url = SPL_VAPI.LAND_DEED(plotId);
-  const res = await splLandClient.get(url);
-
-  const data = res.data?.data;
-  if (!data) throw new NotFoundError(`Plot ${plotId} not found`);
-
-  return data as DeedComplete;
+  const deed = await splServerReads.fetchDeed(plotId);
+  if (!deed) throw new NotFoundError(`Plot ${plotId} not found`);
+  return deed;
 }
 
-export async function fetchResourceSupply(resource: string) {
-  const url = SPL_VAPI.LAND_RESOURCE_LEADERBOARDS;
-  const params = new URLSearchParams({
-    territory: "",
-    region: "",
-    resource,
-    player: "",
-    limit: "150000",
-  });
+export interface LandResourceSupply {
+  symbol: string;
+  in_regions: number;
+  in_LPs: number;
+}
 
-  const res = await splLandClient.get(url, { params: params });
-
-  const data = res.data?.data;
-  if (!data) throw new Error("Invalid response from Splinterlands API");
-
-  return Array.isArray(data) ? (data as ResourceSupplyResponse[]) : [];
+export async function fetchLandResourceSupply(): Promise<LandResourceSupply[]> {
+  const res = await splLandClient.get(SPL_VAPI.LAND_RESOURCE_SUPPLY);
+  const data: unknown = res.data?.data;
+  if (
+    res.data?.status !== "success" ||
+    !Array.isArray(data) ||
+    data.length === 0
+  ) {
+    throw new Error(
+      "Invalid land resource supply response from Splinterlands API"
+    );
+  }
+  const symbols = new Set<string>();
+  for (const row of data) {
+    if (
+      !row ||
+      typeof row !== "object" ||
+      typeof row.symbol !== "string" ||
+      !row.symbol.trim() ||
+      symbols.has(row.symbol) ||
+      typeof row.in_regions !== "number" ||
+      !Number.isFinite(row.in_regions) ||
+      row.in_regions < 0 ||
+      typeof row.in_LPs !== "number" ||
+      !Number.isFinite(row.in_LPs) ||
+      row.in_LPs < 0
+    ) {
+      throw new Error(
+        "Invalid land resource supply row from Splinterlands API"
+      );
+    }
+    symbols.add(row.symbol);
+  }
+  return data as LandResourceSupply[];
 }
 
 export async function fetchAssetsPrices(
@@ -85,45 +101,15 @@ export async function fetchAssetsPrices(
   }
 }
 
-export async function getAURAPrices(): Promise<AuraPrices[]> {
-  try {
-    const url = SPL_VAPI.MARKET_LANDING;
-    const params = { assets: "CONSUMABLES" };
-
-    const res = await splLandClient.get(url, { params });
-
-    const assets = res.data?.data?.assets;
-    if (!Array.isArray(assets)) {
-      logger.warn("⚠️ No assets array found in response.");
-      return [];
-    }
-
-    const auraItems = [
-      "MIDNIGHTPOT",
-      "FT",
-      "AM",
-      "WAGONKIT",
-      "UNBIND_CA_C",
-      "UNBIND_CA_R",
-      "UNBIND_CA_E",
-      "UNBIND_CA_L",
-      "POLYMORPH",
-      "FLUX",
-      "LUSTROUS",
-    ];
-
-    return assets
-      .filter((asset) => auraItems.includes(asset.detailId))
-      .map((assets) => {
-        return {
-          detailId: assets.detailId,
-          minPrice: assets.prices?.[0]?.minPrice,
-        };
-      });
-  } catch (error) {
-    logError("❌ Failed to fetch Midnight Potion price:", error);
-    return [];
+/** Static building definitions; throws on a bad response so it is never cached. */
+export async function fetchBuildingsStatic(): Promise<SplBuildingStatic[]> {
+  const res = await splLandClient.get<SplBuildingsStaticResponse>(
+    SPL_VAPI.LAND_BUILDINGS_STATIC
+  );
+  if (res.data?.status !== "success" || !Array.isArray(res.data.data)) {
+    throw new Error("Invalid buildings/static response from Splinterlands API");
   }
+  return res.data.data;
 }
 
 export async function fetchMarketLandData() {
@@ -132,8 +118,5 @@ export async function fetchMarketLandData() {
 
   const res = await splLandClient.get(url, { params });
 
-  const data = res.data?.data;
-  if (!data) throw new Error("Invalid response from Splinterlands API");
-
-  return data.deeds as Deed[];
+  return parseDeedsResponse(res.data).deeds;
 }

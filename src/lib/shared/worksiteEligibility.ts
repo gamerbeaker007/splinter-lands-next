@@ -1,7 +1,10 @@
 import { formatInt } from "@/lib/formatters";
+import { buildingRulesApply } from "@/lib/shared/buildings/building-staking-rules";
 import { DeedComplete } from "@/types/deed";
 import {
   allowedTerrainsByWorksite,
+  MAGICAL_WORKSITES,
+  plannerWorksiteTypeOptions,
   worksiteConstructionOpName,
   WorksiteType,
 } from "@/types/planner";
@@ -20,16 +23,10 @@ import {
  *    region grain too low, …). These stay visible but disabled, with a reason.
  */
 
-/** Worksite types selectable from the picker (excludes KEEP/CASTLE which are mythic). */
-const SELECTABLE_WORKSITES: WorksiteType[] = [
-  "Grain Farm",
-  "Logging Camp",
-  "Ore Mine",
-  "Quarry",
-  "Research Hut",
-  "Aura Lab",
-  "Shard Mine",
-];
+/** Worksites a player can build: every planner worksite except KEEP/CASTLE (mythic). */
+const SELECTABLE_WORKSITES: WorksiteType[] = plannerWorksiteTypeOptions.filter(
+  (w) => w !== "KEEP" && w !== "CASTLE"
+);
 
 /** Reverse map: op name → WorksiteType, e.g. "worksite_wood_construction" → "Logging Camp" */
 const projectTypeToWorksite: Record<string, WorksiteType> = Object.fromEntries(
@@ -38,6 +35,17 @@ const projectTypeToWorksite: Record<string, WorksiteType> = Object.fromEntries(
     ws as WorksiteType,
   ])
 );
+
+/**
+ * A building plot: built, under construction or switching between buildings.
+ * The Buildings page owns it, so the Worksite page and its alerts skip it. A
+ * worksite construction on the plot keeps it a worksite.
+ */
+export function isBuildingPlot(deed: DeedComplete): boolean {
+  if (!buildingRulesApply(deed)) return false;
+  const wd = deed.worksiteDetail;
+  return !(wd?.is_construction && projectTypeToWorksite[wd.project_type ?? ""]);
+}
 
 export interface Eligibility {
   eligible: boolean;
@@ -147,6 +155,16 @@ function isWorksiteStaticallyAllowed(
   worksite: WorksiteType
 ): boolean {
   if (deed.plot_status === "kingdom") return false;
+  // A magical worksite needs a magical plot of its element; the Outpost an
+  // occupied plot.
+  const magical = MAGICAL_WORKSITES.find((w) => w.name === worksite);
+  if (magical) {
+    return (
+      deed.plot_status === magical.plot_status &&
+      (!magical.magic_type ||
+        deed.magic_type?.toLowerCase() === magical.magic_type)
+    );
+  }
   const allowed = allowedTerrainsByWorksite[worksite];
   if (!allowed) return true;
   if (!deed.deed_type) return true;

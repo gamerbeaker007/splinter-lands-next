@@ -1,6 +1,10 @@
 import logger, { logError } from "@/lib/backend/log/logger.server";
 import { prisma } from "@/lib/prisma";
-import { calcCostsV2, determineRecipe } from "@/lib/shared/costCalc";
+import {
+  calcCostsV2,
+  determineRecipe,
+  parseResourceRecipe,
+} from "@/lib/shared/costCalc";
 import { PRODUCING_RESOURCES } from "@/lib/shared/statics";
 
 async function computeAndStoreResource(
@@ -9,12 +13,21 @@ async function computeAndStoreResource(
   worksite_type?: string
 ) {
   const key = worksite_type ? `${resource} ${worksite_type}` : resource;
+  // TRIFOIL is minted by Keeps and Castles (token TAX) at rewards_per_hour,
+  // as in the player region overview; their grain upkeep isn't hourly.
+  const isTrifoil = resource === "TRIFOIL";
 
   try {
     const deeds = await prisma.deed.findMany({
       where: {
+        ...(resource === "ORE" ? { structure_type: "Ore Mine" } : {}),
         worksiteDetail: {
-          token_symbol: resource,
+          token_symbol:
+            resource === "ORE"
+              ? { in: ["IRON", "ORE"] }
+              : isTrifoil
+                ? "TAX"
+                : resource,
           ...(worksite_type ? { worksite_type } : {}),
         },
       },
@@ -37,7 +50,7 @@ async function computeAndStoreResource(
       totalRewards += worksiteDetail.rewards_per_hour ?? 0;
     }
 
-    const costs = deeds.reduce(
+    const costs = (isTrifoil ? [] : deeds).reduce(
       (acc, deed) => {
         const se = deed.worksiteDetail?.site_efficiency ?? 0;
         const pp = deed.stakingDetail?.total_base_pp_after_cap ?? 0;
@@ -52,7 +65,8 @@ async function computeAndStoreResource(
           isConstruction,
           rationing,
           liteRationing,
-          determineRecipe(resource),
+          parseResourceRecipe(deed.worksiteDetail?.resource_recipe) ??
+            determineRecipe(resource),
           grainReqPerHour
         );
 
@@ -70,10 +84,7 @@ async function computeAndStoreResource(
       total_harvest_pp: totalHarvest,
       total_base_pp_after_cap: totalBasePP,
       rewards_per_hour: totalRewards,
-      cost_per_h_grain: costs.GRAIN || 0,
-      cost_per_h_wood: costs.WOOD || 0,
-      cost_per_h_stone: costs.STONE || 0,
-      cost_per_h_iron: costs.IRON || 0,
+      costs_per_hour: costs,
     };
 
     await prisma.resourceTracking.upsert({
@@ -83,6 +94,7 @@ async function computeAndStoreResource(
     });
   } catch (err) {
     logError(`❌ Failed to compute resource for ${key}`, err);
+    throw err;
   }
 }
 
@@ -90,10 +102,16 @@ export async function computeAndStoreResourceProduction(today: Date) {
   logger.info(`⌛ --- Start computeAndStoreResourceProduction...`);
 
   try {
+    const activeResources = await prisma.worksiteDetail.findMany({
+      distinct: ["token_symbol"],
+      select: { token_symbol: true },
+    });
+    const resources = new Set([
+      ...PRODUCING_RESOURCES,
+      ...activeResources.map(({ token_symbol }) => token_symbol),
+    ]);
     await Promise.all(
-      PRODUCING_RESOURCES.map((resource) =>
-        computeAndStoreResource(today, resource)
-      )
+      [...resources].map((resource) => computeAndStoreResource(today, resource))
     );
 
     await computeAndStoreResource(today, "TAX", "CASTLE");
@@ -104,5 +122,6 @@ export async function computeAndStoreResourceProduction(today: Date) {
     );
   } catch (err) {
     logError("❌ Resource production batch failed", err);
+    throw err;
   }
 }

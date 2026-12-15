@@ -1,7 +1,7 @@
 import { Resource } from "@/constants/resource/resource";
 import {
   DEFAULT_GRAIN_COST,
-  PRODUCE_RATES,
+  WORKSITE_MINT_RATES,
   recipeMap,
   ResourceRecipeItem,
   TRADE_HUB_FEE,
@@ -9,6 +9,28 @@ import {
 import { Mode } from "@/types/mode";
 import { Prices } from "@/types/price";
 import { ResourceWithDEC } from "@/types/productionInfo";
+
+export class CalculationUnavailableError extends Error {}
+
+export function parseResourceRecipe(
+  value: unknown
+): ResourceRecipeItem[] | undefined {
+  if (value == null) return undefined;
+  if (
+    !Array.isArray(value) ||
+    !value.every(
+      (item) =>
+        item !== null &&
+        typeof item === "object" &&
+        typeof item.symbol === "string" &&
+        typeof item.qty === "number" &&
+        Number.isFinite(item.qty)
+    )
+  ) {
+    throw new Error("Invalid worksite resource recipe");
+  }
+  return value;
+}
 
 /**
  * Returns a record mapping resource names to their costs per hour.
@@ -98,8 +120,8 @@ export function calcCostsWithDEC(
   return Object.entries(costs).map(([resource, amount]) => ({
     resource: resource as Resource,
     amount,
-    buyPriceDEC: calcDirectDECPrice("buy", amount, prices[resource] ?? 0),
-    sellPriceDEC: calcDirectDECPrice("sell", amount, prices[resource] ?? 0),
+    buyPriceDEC: calcDECPrice("buy", resource, amount, prices),
+    sellPriceDEC: calcDECPrice("sell", resource, amount, prices),
   }));
 }
 
@@ -115,7 +137,13 @@ export function calcProduction(
       ? Number.isFinite(spsRatio)
         ? (spsRatio as number)
         : 0 // use spsRatio for SPS
-      : PRODUCE_RATES[resource]; // static for others
+      : WORKSITE_MINT_RATES[resource];
+
+  if (!Number.isFinite(rate)) {
+    throw new CalculationUnavailableError(
+      `Worksite production rate unavailable for ${resource}`
+    );
+  }
 
   const amount = total_harvest_pp * rate * siteEfficiency;
   return {
@@ -132,10 +160,13 @@ export function calcDECPrice(
   amount: number,
   prices: Prices
 ): number {
-  const price = prices[resource] ?? 0;
-  return resource === "AURA"
-    ? amount * price
-    : calcDirectDECPrice(mode, amount, price);
+  const price = prices[resource];
+  if (resource === "AURA" && amount !== 0 && !Number.isFinite(price)) {
+    throw new CalculationUnavailableError(
+      "AURA trade hub price is unavailable"
+    );
+  }
+  return calcDirectDECPrice(mode, amount, price ?? 0);
 }
 
 function calcDirectDECPrice(

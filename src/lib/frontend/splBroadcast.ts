@@ -104,6 +104,31 @@ async function splCatchUpMs(): Promise<number> {
   }
 }
 
+/**
+ * The Hive key a set of custom_json ops must be signed with: active when an
+ * op lists `required_auths`, posting otherwise. The two can't be mixed in one
+ * signature (an active signature does not satisfy `required_posting_auths`:
+ * "Missing Posting Authority"), so mixed ops throw before Keychain opens.
+ */
+export function keyTypeForOps(ops: [string, object][]): KeychainKeyTypes {
+  let active = false;
+  let posting = false;
+  for (const [, payload] of ops) {
+    const auths = payload as {
+      required_auths?: string[];
+      required_posting_auths?: string[];
+    };
+    if (auths.required_auths?.length) active = true;
+    if (auths.required_posting_auths?.length) posting = true;
+  }
+  if (active && posting) {
+    throw new Error(
+      "These operations need both the active and the posting key; send them separately."
+    );
+  }
+  return active ? KeychainKeyTypes.active : KeychainKeyTypes.posting;
+}
+
 function getKeychain(): KeychainSDK {
   interface HiveKeychainWindow extends Window {
     hive_keychain?: unknown;
@@ -133,6 +158,8 @@ function chunk<T>(arr: T[], size: number): T[][] {
  *
  * `keyType` selects which Hive key Keychain prompts for. Defaults to posting
  * for sm_land_operation flows; pass active for sm_token_transfer (SPS deposit).
+ * Each Hive tx id is published to `broadcastProgress` as soon as Keychain
+ * returns it, before inclusion and SPL's verdict are awaited.
  */
 export async function broadcastOperations(
   username: string,
@@ -141,6 +168,7 @@ export async function broadcastOperations(
 ): Promise<BroadcastResult> {
   const keychain = getKeychain();
   const batches = chunk(applyDevPrefixToOps(operations), MAX_OPS_PER_BROADCAST);
+  const run = beginBroadcastRun(batches.length);
 
   /** One Keychain popup; resolves to the Hive tx id. */
   const signAndSend = async (ops: unknown[]): Promise<string> => {
@@ -159,10 +187,10 @@ export async function broadcastOperations(
         "Keychain did not return a transaction id — the network may still have accepted it"
       );
     }
+    run.txSent(txId);
     return txId;
   };
 
-  const run = beginBroadcastRun(batches.length);
   try {
     const res = await runSequencedBroadcast(batches, signAndSend, run.update);
     return {

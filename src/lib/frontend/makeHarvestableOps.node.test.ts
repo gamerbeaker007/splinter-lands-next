@@ -112,6 +112,29 @@ describe("buildMakeHarvestableOps — buy_dec sizing", () => {
     }
   });
 
+  describe("buildMakeHarvestableOps — ore swaps", () => {
+    it("uses an individual ore with a pool to cover a harvest shortfall", () => {
+      const balances = { R1: { GRAIN: 0, TIN: 100_000, COPPER: 1_000_000 } };
+      const result = buildMakeHarvestableOps(
+        [region("R1")],
+        "player",
+        { R1: harvestable(1_000) },
+        { effective: balances, stored: balances },
+        ["swap"],
+        0,
+        [...POOLS, pool("TIN", 1_000_000, 10_000_000)]
+      );
+      expect(
+        result.actions.some(
+          (action) =>
+            action.type === "swap" &&
+            action.from_symbol === "TIN" &&
+            action.to_symbol === "GRAIN"
+        )
+      ).toBe(true);
+    });
+  });
+
   it("never buys less than the absolute minimum margin", () => {
     const result = plan(1_100, 1_000);
     expect(grainBought(result)).toBeGreaterThanOrEqual(100 + MIN_TOPUP_MARGIN);

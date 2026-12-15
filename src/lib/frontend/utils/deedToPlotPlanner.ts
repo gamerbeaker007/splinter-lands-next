@@ -8,10 +8,10 @@ import {
   RUNI_FLAT_ADD,
   RuniTier,
   SlotInput,
-  TitleTier,
   titleModifiers,
-  TotemTier,
+  TitleTier,
   totemModifiers,
+  TotemTier,
   WorksiteType,
 } from "@/types/planner";
 
@@ -35,7 +35,7 @@ function tierForBoost<T extends string>(
  * (derived from the deed's geography) already encodes the plot's biome boost.
  *
  * Plot-level boost tiers (title/totem/runi) are resolved from the deed's
- * staking detail; this mirrors the mapping used by the playground.
+ * staking detail.
  */
 /** Override the plot-level boost tiers (e.g. from a staged, not-yet-saved config). */
 export interface PlotBoostOverrides {
@@ -50,6 +50,7 @@ export function deedToPlotPlannerData(
   overrides?: PlotBoostOverrides
 ): PlotPlannerData {
   const st = deed.stakingDetail;
+  const ws = deed.worksiteDetail;
 
   let runi: RuniTier = "none";
   if (st?.runi_boost && st.total_runi_boost_pp) {
@@ -68,7 +69,7 @@ export function deedToPlotPlannerData(
       overrides?.totem ??
       tierForBoost<TotemTier>(totemModifiers, st?.totem_boost, "none"),
     runi: overrides?.runi ?? runi,
-    worksiteType: (deed.worksite_type ?? "") as WorksiteType,
+    worksiteType: (ws?.worksite_type ?? "") as WorksiteType,
     regionNumber: deed.region_number,
     tractNumber: deed.tract_number,
     cardInput,

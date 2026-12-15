@@ -12,7 +12,7 @@ import {
 
 import { LowestMarketData } from "@/types/planner/market/market";
 import { Prices, SplPriceData } from "@/types/price";
-import { ProductionInfo } from "@/types/productionInfo";
+import { PlannerProductionInfo } from "@/types/productionInfo";
 import { RegionTax } from "@/types/regionTax";
 import { SplCardDetails } from "@/types/splCardDetails";
 import { useCallback } from "react";
@@ -26,7 +26,7 @@ export type Props = {
   spsRatio: number;
   regionTax: RegionTax[] | null;
   marketData: LowestMarketData | null;
-  onChange: (index: number, info: ProductionInfo) => void;
+  onChange: (index: number, info: PlannerProductionInfo | null) => void;
   onDelete?: (index: number) => void;
   deletable?: boolean;
   importPlotId?: number;
@@ -46,7 +46,7 @@ export function DeedPlanning({
   importPlotId,
 }: Props) {
   const emitPlanChange = useCallback(
-    (info: ProductionInfo) => onChange(index, info),
+    (info: PlannerProductionInfo | null) => onChange(index, info),
     [index, onChange]
   );
 

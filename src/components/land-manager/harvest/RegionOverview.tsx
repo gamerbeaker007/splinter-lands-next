@@ -1,5 +1,6 @@
 "use client";
 
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import HarvestButton from "@/components/land-manager/harvest/HarvestButton";
 import LastHarvestAgeChip from "@/components/land-manager/harvest/LastHarvestAgeChip";
 import { renderResourceChip } from "@/components/ui/resource/Resource";
@@ -16,7 +17,6 @@ import {
   aggregateCosts,
   effectiveBalance,
 } from "@/lib/shared/landManagerUtils";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { land_hammer_icon_url } from "@/lib/shared/statics_icon_urls";
 import { getHarvestRegion } from "@/lib/utils/deedUtil";
 import { DonationConfig } from "@/types/landManager";
@@ -59,7 +59,13 @@ interface Props {
 
 // ── Harvestable chips ──────────────────────────────────────────────────────
 
-function ResourceChips({ resources }: { resources: SplHarvestableResource[] }) {
+function ResourceChips({
+  resources,
+  mixedOre,
+}: {
+  resources: SplHarvestableResource[];
+  mixedOre: boolean;
+}) {
   if (resources.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary">
@@ -72,7 +78,9 @@ function ResourceChips({ resources }: { resources: SplHarvestableResource[] }) {
       {resources.map((r) => (
         <Fragment key={r.token_symbol}>
           {renderResourceChip(
-            r.token_symbol as Resource,
+            (mixedOre && r.token_symbol === "IRON"
+              ? "ORE"
+              : r.token_symbol) as Resource,
             r.amount_claimable,
             true
           )}
@@ -115,7 +123,7 @@ function HarvestCostsCell({
                 spacing={0.5}
               >
                 <Image
-                  src={RESOURCE_ICON_MAP[symbol] ?? land_hammer_icon_url}
+                  src={resourceIconSrc(symbol) ?? land_hammer_icon_url}
                   alt={capitalize(symbol.toLowerCase())}
                   width={16}
                   height={16}
@@ -201,7 +209,10 @@ function RegionRow({
             {error}
           </Typography>
         ) : (
-          <ResourceChips resources={harvestable} />
+          <ResourceChips
+            resources={harvestable}
+            mixedOre={!!region.resources}
+          />
         )}
       </TableCell>
 
@@ -210,7 +221,11 @@ function RegionRow({
       </TableCell>
 
       <TableCell>
-        <RegionAnalysisCell resources={harvestable} pools={pools} />
+        <RegionAnalysisCell
+          resources={harvestable}
+          pools={pools}
+          mixedOre={!!region.resources}
+        />
       </TableCell>
 
       <TableCell>

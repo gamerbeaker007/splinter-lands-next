@@ -1,8 +1,10 @@
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { CaptureRateOutput } from "@/components/player-overview/deed-overview/land-deed-card/info-sections/CaptureRateOutput";
 import { TotemChanceOutput } from "@/components/player-overview/deed-overview/land-deed-card/info-sections/TotemChangeOutput";
 import { PlanningLink } from "@/components/player-overview/deed-overview/land-deed-card/link-components/PlanningLink";
 import { Resource } from "@/constants/resource/resource";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { getDeedWorksiteType } from "@/lib/filters";
+import { buildingRulesApply } from "@/lib/shared/buildings/building-staking-rules";
 import { land_under_construction_icon_url } from "@/lib/shared/statics_icon_urls";
 import { getDeedImg } from "@/lib/utils/deedUtil";
 import { DeedComplete } from "@/types/deed";
@@ -47,16 +49,19 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
   const deedType = deed.deed_type!;
   const plotStatus = deed.plot_status!;
   const rarity = deed.rarity!;
-  const worksiteType = deed.worksite_type!;
+  const worksiteType =
+    getDeedWorksiteType(deed) ||
+    (deed.keep ? "KEEP" : deed.castle ? "CASTLE" : "");
 
   const productionInfo = deed.productionInfo;
   const resource = deed.worksiteDetail?.token_symbol ?? "";
 
   const isConstruction = deed.worksiteDetail?.is_construction ?? false;
+  const isBuilding = buildingRulesApply(deed);
 
   const resourceIcon = isConstruction
     ? land_under_construction_icon_url
-    : RESOURCE_ICON_MAP[resource];
+    : resourceIconUrl(resource);
 
   const cardImg = getDeedImg(
     magicType,
@@ -130,7 +135,8 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
       />
 
       <WorksiteInfo
-        worksiteType={deed.worksiteDetail?.worksite_type ?? "Undeveloped"}
+        worksiteType={worksiteType || "Undeveloped"}
+        buildingType={deed.building_type}
         pos={{ x: "15px", y: "45px", w: "400px" }}
       />
 
@@ -165,7 +171,8 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
         pos={{ x: "137px", y: "125px", w: "300px" }}
       />
 
-      {(resource === "TAX" || resource === "RESEARCH") && (
+      {/* Only Keeps and Castles roll totem fragments (no more Research Huts). */}
+      {resource === "TAX" && (
         <TotemChanceOutput
           estimateChange={deed.worksiteDetail?.estimated_totem_chance ?? 0}
           pos={{ x: "330px", y: "120px", w: "110px" }}
@@ -202,23 +209,28 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
         pos={{ x: "15px", y: "290px", w: "465px" }}
       />
 
-      <ConsumeProduceInfo
-        produce={productionInfo?.produce}
-        consume={productionInfo?.consume}
-        resource={resource as Resource}
-        pos={{ x: isTax ? "515px" : "600px", y: "180px", w: "auto" }}
-      />
+      {!isBuilding && (
+        <>
+          <ConsumeProduceInfo
+            produce={productionInfo?.produce}
+            consume={productionInfo?.consume}
+            resource={resource as Resource}
+            isOreMine={worksiteType === "Ore Mine" && !isConstruction}
+            pos={{ x: isTax ? "515px" : "600px", y: "180px", w: "auto" }}
+          />
 
-      <DECInfo
-        productionInfo={productionInfo}
-        resource={resource}
-        isPerHour={isTax ? false : true}
-        pos={{
-          x: isTax ? "675px" : "600px",
-          y: isTax ? "180px" : "310px",
-          w: "auto",
-        }}
-      />
+          <DECInfo
+            productionInfo={productionInfo}
+            resource={resource}
+            isPerHour={isTax ? false : true}
+            pos={{
+              x: isTax ? "675px" : "600px",
+              y: isTax ? "180px" : "310px",
+              w: "auto",
+            }}
+          />
+        </>
+      )}
     </Box>
   );
 };

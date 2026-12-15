@@ -1,8 +1,12 @@
 "use client";
 
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import { formatCompactNumber } from "@/lib/formatters";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
-import { RegionActiveSummary } from "@/types/regionActiveSummary";
+import { building_in_box_icon_url } from "@/lib/shared/statics_icon_urls";
+import {
+  BUILDINGS_ACTIVITY_KEY,
+  RegionActiveSummary,
+} from "@/types/regionActiveSummary";
 import { Avatar, Box, Card, CardContent, Typography } from "@mui/material";
 
 type Props = {
@@ -11,9 +15,16 @@ type Props = {
 };
 
 export function ResourceActiveSummaryCard({ resource, summary }: Props) {
-  const iconUrl = RESOURCE_ICON_MAP[resource] || "";
+  const isBuildings = resource === BUILDINGS_ACTIVITY_KEY;
+  const iconUrl = isBuildings
+    ? building_in_box_icon_url
+    : resourceIconSrc(resource) || "";
 
-  const resourceName = resource === "" ? "Unknown Resource" : resource;
+  const resourceName = isBuildings
+    ? "Buildings"
+    : resource === ""
+      ? "Unknown Resource"
+      : resource;
 
   return (
     <Card

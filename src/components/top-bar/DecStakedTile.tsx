@@ -40,6 +40,10 @@ export default function DecStakedTile() {
         DEC staked on land
       </Typography>
       <DetailRow label="Total staked" value={formatNumber(staked)} />
+      <DetailRow
+        label="Building stake (included)"
+        value={formatNumber(summary.totalBuildingDecStaked)}
+      />
       <DetailRow label="Total needed" value={formatNumber(needed)} />
       <DetailRow
         label="Total in use"

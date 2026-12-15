@@ -24,6 +24,7 @@ import {
   Button,
   capitalize,
   Checkbox,
+  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -43,6 +44,11 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SpotCardVM } from "../productionConfigTypes";
 import { scoreLandCard } from "./workerScoring";
+import {
+  borrowedCardRestriction,
+  foremanCapLabel,
+} from "@/lib/shared/buildings/building-staking-rules";
+import { isForeman } from "@/lib/shared/buildings/foreman";
 import { useAppTheme } from "@/lib/frontend/context/ThemeSetup";
 
 type WorkerSortKey =
@@ -118,6 +124,10 @@ function compareRows(a: SpotCardVM, b: SpotCardVM, key: WorkerSortKey): number {
 /** Persistence scope: the worker picker's own saved filter settings. */
 const CARD_FILTER_SCOPE_WORKER_SELECT = "production-worker-select";
 
+function isForemanCard(card: PlayerLandCard): boolean {
+  return isForeman({ edition: card.edition, landBoosts: card.landBoost });
+}
+
 const DEFAULT_CARD_FILTER: CardFilterOptions = {
   cardName: "",
   rarities: [],
@@ -161,6 +171,14 @@ interface Props {
   emptySlots: number;
   /** Card UIDs to exclude (already staged on this plot / staged elsewhere). */
   excludeUids: string[];
+  /**
+   * SPL's building transition rules apply to this plot. Borrowed foremen are
+   * unavailable here; other borrowed cards depend on the building's settings
+   * and queue.
+   */
+  buildingRules?: boolean;
+  isRentable?: boolean;
+  hasOtherPlayersOrders?: boolean;
   onClose: () => void;
   onConfirm: (picks: SpotCardVM[]) => void;
 }
@@ -169,13 +187,25 @@ function isLandSelectable(
   card: SpotCardVM,
   isSelected: boolean,
   selected: number,
-  emptySlots: number
+  emptySlots: number,
+  player: string,
+  restrictions: {
+    buildingRulesApply: boolean;
+    isRentable: boolean;
+    hasOtherPlayersOrders: boolean;
+  }
 ): {
   valid: boolean;
   reason: string;
 } {
   // Check if the card's set is valid for this deed.
-  if (card.inSet) {
+  const borrowedIssue = borrowedCardRestriction(card, player, restrictions);
+  if (borrowedIssue) {
+    return {
+      valid: false,
+      reason: borrowedIssue,
+    };
+  } else if (card.inSet) {
     return { valid: false, reason: "Card is part of set" };
   } else if (card.onWagon) {
     return { valid: false, reason: "Card is on wagon" };
@@ -194,6 +224,9 @@ export default function WorkerSelectDialog({
   username,
   emptySlots,
   excludeUids,
+  buildingRules = false,
+  isRentable = false,
+  hasOtherPlayersOrders = false,
   onClose,
   onConfirm,
 }: Props) {
@@ -209,6 +242,10 @@ export default function WorkerSelectDialog({
     { errorMessage: "Failed to load cards" }
   );
   const cards: PlayerLandCard[] | null = loadedCards ?? null;
+  const foremanCount = useMemo(
+    () => cards?.filter(isForemanCard).length ?? 0,
+    [cards]
+  );
   const {
     filters: filter,
     setFilters: setFilter,
@@ -349,6 +386,7 @@ export default function WorkerSelectDialog({
                 filteredCardCount={rows.length}
                 filterOptions={filter}
                 onFilterChange={setFilter}
+                foremanCount={foremanCount}
                 onResetFilters={resetFilter}
               />
             </Box>
@@ -422,7 +460,13 @@ export default function WorkerSelectDialog({
                           r,
                           isSelected,
                           selected.size,
-                          emptySlots
+                          emptySlots,
+                          username,
+                          {
+                            buildingRulesApply: buildingRules,
+                            isRentable,
+                            hasOtherPlayersOrders,
+                          }
                         );
                         const disabled = !valid;
                         return (
@@ -454,6 +498,15 @@ export default function WorkerSelectDialog({
                               <Typography variant="body2" noWrap>
                                 {r.name}
                               </Typography>
+                              {buildingRules && foremanCapLabel(r) && (
+                                <Chip
+                                  size="small"
+                                  color="primary"
+                                  variant="outlined"
+                                  label={foremanCapLabel(r)}
+                                  sx={{ height: 18, fontSize: 10 }}
+                                />
+                              )}
                             </TableCell>
                             <TableCell sx={{ textTransform: "capitalize" }}>
                               <Avatar

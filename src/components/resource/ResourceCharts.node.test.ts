@@ -19,9 +19,10 @@ vi.mock("@/components/ui/graph/FullscreenPlotWrapper", () => ({
 }));
 
 import { useResourceChartSelection } from "@/components/resource/ResourceChartFilter";
-import { ResourceFactorChart } from "@/components/resource/conversion/factor/ResourceFactorChart";
+import { ResourceFactorChart } from "@/components/resource/history/ResourceFactorChart";
 import TradeHubVolumeChart from "@/components/resource/trade-hub/TradeHubVolumeChart";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
+import { computeTradeHubDaily } from "@/lib/shared/tradeHubHistoryPeriod";
 
 function metric(symbol: string, decVolume: number): ResourceHubMetrics {
   const date = new Date("2026-01-01T00:00:00Z");
@@ -45,6 +46,8 @@ function metric(symbol: string, decVolume: number): ResourceHubMetrics {
     dec_usd_value: 1,
     grain_equivalent: 1,
     factor: 1,
+    is_external_resource: null,
+    burned_dec: null,
   };
 }
 
@@ -84,7 +87,7 @@ describe("resource chart selection", () => {
     function Probe() {
       const { selected, filteredData } = useResourceChartSelection(
         data,
-        NATURAL_RESOURCES
+        REGIONAL_RESOURCES
       );
       return createElement(
         "span",
@@ -100,29 +103,37 @@ describe("resource chart selection", () => {
   it("keeps the grain factor chart limited to comparable resources", () => {
     renderToStaticMarkup(
       createElement(ResourceFactorChart, {
-        data: [
-          metric("GRAIN", 1),
-          metric("WOOD", 1),
-          metric("STONE", 1),
-          metric("IRON", 1),
-          metric("NEW", 1),
-        ],
+        data: ["GRAIN", "WOOD", "STONE", "IRON", "ORE", "SEED", "NEW"].map(
+          (symbol) => ({
+            date: "2026-01-01",
+            token_symbol: symbol,
+            factor: 1,
+            resource_price: 1,
+            dec_price: 1,
+            dec_usd_value: 1,
+          })
+        ),
       })
     );
     expect(plot.traces.map((trace) => trace.name)).toEqual([
       "WOOD",
       "STONE",
-      "IRON",
+      "SEED",
       "DEC/USD",
       "1.00 (Grain baseline)",
     ]);
-    expect(plot.traces[3].x).toHaveLength(5);
+    // One DEC/USD point per date, not one per pool.
+    expect(plot.traces[3].x).toEqual(["2026-01-01"]);
   });
 
   it("filters pool traces without changing the all-pool total", () => {
     renderToStaticMarkup(
       createElement(TradeHubVolumeChart, {
-        data: [metric("WOOD", 0), metric("IRON", 20), metric("NEW", 5)],
+        ...computeTradeHubDaily([
+          metric("WOOD", 0),
+          metric("IRON", 20),
+          metric("NEW", 5),
+        ]),
         selectedSymbols: ["WOOD"],
       })
     );

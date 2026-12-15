@@ -1,4 +1,5 @@
-import { Deed } from "@/generated/prisma/client";
+import type { SplDeed } from "@/types/spl/deeds";
+import { getPlotWorksiteType } from "@/lib/filters";
 import { determineCardInfo, findCardElement } from "@/lib/utils/cardUtil";
 import { CardSetNameLandValid, editionMap } from "@/types/editions";
 import {
@@ -100,13 +101,15 @@ export function getLowestCardPriceList(
   return Array.from(map.values());
 }
 
-export function getLowestDeedPriceList(deeds: Deed[]): LowestDeedPriceEntry[] {
+export function getLowestDeedPriceList(
+  deeds: SplDeed[]
+): LowestDeedPriceEntry[] {
   const map = new Map<string, LowestDeedPriceEntry>();
   for (const deed of deeds) {
     const rarity = deed.rarity as PlotRarity;
     const status = deed.plot_status as PlotStatus;
     const deedType = deed.deed_type?.toLowerCase() as DeedType;
-    const worksiteType = deed.worksite_type || undefined;
+    const worksiteType = getPlotWorksiteType(deed) ?? undefined;
     const price = Number(deed.listing_price ?? 0);
 
     // Add worksiteType to key if it's KEEP or CASTLE

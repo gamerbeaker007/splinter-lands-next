@@ -1,11 +1,9 @@
 "use client";
 
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import React from "react";
-import {
-  DEFAULT_DONATION_DAILY_CAPS,
-  DonationConfig,
-} from "@/types/landManager";
+import { DonationConfig } from "@/types/landManager";
 import { InfoOutlined } from "@mui/icons-material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
@@ -41,6 +39,12 @@ export default function DonationSettingsSection({
   ) => onChange({ ...donation, [key]: value });
 
   const setCap = (symbol: string, value: string) => {
+    if (value === "") {
+      const dailyCaps = { ...donation.daily_caps };
+      delete dailyCaps[symbol];
+      onChange({ ...donation, daily_caps: dailyCaps });
+      return;
+    }
     const parsed = Number(value);
     onChange({
       ...donation,
@@ -62,6 +66,8 @@ export default function DonationSettingsSection({
       >
         Configure optional donation transfers after harvest. Set a daily cap per
         resource to limit total donations on a single day across all regions.
+        Defaults are worth 40,000 grain each, scaled by the worksite mint rate.
+        A cleared cap returns to its default after saving.
       </Typography>
 
       <Stack gap={1.5}>
@@ -117,7 +123,12 @@ export default function DonationSettingsSection({
               Daily caps
             </Typography>
             <Stack spacing={1}>
-              {Object.keys(DEFAULT_DONATION_DAILY_CAPS).map((symbol) => (
+              {[
+                ...new Set([
+                  ...REGIONAL_RESOURCES,
+                  ...Object.keys(donation.daily_caps),
+                ]),
+              ].map((symbol) => (
                 <Stack
                   key={symbol}
                   direction="row"
@@ -127,7 +138,7 @@ export default function DonationSettingsSection({
                   <Tooltip title={symbol}>
                     <Box
                       component="img"
-                      src={RESOURCE_ICON_MAP[symbol]}
+                      src={resourceIconSrc(symbol)}
                       alt={symbol}
                       sx={{ width: 22, height: 22, flexShrink: 0 }}
                     />
@@ -135,7 +146,8 @@ export default function DonationSettingsSection({
                   <TextField
                     size="small"
                     type="number"
-                    value={donation.daily_caps[symbol] ?? 0}
+                    value={donation.daily_caps[symbol] ?? ""}
+                    placeholder="Default"
                     onChange={(e) => setCap(symbol, e.target.value)}
                     slotProps={{ htmlInput: { min: 0 } }}
                     sx={{ flex: 1 }}

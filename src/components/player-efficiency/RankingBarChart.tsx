@@ -20,7 +20,13 @@ export default function RankingBarChart({
   currentPlayer,
 }: Props) {
   const sorted = [...data]
-    .filter((d) => d[valueField] !== undefined && d[rankField] !== undefined)
+    .filter(
+      (d) =>
+        typeof d[valueField] === "number" &&
+        Number.isFinite(d[valueField]) &&
+        typeof d[rankField] === "number" &&
+        Number.isFinite(d[rankField])
+    )
     .sort((a, b) => Number(a[rankField])! - Number(b[rankField]!));
 
   const players = sorted.map((d) => d.player);
@@ -39,7 +45,7 @@ export default function RankingBarChart({
     <Box flex={1} minWidth={0}>
       <Box justifyItems={"center"}>
         <Typography variant="h5">{title}</Typography>
-        {currentPlayer && selectedRank !== undefined && (
+        {currentPlayer && typeof selectedRank === "number" && (
           <Typography variant="body2" color="secondary.main" fontSize={14}>
             {currentPlayer} rank: {selectedRank} / {sorted.length}
           </Typography>

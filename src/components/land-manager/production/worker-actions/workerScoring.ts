@@ -11,6 +11,10 @@ import {
 } from "@/lib/frontend/utils/plannerCalcs";
 import { WorkerPlanPick, WorkerPlanPlotCard } from "@/types/landManager";
 import { determineCardMaxBCX } from "@/lib/utils/cardUtil";
+import {
+  effectiveBuildingPp,
+  projectWorkOrderPp,
+} from "@/lib/shared/buildings/building-staking-rules";
 import { DeedComplete } from "@/types/deed";
 import { CardSetNameLandValid } from "@/types/editions";
 import {
@@ -81,6 +85,7 @@ export function scoreLandCard(
       card.subElement
     ),
     fromChain: false,
+    owner: card.owner,
     onWagon: card.onWagon,
     inSet: card.inSet,
     isListed: card.isListed && card.owned, // only show listed if owned (not delegated)
@@ -132,7 +137,7 @@ export interface PlotProjection {
   produce: ResourceAmount[];
   /** Consumed resource(s) per hour (amount in resource units, e.g. GRAIN/IRON). */
   consume: ResourceAmount[];
-  netDEC: number;
+  netDEC: number | null;
   rationingLite: boolean;
   captureRate: number | null;
 }
@@ -187,6 +192,26 @@ export function projectPlot(
   };
 }
 
+/** Buildings have no worksite output: only the PP is projected. */
+export function projectBuildingPlot(
+  deed: DeedComplete,
+  workers: SlotCardLike[],
+  overrides?: PlotBoostOverrides
+): PlotProjection {
+  const slots = workers.map((w, i) => spotCardToSlotInput(w, i));
+  const plot = deedToPlotPlannerData(deed, slots, overrides);
+  const { totalBasePP, totalBoostedPP } = calcTotalPP(plot);
+  return {
+    basePP: totalBasePP,
+    boostedPP: totalBoostedPP,
+    produce: [],
+    consume: [],
+    netDEC: null,
+    rationingLite: false,
+    captureRate: null,
+  };
+}
+
 export interface WorkerPlanPlotProjection {
   current: PlotProjection;
   next: PlotProjection;
@@ -203,24 +228,7 @@ export function projectWorkerPlanPlot(
   spsRatio: number,
   regionTax: RegionTax[] | null
 ): WorkerPlanPlotProjection {
-  // A pick without a free slot is not staked, so it is not projected either
-  // (and must not borrow an occupied slot id).
-  const selectedCards = picks
-    .slice(0, emptySlots.length)
-    .map((pick, index) => ({
-      uid: pick.card_uid,
-      name: pick.card_name,
-      set: pick.card_set,
-      rarity: pick.rarity,
-      bcx: pick.bcx,
-      foil: pick.foil,
-      element: pick.element,
-      secondaryElement: pick.secondary_element,
-      bloodline: pick.bloodline,
-      landBoosts: pick.land_boosts,
-      landBasePP: pick.land_base_pp,
-      slot: emptySlots[index],
-    }));
+  const selectedCards = picksAsSlotCards(picks, emptySlots);
   const current = projectPlot(
     deed,
     currentWorkers,
@@ -237,7 +245,40 @@ export function projectWorkerPlanPlot(
     undefined,
     regionTax
   );
+  return {
+    current,
+    next,
+    selectedPPByUid: selectedPP(deed, currentWorkers, selectedCards),
+  };
+}
 
+/**
+ * The plan's picks as slot cards. A pick without a free slot is not staked,
+ * so it is not projected either (and must not borrow an occupied slot id).
+ */
+function picksAsSlotCards(picks: WorkerPlanPick[], emptySlots: number[]) {
+  return picks.slice(0, emptySlots.length).map((pick, index) => ({
+    uid: pick.card_uid,
+    name: pick.card_name,
+    set: pick.card_set,
+    rarity: pick.rarity,
+    bcx: pick.bcx,
+    foil: pick.foil,
+    element: pick.element,
+    secondaryElement: pick.secondary_element,
+    bloodline: pick.bloodline,
+    landBoosts: pick.land_boosts,
+    landBasePP: pick.land_base_pp,
+    slot: emptySlots[index],
+  }));
+}
+
+/** Base and boosted PP of each pick next to the current workers. */
+function selectedPP(
+  deed: DeedComplete,
+  currentWorkers: WorkerPlanPlotCard[],
+  selectedCards: ReturnType<typeof picksAsSlotCards>
+): WorkerPlanPlotProjection["selectedPPByUid"] {
   const slots = [...currentWorkers, ...selectedCards].map((card, index) =>
     spotCardToSlotInput(card, index)
   );
@@ -253,5 +294,42 @@ export function projectWorkerPlanPlot(
     };
   }
 
-  return { current, next, selectedPPByUid };
+  return selectedPPByUid;
+}
+
+export interface BuildingWorkerPlanProjection {
+  /** PP per hour the building works its queue with now. */
+  currentPpPerHour: number;
+  /** After the picks are staked (estimate). */
+  nextPpPerHour: number;
+  selectedPPByUid: WorkerPlanPlotProjection["selectedPPByUid"];
+}
+
+/**
+ * A building plot's PP/h before and after the plan's picks (no resource
+ * production: a building works work orders). The way the Configure panel
+ * projects it: SPL's current PP/h (`total_harvest_pp`) scaled by how the
+ * effective boosted PP changes, base PP above the building's cap left out.
+ */
+export function projectBuildingWorkerPlanPlot(
+  deed: DeedComplete,
+  currentWorkers: WorkerPlanPlotCard[],
+  picks: WorkerPlanPick[],
+  emptySlots: number[]
+): BuildingWorkerPlanProjection {
+  const selectedCards = picksAsSlotCards(picks, emptySlots);
+  const current = projectBuildingPlot(deed, currentWorkers);
+  const next = projectBuildingPlot(deed, [...currentWorkers, ...selectedCards]);
+  const cap = deed.stakingDetail?.total_base_pp_cap ?? 0;
+  const currentPpPerHour =
+    deed.stakingDetail?.total_harvest_pp ?? current.boostedPP;
+  return {
+    currentPpPerHour,
+    nextPpPerHour: projectWorkOrderPp(
+      currentPpPerHour,
+      effectiveBuildingPp(current.boostedPP, { basePp: current.basePP, cap }),
+      effectiveBuildingPp(next.boostedPP, { basePp: next.basePP, cap })
+    ),
+    selectedPPByUid: selectedPP(deed, currentWorkers, selectedCards),
+  };
 }

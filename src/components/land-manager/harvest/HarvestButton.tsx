@@ -8,7 +8,10 @@ import {
 import { getLandPools } from "@/lib/frontend/land-data";
 import { planDesiredDonations } from "@/lib/frontend/donationPayment";
 import { broadcastHarvest } from "@/lib/frontend/executeHarvestFlow";
-import { summarizeHarvestedResources } from "@/lib/frontend/harvestOps";
+import {
+  confirmedHarvest,
+  summarizeHarvestedResources,
+} from "@/lib/frontend/harvestOps";
 import {
   DEFAULT_DONATION_RECIPIENT,
   DonationConfig,
@@ -74,8 +77,6 @@ export default function HarvestButton({
       region_number: regionNumber,
       name: regionName,
     };
-    const harvestableMap = { [regionUid]: harvestable };
-
     try {
       const { pools } = await getLandPools();
 
@@ -86,16 +87,19 @@ export default function HarvestButton({
         setErrorMessage(harvestRes.error ?? "Harvest failed");
         return;
       }
+      const confirmedHarvestable = {
+        [regionUid]: confirmedHarvest(harvestRes.results?.[0]),
+      };
       await recordHarvestLog({
         player: username,
-        resources: summarizeHarvestedResources(harvestableMap),
+        resources: summarizeHarvestedResources(confirmedHarvestable),
         txIds: harvestRes.opTxIds,
       }).catch(() => {});
 
       // ── Phase 2: donations ──
       const desired = planDesiredDonations(
         [region],
-        harvestableMap,
+        confirmedHarvestable,
         () => applyDonation,
         donation.pct
       );

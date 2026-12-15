@@ -15,6 +15,7 @@ import {
   type PlayerAuthorityLists,
 } from "@/lib/shared/playerAuthorities";
 import { regionBalanceFrom } from "@/lib/shared/spl/splReads";
+import { isBuildingPlot } from "@/lib/shared/worksiteEligibility";
 import type { DeedComplete } from "@/types/deed";
 import type { MythicDeed } from "@/types/landManager";
 import type {
@@ -217,6 +218,38 @@ export async function getDecBalance(username: string): Promise<number> {
   return splBrowser.fetchDecBalance(username);
 }
 
+/** Always live — these balances are shared by the player's wallet, not regions. */
+export async function getWalletTokenBalances(
+  username: string,
+  tokens: string[]
+): Promise<Record<string, number>> {
+  const balances = await splBrowser.fetchPlayerBalances(username, tokens);
+  return Object.fromEntries(
+    tokens.map((token) => [
+      token.toUpperCase(),
+      Number(
+        balances.find(
+          (balance) => balance.token.toUpperCase() === token.toUpperCase()
+        )?.balance ?? 0
+      ),
+    ])
+  );
+}
+
+/** Always live — work-order player-balance inputs must be checked before placing. */
+export async function getCinderBalance(username: string): Promise<number> {
+  return (await getWalletTokenBalances(username, ["CINDER"])).CINDER ?? 0;
+}
+
+/** Always live — Time Crystals are the player's wallet token `TC`. */
+export async function getTimeCrystalBalance(username: string): Promise<number> {
+  const balance = (await getWalletTokenBalances(username, ["TC"])).TC ?? 0;
+  if (!Number.isFinite(balance) || balance < 0) {
+    throw new Error("Splinterlands returned an invalid Time Crystal balance");
+  }
+  return balance;
+}
+
 // ── Land pools (global — always live, swap math needs current reserves) ───
 
 export async function getLandPools(): Promise<{
@@ -239,31 +272,27 @@ const poolPositionCache =
 
 /**
  * The player's LP position in each requested resource pool, keyed by symbol.
- * A pool the player has no position in is returned with zeroed shares rather
- * than omitted, so callers can index without null checks.
+ * One read covers every pool (`/land/liquidity/pools/<player>/all`); a pool
+ * the player has no position in is returned with zeroed shares rather than
+ * omitted, so callers can index without null checks. Positions in pools that
+ * weren't requested are included as well.
  */
 export async function getPlayerPoolPositions(
   player: string,
   symbols: string[],
   force = false
 ): Promise<Record<string, SplPlayerPoolPosition>> {
-  const key = `${player.toLowerCase()}:pool-positions:${[...symbols].sort().join(",")}|`;
-  return memo(poolPositionCache, key, force, async () => {
-    const results = await Promise.allSettled(
-      symbols.map((symbol) =>
-        splBrowser.fetchPlayerResourcePoolPosition(player, symbol)
-      )
-    );
-    const positions: Record<string, SplPlayerPoolPosition> = {};
-    symbols.forEach((symbol, i) => {
-      const r = results[i];
-      positions[symbol] =
-        r.status === "fulfilled"
-          ? r.value
-          : { symbol, shares: 0, vestingShares: 0 };
-    });
-    return positions;
-  });
+  const held = await memo(
+    poolPositionCache,
+    `${player.toLowerCase()}:pool-positions|`,
+    force,
+    () => splBrowser.fetchPlayerPoolPositions(player)
+  );
+  const positions: Record<string, SplPlayerPoolPosition> = { ...held };
+  for (const symbol of symbols) {
+    positions[symbol] ??= { symbol, shares: 0, vestingShares: 0 };
+  }
+  return positions;
 }
 
 // ── Deeds ─────────────────────────────────────────────────────────────────
@@ -289,7 +318,11 @@ export async function getPlayerWorksiteData(): Promise<PlayerWorksiteData> {
   return worksiteDataCache(`${player}:worksite-data|`, async () => {
     try {
       const raw = await splBrowser.fetchRegionDataPlayer(player);
-      return { deeds: mapRegionDataToDeedComplete(raw), username: player };
+      // Building plots belong to the Buildings page.
+      const deeds = mapRegionDataToDeedComplete(raw).filter(
+        (deed) => !isBuildingPlot(deed)
+      );
+      return { deeds, username: player };
     } catch (error) {
       const msg = error instanceof Error ? error.message : "Unknown error";
       return { deeds: [], username: player, error: msg };
@@ -312,11 +345,41 @@ export async function getPlayerMythicDeeds(
   if (!session) return [];
   const player = session.username;
   return memo(mythicDeedsCache, `${player}:mythic-deeds|`, force, () =>
-    loadPlayerMythicDeeds(player)
+    loadPlayerMythicDeeds(player, session.token, force)
   );
 }
 
-async function loadPlayerMythicDeeds(player: string): Promise<MythicDeed[]> {
+/**
+ * TRIFOIL is not in the keep/castle tax vault (`/land/resources/taxes`); SPL
+ * reports it per plot as `projected_trifoil_accumulation` in the region
+ * overview. Plot id → projected TRIFOIL for the given regions; a failed region
+ * read contributes nothing.
+ */
+async function projectedTrifoilByPlot(
+  player: string,
+  token: string,
+  regionUids: string[],
+  force: boolean
+): Promise<Map<number, number>> {
+  const overviews = await Promise.allSettled(
+    regionUids.map((uid) => regionOverview(player, token, uid, force))
+  );
+  const byPlot = new Map<number, number>();
+  for (const overview of overviews) {
+    if (overview.status !== "fulfilled") continue;
+    for (const plot of overview.value?.plots ?? []) {
+      const trifoil = plot.projected_trifoil_accumulation ?? 0;
+      if (trifoil > 0) byPlot.set(plot.plot_id, trifoil);
+    }
+  }
+  return byPlot;
+}
+
+async function loadPlayerMythicDeeds(
+  player: string,
+  token: string,
+  force: boolean
+): Promise<MythicDeed[]> {
   const { deeds, worksite_details } =
     await splBrowser.fetchRegionDataPlayer(player);
   const mythicDeeds = deeds.filter(
@@ -324,9 +387,17 @@ async function loadPlayerMythicDeeds(player: string): Promise<MythicDeed[]> {
   );
   if (mythicDeeds.length === 0) return [];
 
-  const taxResults = await Promise.allSettled(
-    mythicDeeds.map((d) => splBrowser.fetchTaxes(d.deed_uid))
-  );
+  const [taxResults, trifoilByPlot] = await Promise.all([
+    Promise.allSettled(
+      mythicDeeds.map((d) => splBrowser.fetchTaxes(d.deed_uid))
+    ),
+    projectedTrifoilByPlot(
+      player,
+      token,
+      [...new Set(mythicDeeds.map((d) => d.region_uid))],
+      force
+    ),
+  ]);
 
   const result: MythicDeed[] = mythicDeeds.map((deed, i) => {
     const wsDetail = worksite_details.find((w) => w.deed_uid === deed.deed_uid);
@@ -335,6 +406,13 @@ async function loadPlayerMythicDeeds(player: string): Promise<MythicDeed[]> {
       taxResult.status === "fulfilled"
         ? taxResult.value.taxes.filter((t) => t.balance > 0)
         : [];
+    const trifoil = trifoilByPlot.get(deed.plot_id) ?? 0;
+    if (trifoil > 0) {
+      taxes.push({
+        token: "TRIFOIL",
+        balance: Number.parseFloat(trifoil.toFixed(3)),
+      });
+    }
     const capacity =
       taxResult.status === "fulfilled" ? taxResult.value.capacity : 0;
     const kingdom_type: "keep" | "castle" =

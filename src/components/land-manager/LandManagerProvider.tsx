@@ -45,6 +45,7 @@ interface Props {
 const NAV_TABS: { label: ReactNode; href: string }[] = [
   { label: "Harvest", href: "/land-manager/harvest" },
   { label: "Production", href: "/land-manager/production" },
+  { label: "Buildings", href: "/land-manager/buildings" },
   { label: "Worksite", href: "/land-manager/worksite" },
   { label: "Rental Overview", href: "/land-manager/rental" },
   { label: <AlertsTabLabel />, href: "/land-manager/alerts" },

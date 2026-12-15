@@ -5,10 +5,11 @@ import { SimulationResult } from "@/components/planning/simulation-result/Simula
 import { usePageTitle } from "@/lib/frontend/context/PageTitleContext";
 import { LowestMarketData } from "@/types/planner/market/market";
 import { Prices, SplPriceData } from "@/types/price";
-import { ProductionInfo } from "@/types/productionInfo";
+import { PlannerProductionInfo } from "@/types/productionInfo";
 import { RegionTax } from "@/types/regionTax";
 import { SplCardDetails } from "@/types/splCardDetails";
 import {
+  Alert,
   Box,
   Container,
   Stack,
@@ -51,7 +52,7 @@ export default function PlanningPageContent({
     return Number.isFinite(id) && id > 0 ? id : undefined;
   }, [searchParams]);
 
-  const [plans, setPlans] = useState<ProductionInfo[]>([
+  const [plans, setPlans] = useState<(PlannerProductionInfo | null)[]>([
     {
       consume: [],
       produce: [],
@@ -61,7 +62,7 @@ export default function PlanningPageContent({
   ]);
 
   const handlePlanChange = useCallback(
-    (index: number, info: ProductionInfo) => {
+    (index: number, info: PlannerProductionInfo | null) => {
       setPlans((prev) => {
         const next = [...prev];
         next[index] = info;
@@ -103,7 +104,17 @@ export default function PlanningPageContent({
     <Container maxWidth={false} sx={{ px: { xs: 2, md: 6, lg: 8 } }}>
       <Stack spacing={3} mt={2}>
         {/* Top: Result, full width */}
-        <SimulationResult items={plans} />
+        {plans.some((plan) => plan === null) ? (
+          <Alert severity="warning">
+            Simulation totals are unavailable while a plot cannot be priced.
+          </Alert>
+        ) : (
+          <SimulationResult
+            items={plans.filter(
+              (plan): plan is PlannerProductionInfo => plan !== null
+            )}
+          />
+        )}
 
         {isLargeUp && (
           <Box sx={{ display: "flex", justifyContent: "left", mb: 2 }}>

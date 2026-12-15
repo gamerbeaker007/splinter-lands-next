@@ -22,10 +22,7 @@ const HEALTHY: LandManagerAlertsInput = {
   poolBufferRows: [],
   eligibility: { eligible: [], unpoweredSkipped: [] },
   stakedDEC: [decRegion(1, 100, 100)],
-  totalStaked: 100,
   totalRequired: 100,
-  globalShortfall: 0,
-  globalExcess: 0,
   worksiteAlerts: {
     loading: false,
     feedPlan: {
@@ -38,6 +35,12 @@ const HEALTHY: LandManagerAlertsInput = {
     undeveloped: [],
     hasPending: false,
   },
+  buildingAlerts: {
+    loading: false,
+    awaitingActivation: [],
+    claimableOrders: 0,
+    hasPending: false,
+  },
   playerAlerts: null,
   deedAlerts: null,
 };
@@ -48,8 +51,8 @@ const NO_PLAYER_ALERTS: PlayerAlerts = {
   assignedWorkersAlerts: [],
   noWorkersAlerts: [],
   terrainBoostAlerts: { negative: [], zeroNeutral: [], zeroNonNeutral: [] },
-  negativeDECNaturalResourceDeeds: [],
-  negativeDECOtherResourceDeeds: [],
+  negativeDECBaseResourceDeeds: [],
+  negativeDECSpsDeeds: [],
   tooMuchBasePP: [],
   noPowerSource: [],
   powerCoreWhileEnergized: [],
@@ -74,34 +77,33 @@ describe("buildLandManagerAlerts", () => {
     });
   });
 
-  it("classifies a global DEC shortfall as high and over-stake as low", () => {
+  it("classifies a DEC shortfall as high and over-stake as low", () => {
     const short = buildLandManagerAlerts({
       ...HEALTHY,
-      globalShortfall: 10.2,
+      stakedDEC: [decRegion(1, 100, 89.8)],
     });
     expect(short.map((a) => [a.key, a.severity])).toEqual([
       ["decShortfall", "error"],
     ]);
 
-    const over = buildLandManagerAlerts({ ...HEALTHY, globalExcess: 50 });
+    const over = buildLandManagerAlerts({
+      ...HEALTHY,
+      stakedDEC: [decRegion(1, 100, 150)],
+    });
     expect(over.map((a) => [a.key, a.severity])).toEqual([
       ["decOverStaked", "info"],
     ]);
   });
 
-  it("flags a regional imbalance only while the global pool is even", () => {
-    const stakedDEC = [decRegion(1, 100, 50), decRegion(2, 100, 150)];
+  it("never nets over-stake in one region against a shortfall in another", () => {
+    // R62's building is under construction: 0 in use, still needs 100,000.
+    const stakedDEC = [decRegion(62, 100_000, 0), decRegion(2, 100, 15_100)];
     expect(
       buildLandManagerAlerts({ ...HEALTHY, stakedDEC }).map((a) => a.key)
-    ).toEqual(["decImbalance"]);
-    // With a global shortfall the imbalance is folded into the shortfall.
-    expect(
-      buildLandManagerAlerts({
-        ...HEALTHY,
-        stakedDEC,
-        globalShortfall: 5,
-      }).map((a) => a.key)
-    ).toEqual(["decShortfall"]);
+    ).toEqual(["decShortfall", "decOverStaked"]);
+    const status = deriveDecStatus(stakedDEC);
+    expect(status.shortfall).toBe(100_000);
+    expect(status.excess).toBe(15_000);
   });
 
   it("includes player dashboard alerts and counts alert types per severity", () => {
@@ -180,15 +182,45 @@ describe("buildLandManagerAlerts", () => {
 });
 
 describe("deriveDecStatus", () => {
-  it("rounds the global gaps and lists per-region gaps", () => {
-    const status = deriveDecStatus(
-      [decRegion(1, 100, 40), decRegion(2, 100, 100)],
-      59.1,
-      0
-    );
+  it("sums and rounds the per-region gaps", () => {
+    const status = deriveDecStatus([
+      decRegion(1, 100, 40.9),
+      decRegion(2, 100, 100),
+      decRegion(3, 100, 120.5),
+    ]);
     expect(status.shortfall).toBe(60);
+    expect(status.excess).toBe(20);
     expect(status.regionsWithShortfall).toHaveLength(1);
-    expect(status.regionsWithShortfall[0].gap).toBe(60);
-    expect(status.hasRegionalImbalance).toBe(false);
+    expect(status.regionsOverStaked).toHaveLength(1);
+  });
+});
+
+describe("building alerts", () => {
+  it("raises a high alert for buildings waiting to be activated", () => {
+    const alerts = buildLandManagerAlerts({
+      ...HEALTHY,
+      buildingAlerts: {
+        loading: false,
+        awaitingActivation: [
+          { deedUid: "d1", plotLabel: "P-1-1-1", buildingName: "Mill" },
+        ],
+        claimableOrders: 3,
+        hasPending: true,
+      },
+    });
+    expect(alerts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "activateBuildings",
+          severity: "error",
+          count: 1,
+        }),
+        expect.objectContaining({
+          key: "claimWorkOrders",
+          severity: "warning",
+          count: 3,
+        }),
+      ])
+    );
   });
 });

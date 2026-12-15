@@ -2,10 +2,8 @@
 
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
 import { Resource } from "@/constants/resource/resource";
-import {
-  DEFAULT_ORDER_RESOURCES,
-  RESOURCE_COLOR_MAP,
-} from "@/lib/shared/statics";
+import { RESOURCE_COLOR_MAP } from "@/lib/shared/statics";
+import { compareResources } from "@/lib/shared/worksiteResource";
 import { ProductionPoints } from "@/types/productionPoints";
 import { Box } from "@mui/material";
 import { Data } from "plotly.js";
@@ -18,11 +16,7 @@ export default function ResourcePPChart({ production }: Props) {
   // Filter out Unknown Resource
   const resourceLabels = Object.keys(production)
     .filter((r) => r !== "")
-    .sort((a, b) => {
-      const indexA = DEFAULT_ORDER_RESOURCES.indexOf(a as Resource);
-      const indexB = DEFAULT_ORDER_RESOURCES.indexOf(b as Resource);
-      return indexA - indexB;
-    }) as Resource[];
+    .sort(compareResources) as Resource[];
 
   const rawTraces: Partial<Data>[] = resourceLabels.map((resourceLabel) => {
     const rawPP = production[resourceLabel].basePP;

@@ -7,7 +7,7 @@ import React from "react";
 
 type Props = {
   title: string;
-  dec: number;
+  dec: number | null;
   explanation: string;
 };
 
@@ -23,7 +23,11 @@ const TotalsDEC: React.FC<Props> = ({ title, dec, explanation }) => {
         >
           <Avatar src={dec_icon_url} sx={{ width: 75, height: 75 }} />
           <Box>{title}:</Box>
-          <Box>{formatCompactNumber(dec)} /hr</Box>
+          <Box>
+            {dec === null
+              ? "Unavailable (missing price)"
+              : `${formatCompactNumber(dec)} /hr`}
+          </Box>
           <Box>
             <Tooltip
               arrow

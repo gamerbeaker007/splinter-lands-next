@@ -3,7 +3,7 @@ import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapp
 import LoadingComponent from "@/components/ui/LoadingComponent";
 import { useRegionCompareRarity } from "@/hooks/useRegionCompareRarity";
 import { useFilters } from "@/lib/frontend/context/FilterContext";
-import { NATURAL_RESOURCES, PRODUCING_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES, PRODUCING_RESOURCES } from "@/lib/shared/statics";
 import { plotRarityOptions, RarityColor } from "@/types/planner";
 import { Box } from "@mui/material";
 import { Data } from "plotly.js";
@@ -45,8 +45,8 @@ export const RarityResourceCompareChart = () => {
     consumptionTraces.push({
       type: "bar",
       name: rarity,
-      x: NATURAL_RESOURCES,
-      y: NATURAL_RESOURCES.map(
+      x: REGIONAL_RESOURCES,
+      y: REGIONAL_RESOURCES.map(
         (resource) => summary.consumption?.[resource] ?? 0
       ),
       marker: { color: RarityColor[rarity] || "blue" },

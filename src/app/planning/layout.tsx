@@ -8,10 +8,7 @@ type PlanningLayoutProps = {
   children: ReactNode;
 };
 
-const pages = [
-  { key: "planning", label: "Planning", path: "/planning" },
-  { key: "playground", label: "Playground", path: "/planning/playground" },
-];
+const pages = [{ key: "planning", label: "Planning", path: "/planning" }];
 
 export default function PlanningLayout({ children }: PlanningLayoutProps) {
   return (

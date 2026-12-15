@@ -42,6 +42,12 @@ import {
   type RentedCardsList,
 } from "@/lib/shared/rentals";
 import { calcTaxProductionInfo } from "@/lib/shared/taxProduction";
+import { buildingRulesApply } from "@/lib/shared/buildings/building-staking-rules";
+import {
+  type BuildingPlotSelection,
+  type BuildingPlotState,
+  selectWorkerPlots,
+} from "@/lib/shared/workerPlanBuildings";
 import {
   computeWorkerEligibility,
   filterEligiblePlots,
@@ -65,9 +71,10 @@ import {
   RentalConfig,
   RentalPlan,
   WorkerEligibilityResult,
+  WorkerEligiblePlot,
   WorkerPlanPlotCard,
 } from "@/types/landManager";
-import type { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
+import type { SplDeedsResponse } from "@/types/spl/deeds";
 import type { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import type { StakedAssets } from "@/types/stakedAssets";
 import type { RegionTax } from "@/types/regionTax";
@@ -107,13 +114,13 @@ function memo<T>(
 // ── Deeds ─────────────────────────────────────────────────────────────────
 
 const DEEDS_TTL_MS = 15_000;
-const deedsCache = createBrowserCache<RawRegionDataResponse>(DEEDS_TTL_MS);
+const deedsCache = createBrowserCache<SplDeedsResponse>(DEEDS_TTL_MS);
 
 /** The logged-in player's raw deed data (`/land/deeds?player=`). */
-function loadPlayerDeeds(
+export function loadPlayerDeeds(
   player: string,
   fresh = false
-): Promise<RawRegionDataResponse> {
+): Promise<SplDeedsResponse> {
   return memo(deedsCache, `${player}:deeds|`, fresh, () =>
     splBrowser.fetchRegionDataPlayer(player)
   );
@@ -315,9 +322,10 @@ function toConfigureAssetsInput(assets: StakedAssets): ConfigureAssetsInput {
       bcx: c.bcx,
       slot: c.slot,
       stake_type_uid: c.stake_type_uid,
-      base_pp_after_cap: c.base_pp_after_cap,
+      land_base_pp: c.land_base_pp,
       total_harvest_pp: c.total_harvest_pp,
       terrain_boost: c.terrain_boost,
+      player: c.player,
     })),
     items: (assets.items ?? []).map((i) => ({
       uid: i.uid,
@@ -535,8 +543,10 @@ export async function getAvailableRunis(deedUid: string): Promise<{
 // ── DEC power (JWT production overview) ───────────────────────────────────
 
 /** In-flight-only: the region-data hook and Configure panel ask together. */
-const productionRegionsCache =
-  createBrowserCache<SplProductionOverviewRegion[]>(0);
+const productionRegionsCache = createBrowserCache<{
+  regions: SplProductionOverviewRegion[];
+  totalDecStaked: number;
+}>(0);
 
 /**
  * Per-region DEC rows (all regions, or `regionNumbers` when given) from the
@@ -550,17 +560,11 @@ export async function getRegionStakedDEC(
   if (Array.isArray(regionNumbers) && regionNumbers.length === 0) {
     return EMPTY_STAKED_DEC;
   }
-  const regions = await productionRegionsCache(
+  const overview = await productionRegionsCache(
     `${session.username}:production-overview|`,
-    async () =>
-      (
-        await splBrowser.fetchProductionOverview(
-          session.username,
-          session.token
-        )
-      ).regions
+    () => splBrowser.fetchProductionOverview(session.username, session.token)
   );
-  return regionStakedDecFrom(regions, regionNumbers);
+  return regionStakedDecFrom(overview.regions, regionNumbers);
 }
 
 /** How much DEC to power up/down, and where (see `buildDecPowerPlan`). */
@@ -632,14 +636,64 @@ export async function getRenewRentalPlan(): Promise<RenewRentalPlan> {
  * from the server) → empty slots per plot. `fresh` re-reads the deeds, for
  * the re-plan right before broadcast.
  */
+/**
+ * The plots a Find Workers run may fill (`selectWorkerPlots`). Rentals read
+ * each building plot live (is it for rent, other players' orders queued?):
+ * only when buildings are included, a few reads at a time.
+ */
+async function workerPlots(
+  eligible: WorkerEligiblePlot[],
+  includeBuildings: boolean,
+  rental: boolean
+): Promise<BuildingPlotSelection> {
+  const player = sessionPlayer() ?? "";
+  const buildingPlotIds = includeBuildings
+    ? eligible.filter(buildingRulesApply).map((plot) => plot.plot_id)
+    : [];
+  let buildingStates: Record<number, BuildingPlotState | null> | undefined;
+  if (rental) {
+    const limit = pLimit(STAKE_ASSETS_CONCURRENCY);
+    buildingStates = Object.fromEntries(
+      await Promise.all(
+        buildingPlotIds.map((plotId) =>
+          limit(async () => {
+            const building = await splBrowser
+              .fetchBuildingPlot(plotId)
+              .then((plot) => plot.current_building)
+              .catch(() => null);
+            const state: BuildingPlotState | null = building
+              ? {
+                  isRentable: building.is_rentable,
+                  workOrders: building.work_orders,
+                }
+              : null;
+            return [plotId, state] as const;
+          })
+        )
+      )
+    );
+  }
+  return selectWorkerPlots(eligible, {
+    includeBuildings,
+    player,
+    nowMs: Date.now(),
+    buildingStates,
+  });
+}
+
 export async function getRentalExecutionPlan(
   rental: RentalConfig = DEFAULT_RENTAL_CONFIG,
   filteredDeedUids?: string[],
   fresh = false
 ): Promise<RentalExecutionPlan> {
   const { eligible } = await getWorkerEligibility(fresh);
-  const plan = await buildRentalPlanWith(
+  const plots = await workerPlots(
     filterEligiblePlots(eligible, filteredDeedUids),
+    rental.include_buildings,
+    true
+  );
+  const plan = await buildRentalPlanWith(
+    plots.plots,
     rental,
     {
       label: "rental",
@@ -653,7 +707,8 @@ export async function getRentalExecutionPlan(
           rentalType: "season",
         }),
       priceListing: priceRentalListing,
-    }
+    },
+    plots
   );
   return { plan, ...(await fetchEmptySlotsByDeed(plan)) };
 }
@@ -665,8 +720,13 @@ export async function getBuyExecutionPlan(
   fresh = false
 ): Promise<BuyExecutionPlan> {
   const { eligible } = await getWorkerEligibility(fresh);
-  const plan = await buildBuyPlanWith(
+  const plots = await workerPlots(
     filterEligiblePlots(eligible, filteredDeedUids),
+    buy.include_buildings,
+    false
+  );
+  const plan = await buildBuyPlanWith(
+    plots.plots,
     buy,
     {
       label: "buy",
@@ -681,7 +741,8 @@ export async function getBuyExecutionPlan(
           level: 99,
         }),
       priceListing: priceBuyListing,
-    }
+    },
+    plots
   );
   return { plan, ...(await fetchEmptySlotsByDeed(plan)) };
 }

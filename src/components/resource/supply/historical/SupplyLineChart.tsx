@@ -1,47 +1,46 @@
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
 import { resourceChartColor } from "@/components/resource/resourceChartColor";
-import { ResourceSupplyOverview } from "@/types/resourceSupplyOverview";
+import {
+  ResourceSupplyOverview,
+  ResourceSupplyRow,
+} from "@/types/resourceSupplyOverview";
 import { Box } from "@mui/material";
 import { ScatterData } from "plotly.js";
 import React from "react";
 
-interface Props {
-  data: ResourceSupplyOverview[];
-  type: "daily_production" | "daily_consume" | "total_supply";
-}
+export type SupplyLineField =
+  | "total_supply"
+  | "daily_production"
+  | "implied_consume_7d"
+  | "other_consume_7d";
 
-const getChartTitle = (
-  switchType: "daily_production" | "daily_consume" | "total_supply"
-): string => {
-  switch (switchType) {
-    case "daily_production":
-      return "Daily Production";
-    case "daily_consume":
-      return "Daily Consumption";
-    case "total_supply":
-      return "Daily Total Supply";
-    default:
-      return "Chart";
-  }
+const TITLES: Record<SupplyLineField, string> = {
+  total_supply: "Total Supply (measured)",
+  daily_production: "Daily Production (worksite estimate)",
+  implied_consume_7d: "Total Consumption (7-day average)",
+  other_consume_7d: "Other Consumption (7-day average)",
 };
 
-const SupplyLineChart: React.FC<Props> = ({ data, type }) => {
-  const resourceMap: Record<string, { x: string[]; y: number[] }> = {};
+interface Props {
+  data: ResourceSupplyOverview[];
+  field: SupplyLineField;
+  /** Log scale drops zero and negative points. */
+  log?: boolean;
+}
 
-  data.forEach((entry) => {
-    const date = entry.date;
-    for (const [resource, values] of Object.entries(entry.resource)) {
-      if (!resourceMap[resource]) {
-        resourceMap[resource] = { x: [], y: [] };
-      }
-      const value =
-        type === "total_supply"
-          ? values["supply"] + values["trade_hub_supply"]
-          : values[type];
-      resourceMap[resource].x.push(date);
-      resourceMap[resource].y.push(value);
+const SupplyLineChart: React.FC<Props> = ({ data, field, log = false }) => {
+  const resourceMap: Record<string, { x: string[]; y: (number | null)[] }> = {};
+
+  for (const entry of data) {
+    for (const [resource, row] of Object.entries(entry.resource)) {
+      const value = (row as ResourceSupplyRow)[field];
+      const usable = value !== null && (!log || value > 0);
+      if (!usable && !resourceMap[resource]) continue;
+      resourceMap[resource] ??= { x: [], y: [] };
+      resourceMap[resource].x.push(entry.date);
+      resourceMap[resource].y.push(usable ? value : null);
     }
-  });
+  }
 
   const traces: Partial<ScatterData>[] = Object.entries(resourceMap).map(
     ([resource, val]) => ({
@@ -55,33 +54,14 @@ const SupplyLineChart: React.FC<Props> = ({ data, type }) => {
   );
 
   return (
-    <Box
-      sx={{
-        width: "100%",
-        height: 500,
-      }}
-    >
+    <Box sx={{ width: "100%", height: 500 }}>
       <FullscreenPlotWrapper
         data={traces}
         layout={{
-          title: {
-            text: getChartTitle(type),
-          },
-          legend: {
-            font: {
-              size: 10,
-            },
-            orientation: "v",
-          },
-          xaxis: {
-            title: { text: "Date" },
-            showgrid: false,
-            // gridcolor: gridLineColor,
-          },
-          yaxis: {
-            title: { text: "Amount" },
-            type: "log",
-          },
+          title: { text: TITLES[field] },
+          legend: { font: { size: 10 }, orientation: "v" },
+          xaxis: { title: { text: "Date" }, showgrid: false },
+          yaxis: { title: { text: "Amount" }, type: log ? "log" : "linear" },
         }}
       />
     </Box>

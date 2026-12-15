@@ -20,7 +20,11 @@ import {
   HarvestBroadcastResult,
 } from "@/lib/frontend/executeHarvestFlow";
 import {
+  balancesAfterHarvest,
   buildRegionHarvestOnlyOp,
+  confirmedHarvest,
+  estimatedSymbols,
+  previewHarvest,
   summarizeHarvestedResources,
 } from "@/lib/frontend/harvestOps";
 import { harvestPreviewRows } from "@/lib/frontend/preview/actionPreviewRows";
@@ -121,15 +125,29 @@ export function useHarvestAllAction({
 
         if (planOnly) {
           const log: string[] = [];
+          const preview = Object.fromEntries(
+            eligibleRegions.map((region) => [
+              region.region_uid,
+              previewHarvest(
+                harvestable[region.region_uid] ?? [],
+                !!region.resources
+              ),
+            ])
+          );
+          if (eligibleRegions.some((region) => region.resources)) {
+            log.push(
+              "Ore amounts (and their donations) are an estimate based on the typical ore split; the actual amounts follow the confirmed harvest."
+            );
+          }
           for (const region of eligibleRegions) {
             const built = buildRegionHarvestOnlyOp(username, region);
             log.push(...built.log);
           }
-          // For preview, cap against the pre-harvest effective balance — best
-          // estimate we have without actually broadcasting.
+          // The real run caps donations against the post-harvest balance, so
+          // the preview caps against the balance plus what it harvests.
           const desired = planDesiredDonations(
             eligibleRegions,
-            harvestable,
+            preview,
             () => donationEnabled,
             donation.pct
           );
@@ -141,7 +159,10 @@ export function useHarvestAllAction({
             alreadyPaid,
             donation.daily_caps
           );
-          const capped = capDonationsAtBalance(dailyCapped, adjustedBalances);
+          const capped = capDonationsAtBalance(
+            dailyCapped,
+            balancesAfterHarvest(balances, preview)
+          );
           const { log: donationLog } = buildDonationOps(
             username,
             pools,
@@ -150,23 +171,19 @@ export function useHarvestAllAction({
           log.push(...donationLog);
           // Only the eligible regions are harvested, so only their resources
           // may be promised here.
-          const eligibleUids = new Set(
-            eligibleRegions.map((r) => r.region_uid)
-          );
-          const harvested = summarizeHarvestedResources(
-            Object.fromEntries(
-              Object.entries(harvestable).filter(([uid]) =>
-                eligibleUids.has(uid)
-              )
-            )
-          );
+          const harvested = summarizeHarvestedResources(preview);
           const donated: Record<string, number> = {};
           for (const d of capped)
             donated[d.symbol] = (donated[d.symbol] ?? 0) + d.amount;
           return {
             title: "Review plan — Harvest All",
             log,
-            rows: harvestPreviewRows(harvested, donated),
+            rows: harvestPreviewRows(
+              harvested,
+              donated,
+              "Harvest",
+              estimatedSymbols(preview)
+            ),
           };
         }
 
@@ -184,7 +201,13 @@ export function useHarvestAllAction({
           setError(harvestRes.error ?? "Harvest failed");
           return null;
         }
-        const harvestedSummary = summarizeHarvestedResources(harvestable);
+        const harvested = Object.fromEntries(
+          eligibleRegions.map((region, index) => [
+            region.region_uid,
+            confirmedHarvest(harvestRes.results?.[index]),
+          ])
+        );
+        const harvestedSummary = summarizeHarvestedResources(harvested);
         await recordHarvestLog({
           player: username,
           resources: harvestedSummary,
@@ -194,7 +217,7 @@ export function useHarvestAllAction({
         // ── Phase 2: donations ──
         const desired = planDesiredDonations(
           eligibleRegions,
-          harvestable,
+          harvested,
           () => donationEnabled,
           donation.pct
         );

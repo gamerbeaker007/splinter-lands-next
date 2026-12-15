@@ -3,7 +3,7 @@ import {
   WorkerEligibilityResult,
   WorkerEligiblePlot,
 } from "@/types/landManager";
-import { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
+import { SplDeedsResponse } from "@/types/spl/deeds";
 
 /**
  * Splits plots that have room for more workers into powered eligible plots and
@@ -12,7 +12,7 @@ import { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
  * deed read.
  */
 export function computeWorkerEligibility(
-  regionData: RawRegionDataResponse | null
+  regionData: SplDeedsResponse | null
 ): WorkerEligibilityResult {
   if (!regionData || regionData.deeds.length === 0)
     return { eligible: [], unpoweredSkipped: [] };
@@ -22,6 +22,9 @@ export function computeWorkerEligibility(
   );
   const worksiteByDeed = new Map(
     regionData.worksite_details.map((s) => [s.deed_uid, s])
+  );
+  const buildingByDeed = new Map(
+    regionData.building_details.map((building) => [building.deed_uid, building])
   );
 
   const eligible: WorkerEligiblePlot[] = [];
@@ -37,6 +40,7 @@ export function computeWorkerEligibility(
 
     const plot: WorkerEligiblePlot = {
       ...deed,
+      buildingDetail: buildingByDeed.get(deed.deed_uid) ?? null,
       worksiteDetail: worksiteDetails,
       stakingDetail: staking,
       worker_count: workerCount,

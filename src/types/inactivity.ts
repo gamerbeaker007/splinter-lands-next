@@ -8,7 +8,7 @@ export interface InactivityBucket {
 
 export interface InactiveDeedInfo {
   deed_uid: string;
-  player: string | null;
+  player: string;
   region_name: string | null;
   region_uid: string;
   plot_id: number;
@@ -28,7 +28,7 @@ export interface PlayerInactivityRanking {
 
 export interface IncorrectDeedInfo {
   deed_uid: string;
-  player: string | null;
+  player: string;
   region_name: string | null;
   plot_id: number;
   deed_resource_symbol: string | null;

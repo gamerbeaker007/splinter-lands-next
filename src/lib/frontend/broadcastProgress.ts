@@ -14,6 +14,8 @@ import type { SequencerProgress } from "@/lib/frontend/sequencedBroadcast";
 
 export interface BroadcastRunState extends Partial<SequencerProgress> {
   totalBatches: number;
+  /** Hive tx ids, one per batch, as soon as Keychain has sent it (explorer links). */
+  txIds: string[];
 }
 
 let state: BroadcastRunState | null = null;
@@ -39,16 +41,18 @@ function hasWindowEvents(): boolean {
 }
 
 /**
- * Marks a run as started. `update` publishes its progress and `end` clears it;
- * both are no-ops once a newer run has taken over.
+ * Marks a run as started. `update` publishes its progress, `txSent` each
+ * Hive tx id Keychain returns, and `end` clears it; all are no-ops once a
+ * newer run has taken over.
  */
 export function beginBroadcastRun(totalBatches: number): {
   update: (progress: SequencerProgress) => void;
+  txSent: (txId: string) => void;
   end: () => void;
 } {
   const run = Symbol("broadcast-run");
   activeRun = run;
-  state = { totalBatches };
+  state = { totalBatches, txIds: [] };
   if (hasWindowEvents()) {
     window.addEventListener("beforeunload", onBeforeUnload);
   }
@@ -57,6 +61,11 @@ export function beginBroadcastRun(totalBatches: number): {
     update: (progress) => {
       if (activeRun !== run || !state) return;
       state = { ...state, ...progress };
+      emit();
+    },
+    txSent: (txId) => {
+      if (activeRun !== run || !state) return;
+      state = { ...state, txIds: [...state.txIds, txId] };
       emit();
     },
     end: () => {

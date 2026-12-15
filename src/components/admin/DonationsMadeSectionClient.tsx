@@ -6,6 +6,11 @@ import {
 } from "@/lib/backend/actions/land-manager/log-actions";
 import { formatCompactNumber, formatNumber } from "@/lib/formatters";
 import {
+  PREVIOUS_TRADE_HUB_FEE_RATE,
+  TRADE_HUB_FEE_CHANGE_DATE,
+  TRADE_HUB_FEE_PCT,
+} from "@/lib/shared/statics";
+import {
   Card,
   CardContent,
   Paper,
@@ -22,8 +27,6 @@ import {
 } from "@mui/material";
 import { useState, useTransition } from "react";
 
-/** Splinterlands charges 10 % on every resource transfer — the recipient receives 90 %. */
-const TRANSPORT_FEE = 0.1;
 const ROWS_PER_PAGE = 10;
 
 export default function DonationsMadeSectionClient({
@@ -48,7 +51,7 @@ export default function DonationsMadeSectionClient({
     <Card sx={{ mt: 4 }}>
       <CardContent>
         <Tooltip
-          title="All-time totals and daily donation records. Amounts shown are what was received after the 10 % Splinterlands resource-transfer fee."
+          title={`All-time totals and daily donation records. Amounts shown are what was received after the Splinterlands resource-transfer fee of that day: ${PREVIOUS_TRADE_HUB_FEE_RATE * 100}% before ${TRADE_HUB_FEE_CHANGE_DATE}, ${TRADE_HUB_FEE_PCT}% from then on.`}
           placement="top-start"
         >
           <Typography
@@ -80,10 +83,7 @@ export default function DonationsMadeSectionClient({
                   variant="body2"
                   sx={{ fontFamily: "monospace" }}
                 >
-                  {symbol}{" "}
-                  {formatCompactNumber(
-                    data.allTimeTotals[symbol] * (1 - TRANSPORT_FEE)
-                  )}
+                  {symbol} {formatCompactNumber(data.allTimeTotals[symbol])}
                 </Typography>
               ))}
             </Stack>
@@ -108,8 +108,7 @@ export default function DonationsMadeSectionClient({
                         {row.date}
                       </TableCell>
                       {symbols.map((symbol) => {
-                        const received =
-                          (row.totals[symbol] ?? 0) * (1 - TRANSPORT_FEE);
+                        const received = row.totals[symbol] ?? 0;
                         return (
                           <TableCell
                             key={symbol}

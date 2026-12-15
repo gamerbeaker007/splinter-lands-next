@@ -10,7 +10,7 @@ The data type decides the path, never the call site. Pick the row for any new SP
 
 | Data type | Path | Accessor |
 | --- | --- | --- |
-| Per-player deeds `/land/deeds?player`, staked assets per deed, deed taxes (own deeds), liquidity region/pools, pool positions | Browser (live, ~30-60 s per-player in-tab memo) | `lib/frontend/player-data.ts`, `land-data.ts`, `land-production-data.ts` |
+| Per-player deeds `/land/deeds?player`, staked assets per deed, deed taxes (own deeds), liquidity pools, pool positions | Browser (live, ~30-60 s per-player in-tab memo) | `lib/frontend/player-data.ts`, `land-data.ts`, `land-production-data.ts` |
 | Balances, inventory, player details, card collection (token only when viewing yourself) | Browser | same loaders → `splBrowser` |
 | Stake items / cards (pickers, power cores) | Browser | `land-production-data.ts`, `land-data.ts` |
 | JWT reads: production overview, region harvestable + region overview | Browser, token from `splSession` | `land-data.ts` |
@@ -18,11 +18,15 @@ The data type decides the path, never the call site. Pick the row for any new SP
 | Card market listings `market_query_by_card` (rental/buy planning) | Browser (live) | `land-production-data.ts` |
 | Land pools `/land/liquidity/landpools` (action planning) | Browser (live) | `land-data.ts` `getLandPools` |
 | Deed history (projects / reward actions) | Browser | `loadDeedHistory` |
+| Building work orders `/land/buildings/wo/live` (orders the player *placed*, for claiming; no token) and per building `/land/buildings/plot/:id` (settings + full queue incl. renters' orders; `construction=1` for construction progress instead of queue) | Browser (15 s memo, 5 plot reads at a time) | `getBuildingsPageData` (`lib/frontend/land-buildings-data.ts`) |
+| Work order candidates `/land/buildings/candidate` (own + rentable buildings that can make an item, SPL's queue estimate), plus each candidate's plot read; other players' deeds `/land/deeds/:plotId` for your running orders (5 min memo) | Browser (live, 15 s memo) | `getFindBuildingsData` / `getRunningOrdersData` (`lib/frontend/land-buildings-data.ts`); the plot is re-read live before placing (`PlaceWorkOrderLive`) |
+| Owned resources `/land/resources/owned?player[&resource]` (every region holding resources, for work order input/output region lists and the all-region summary) | Browser (30 s memo, one read for all resources or one read per requested symbol) | `getOwnedResources` (`lib/frontend/land-buildings-data.ts`; omit symbols to fetch all) |
 | Tx lookup (polling after broadcast, Today panel, authority polling) | Browser, settled ids recorded per tab | `waitForTransactions` / `lookupTxOutcome` (`settledTxOutcomes.ts`) |
 | Chain status: Hive head + SPL `/last_block` (broadcast sequencing, lag warning) | Server cache (5 s, shared by every visitor) | `getChainStatusAction` (`chainStatusService`) |
 | Hive tx inclusion `find_transaction` (between broadcast batches) | Browser (Hive nodes, already in CSP) | `findHiveTransaction` (`lib/frontend/hive-browser-api.ts`) |
 | SPL login `/players/v2/login` | Browser; server verifies once (`establishSessionAction`) | `splLoginInBrowser` |
 | Shared data: card details, settings, prices, grouped market, market landing, region/tract deed taxes | Server cache (NodeCache / `"use cache"` when it runs during prerender) | `cardService`, `settingsService`, `tokenService`, `marketService`, `regionService` |
+| Building static data `/land/buildings/static` (construction costs, recipes, blueprints, discounts) | Server cache (NodeCache, 7 days; admin Clear Cache refreshes): fetched once, mapped once by `mapBuildingStatic` (`lib/shared/buildings/building-static.ts`, levels + recipes by symbol/biome; the Land Manager's `WorkOrderCatalog`), and the /buildings `BuildingCatalog` built on it (`mapBuildingCatalog`, adds names, construction costs, blueprints); passed as props | `buildingService` (`getWorkOrderCatalog` / `getBuildingCatalog`) |
 | DB data (region overview, metrics, leaderboards) | Server | `lib/backend/api/internal/*` |
 | On-behalf rent/purchase: authorities check, verify-on-throw (Hive `find_transaction`) | Server (must know the truth before/after signing with the service key) | `splAuthorityService`, `hiveBroadcastService` |
 | Support page: DEC/SPS + HIVE/HBD balances, validator votes | Browser | `lib/frontend/support-data.ts` |
@@ -30,6 +34,7 @@ The data type decides the path, never the call site. Pick the row for any new SP
 | Worker (`src/scripts`) | Raw server fetch | `spl-land-api` / `spl-base-api` |
 
 - **One implementation, two transports.** Every read that both sides perform lives once in `lib/shared/spl/splReads.ts` (`createSplReads(get)`), pure and browser-safe. The server binds it to axios (`spl-clients.ts` → `splServerReads`, re-exported from `spl-base-api` / `spl-land-api`); the browser binds it to `fetch` (`lib/frontend/spl-browser-api.ts` → `splBrowser`). Never copy a read into either side.
+- **Land 2.0 deeds:** list worksite names come from `worksite_details`, not the deed. Single-deed reads have no joined details, and market pricing uses standalone deeds; identify their known worksites from `structure_type` via `getPlotWorksiteType`. A deed's `player` is required. SPL JSON timestamps are strings; database timestamps are `Date` objects.
 - **Browser reads** go only through `splBrowser`. No server fallback: a visitor who can't reach SPL can't play either, so failures throw into the caller's error state. Browser SPL hosts must be in the CSP `connect-src` (`next.config.ts`); dev mode (`NEXT_PUBLIC_SPL_DEV_API=true`) switches both the base URLs and the CSP to mavs-sl.
 - **Move data to the browser by who shares it**, not by call count. Per-player data costs the server O(visitors) → browser. Shared data costs O(1) per TTL → server cache.
 - **Pure computation** the browser needs lives in `lib/shared` (no prisma, `logger.server`, `next/headers`, NodeCache). Server actions that mix in DB data take the player's already-fetched SPL data as an argument (small payloads only — never upload a card collection).
@@ -55,6 +60,7 @@ Never call `setState` synchronously in an effect. Pick the replacement by what t
 
 ## Conventions
 
+- **Daily history charts** never send the full history to the browser. Data stays stored per day; a server action takes a `ChartPeriod` (`lib/shared/chartPeriod.ts`: daily 90 / weekly 104 / monthly 36 / yearly 10 points) and serves a series derived from the raw cache with `createPeriodCache` (`api/internal/derived-cache.ts`, recomputed only when that cache reloads). Compute anything needing neighbouring days (deltas, rolling/cumulative values) on the daily rows first, then group with `bucketByPeriod` / `bucketBySymbol`: balances end-of-period, rates mean, flows sum. UI: `ChartPeriodToggle`.
 - Run `npm run format:all` (Prettier → `eslint --fix` → `tsc --noEmit`) and `npm run test:node` after changes.
 - Import alias `@/` for internal imports.
 - Blockchain flows: batch ops (`MAX_OPS_PER_BROADCAST`), verify with SPL op ids (`BroadcastResult.opTxIds`, `<hiveTxId>-N`), never bare Hive ids.

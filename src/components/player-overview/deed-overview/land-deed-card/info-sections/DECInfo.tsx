@@ -1,6 +1,7 @@
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { CSSSize } from "@/types/cssSize";
 import { ProductionInfo } from "@/types/productionInfo";
+import { TRADE_HUB_FEE_PCT } from "@/lib/shared/statics";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { Box, Divider, Tooltip, Typography } from "@mui/material";
 import Image from "next/image";
@@ -15,12 +16,12 @@ type Props = {
 };
 
 function tooltipContent(
-  resource: string,
   totalConsumeSell: number,
   totalConsumeBuy: number,
   totalProduceSell: number,
   totalProduceBuy: number,
-  netDEC: number
+  netDEC: number,
+  isPerHour: boolean
 ) {
   return (
     <Box sx={{ p: 1.5, minWidth: 280 }}>
@@ -58,7 +59,7 @@ function tooltipContent(
           fontWeight="bold"
           color={netDEC >= 0 ? "green" : "error"}
         >
-          {netDEC.toFixed(3)} /h
+          {netDEC.toFixed(3)} {isPerHour ? "/h" : ""}
         </Typography>
       </Box>
       <Typography variant="caption" display="block" color="text.secondary">
@@ -106,7 +107,8 @@ function tooltipContent(
           fontWeight="bold"
           color={totalProduceSell - totalConsumeBuy >= 0 ? "green" : "error"}
         >
-          {(totalProduceSell - totalConsumeBuy).toFixed(3)} /h
+          {(totalProduceSell - totalConsumeBuy).toFixed(3)}{" "}
+          {isPerHour ? "/h" : ""}
         </Typography>
       </Box>
       <Typography variant="caption" display="block" color="text.secondary">
@@ -124,13 +126,6 @@ function tooltipContent(
         when you don&#39;t already own the inputs.
       </Typography>
       <Divider sx={{ my: 1 }} />
-      {resource === "AURA" && (
-        <Typography variant="caption" color="text.secondary">
-          📌 <strong>Note:</strong> For <strong>AURA</strong>, produced price is
-          based on Midnight Potion estimation and may not reflect actual market
-          price.
-        </Typography>
-      )}
     </Box>
   );
 }
@@ -162,8 +157,6 @@ export const DECInfo: React.FC<Props> = ({
   const totalProduceBuy =
     produce?.reduce((sum, r) => sum + r.buyPriceDEC, 0) ?? 0;
 
-  const isTax = resource === "TAX";
-
   return (
     <Box
       sx={{
@@ -192,19 +185,19 @@ export const DECInfo: React.FC<Props> = ({
         <Box display="inline-flex" alignItems="center" gap={0.2}>
           <Tooltip
             title={tooltipContent(
-              resource,
               totalConsumeSell,
               totalConsumeBuy,
               totalProduceSell,
               totalProduceBuy,
-              netDEC
+              netDEC,
+              isPerHour
             )}
             placement="top"
             arrow
           >
             <Box display="flex" alignItems="center" sx={{ cursor: "help" }}>
               <Image
-                src={RESOURCE_ICON_MAP["DEC"]}
+                src={resourceIconUrl("DEC")}
                 alt={resource}
                 width={35}
                 height={35}
@@ -221,9 +214,9 @@ export const DECInfo: React.FC<Props> = ({
           </Typography>
         </Box>
 
-        {resource !== "AURA" && includeFee && (
+        {includeFee && (
           <Typography variant="caption" color="gray" fontSize={fontSize}>
-            {isTax ? "" : "(incl. hub fee)"}
+            (incl. {TRADE_HUB_FEE_PCT}% hub fee)
           </Typography>
         )}
       </Box>

@@ -1,17 +1,17 @@
 import { FullscreenPlotWrapper } from "@/components/ui/graph/FullscreenPlotWrapper";
-import { ResourceTracking } from "@/generated/prisma/client";
 import { RESOURCE_COLOR_MAP } from "@/lib/shared/statics";
 import { Box } from "@mui/material";
 import { ScatterData } from "plotly.js";
 import React from "react";
+import { HarvestPPPoint } from "@/lib/shared/historySeries";
 
 interface Props {
-  data: ResourceTracking[];
+  data: HarvestPPPoint[];
 }
 
 const ResourcePPLineChart: React.FC<Props> = ({ data }) => {
   // Group data by resource token_symbol
-  const grouped = data.reduce<Record<string, ResourceTracking[]>>(
+  const grouped = data.reduce<Record<string, HarvestPPPoint[]>>(
     (acc, entry) => {
       (acc[entry.token_symbol] ||= []).push(entry);
       return acc;

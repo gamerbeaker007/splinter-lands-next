@@ -1,6 +1,7 @@
 "use client";
 
 import { useAsyncData } from "@/hooks/useAsyncData";
+import { useBuildingAlerts } from "@/hooks/useBuildingAlerts";
 import { useLandManagerRegionData } from "@/hooks/useLandManagerRegionData";
 import { usePoolBufferAlerts } from "@/hooks/usePoolBufferAlerts";
 import { useWorksiteAlerts } from "@/hooks/useWorksiteAlerts";
@@ -79,6 +80,22 @@ export function LandManagerAlertsProvider({
     [worksiteLoading, feedPlan, fixTargets, undeveloped, hasPending]
   );
 
+  const {
+    loading: buildingLoading,
+    awaitingActivation,
+    claimableOrders,
+    hasPending: buildingHasPending,
+  } = useBuildingAlerts(refreshKey);
+  const buildingAlerts = useMemo(
+    () => ({
+      loading: buildingLoading,
+      awaitingActivation,
+      claimableOrders,
+      hasPending: buildingHasPending,
+    }),
+    [buildingLoading, awaitingActivation, claimableOrders, buildingHasPending]
+  );
+
   // After an action broadcasts (refreshKey > 0) drop the tab's memoized SPL
   // reads for the player, the same way the player dashboard's Refresh button
   // does. The card alerts load runs first (effects run in order), so the deed
@@ -104,11 +121,9 @@ export function LandManagerAlertsProvider({
       poolBufferRows,
       eligibility: regionData.eligibility,
       stakedDEC: regionData.stakedDEC,
-      totalStaked: regionData.totalStaked,
       totalRequired: regionData.totalRequired,
-      globalShortfall: regionData.globalShortfall,
-      globalExcess: regionData.globalExcess,
       worksiteAlerts,
+      buildingAlerts,
       playerAlerts: playerAlerts.data ?? null,
       deedAlerts: deedAlerts.data ?? null,
     }),
@@ -116,11 +131,9 @@ export function LandManagerAlertsProvider({
       poolBufferRows,
       regionData.eligibility,
       regionData.stakedDEC,
-      regionData.totalStaked,
       regionData.totalRequired,
-      regionData.globalShortfall,
-      regionData.globalExcess,
       worksiteAlerts,
+      buildingAlerts,
       playerAlerts.data,
       deedAlerts.data,
     ]
@@ -133,6 +146,7 @@ export function LandManagerAlertsProvider({
         poolLoading ||
         regionData.loading ||
         worksiteLoading ||
+        buildingLoading ||
         playerAlerts.loading ||
         deedAlerts.loading,
       input,
@@ -145,6 +159,7 @@ export function LandManagerAlertsProvider({
     poolLoading,
     regionData.loading,
     worksiteLoading,
+    buildingLoading,
     playerAlerts.loading,
     playerAlerts.error,
     deedAlerts.loading,

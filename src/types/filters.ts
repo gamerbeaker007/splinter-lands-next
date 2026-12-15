@@ -13,6 +13,8 @@ export type FilterInput = {
   filter_rarity?: string[];
   filter_resources?: string[];
   filter_worksites?: string[];
+  /** SPL `building_type` shorthand of a building plot (e.g. "mill", "tower"). */
+  filter_buildings?: string[];
   filter_deed_type?: string[];
   filter_plot_status?: string[];
   filter_terrain_boosts?: string[];

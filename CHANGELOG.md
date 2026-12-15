@@ -14,6 +14,39 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v2.0.0] - 2026-12-14
+
+
+## Major Release – Land 1.99 Support
+
+This release introduces support for Land 1.99, including buildings, work orders and all new resources across the platform.
+
+### Added
+
+- **Buildings management** – Manage and configure buildings, monitor construction progress and track work orders directly from Land Manager.
+- **Work orders** – Place work orders, check resource requirements and automatically plan transfers for missing resources.
+- **New building alerts** – Get notified when buildings are ready for activation or completed work orders are ready to claim.
+- **New resources** – Full support across dashboards, production rankings, resource tracking and harvest planning.
+
+### Changed
+
+- Updated region overviews, production statistics and resource calculations for Land 1.99.
+- Improved regional DEC staking, unstaking and alert handling.
+- Updated building and resource imagery.
+
+### Fixed
+
+- Corrected ore production, regional tax calculations and TRIFOIL production tracking.
+- Improved production charts, rankings and resource supply accuracy.
+- Fixed regional DEC shortfalls being offset by excess stake in other regions.
+
+### Removed
+
+- The legacy Planner Playground.
+- Obsolete resource supply integrations.
+
+---
+
 ## [v1.53.1] - 2026-11-30
 
 ### Changed

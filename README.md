@@ -6,6 +6,10 @@ Copy `.env.example` to `.env` and fill in the required values. Documented
 sections:
 
 - **Database** — `DATABASE_URL` (PostgreSQL).
+- **SPL test API** — `NEXT_PUBLIC_SPL_DEV_API=true` points the worker and app
+  at `api.mavs-sl.com` and `vapi.mavs-sl.com`. Use a separate test database:
+  the worker replaces the deed snapshot and updates metric tables. Token USD
+  prices still come from `prices.splinterlands.com`.
 - **App** — `ALLOWED_ORIGINS`,
   `CACHE_INVALIDATE_TOKEN` (must match between the `app` and `worker`
   containers).
@@ -20,6 +24,39 @@ sections:
   flow. Neither env var is exposed via `NEXT_PUBLIC_*`; the UI reads the
   configured account name via a server action. See
   `.github/landmanager-feature.md` for the full design.
+
+The worker stores the new land building details, structure fields, and pool
+resources while retaining the legacy worksite label. Grain factors use the
+published worksite mint rates. Ore mines produce a variable mix of ores, so no
+individual iron production factor or grain equivalent is assumed. The planner
+shows total ore production but leaves its DEC value unavailable. Other ores and
+refined resources have no assumed factor. Factors are unavailable if the grain or resource pool has no
+liquidity. Existing historical factor values are retained. Resource tracking records the
+API worksite recipe costs in `costs_per_hour`. Player production summaries
+record net worksite production and recipe consumption for all observed resources;
+building work orders are not included. Empty or missing pools leave affected
+resource values, player DEC totals, and DEC-based rankings unavailable. Mixed ore
+is recorded as ORE without assuming an iron yield or price. Existing summaries
+retain their legacy resource breakdown until the worker refreshes them. The
+existing resource overview still covers only the legacy resource set. AURA is priced from its trade hub pool;
+an absent or empty pool has no usable price. Apply pending Prisma
+migrations before starting the updated worker.
+
+Land DEC summaries include both the regional worksite pool and DEC locked in
+buildings, with a theoretical maximum of 50,000 DEC per plot. Building stake is
+already covered and is not included in the Land Manager's worksite stake and
+unstake actions. Region and player summaries use the deed snapshot, so filtered
+views still include the full worksite pool for each represented player/region.
+The region summary separately counts legacy research and aura plots without
+their corresponding Land 2.0 building. They transition on their first harvest;
+an Ore Mine reporting IRON alone does not establish a pending transition.
+
+Resource supply snapshots use the aggregate SPL supply endpoint: `in_region`
+and `in_lp` are stored separately and `total_supply` is their sum, including
+fractional units. Older snapshots retain their original regional-only
+`total_supply`, with the new columns unset. Until the aggregate endpoint is
+available on production, a 404 there uses the legacy leaderboards and pool data;
+other errors do not fall back.
 
 ## Getting Started
 

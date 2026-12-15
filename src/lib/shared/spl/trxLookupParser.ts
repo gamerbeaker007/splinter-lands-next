@@ -304,6 +304,14 @@ const WORKSITE_CONSTRUCTION_OPS = [
   "worksite_research_construction",
   "worksite_aura_construction",
   "worksite_sps_construction",
+  // Magical worksites and the Outpost.
+  "worksite_virtulium_construction",
+  "worksite_seed_construction",
+  "worksite_sparkstone_construction",
+  "worksite_storm_construction",
+  "worksite_soul_construction",
+  "worksite_helio_construction",
+  "worksite_essence_construction",
 ] as const;
 
 const PARSERS: Record<
@@ -347,6 +355,26 @@ const PARSERS: Record<
     "update_worksite",
     parseUpdateWorksite,
     "Feed workers failed"
+  ),
+  set_building_props: nested(
+    "set_building_props",
+    (data) => ({ data }),
+    "Building settings failed"
+  ),
+  place_work_order: nested(
+    "place_work_order",
+    (data) => ({ data }),
+    "Work order failed"
+  ),
+  speed_up_work_order: nested(
+    "speed_up_work_order",
+    (data) => ({ data }),
+    "Speed up failed"
+  ),
+  claim_work_orders: nested(
+    "claim_work_orders",
+    (data) => ({ data }),
+    "Claim work orders failed"
   ),
   // top-level ops (direct)
   market_rent: direct(
@@ -423,5 +451,8 @@ export function parseTrxInfo(
   const op = (input.op as string | undefined) ?? trxInfo.type;
   const parser = PARSERS[op];
   if (!parser) return { status: "pending" };
-  return parser(outer, trxInfo);
+  const outcome = parser(outer, trxInfo);
+  return outcome.status === "success" && trxInfo.player
+    ? { ...outcome, signer: trxInfo.player }
+    : outcome;
 }

@@ -1,9 +1,9 @@
-// Resources that are soulbound on Splinterlands and cannot be transferred
-// between regions/players. Donations in these resources are skipped entirely.
+// Soulbound resources and the unsplit ore estimate cannot be donated.
 
 export const NON_TRANSFERABLE_DONATION_RESOURCES = new Set([
   "RESEARCH",
   "AURA",
+  "ORE",
 ]);
 
 export function isDonationResourceTransferable(symbol: string): boolean {
@@ -237,6 +237,151 @@ export function buildSetAuthorityOp(
   ];
 }
 
+export interface BuildingPropsInput {
+  plotIds: number[];
+  isRentable: boolean;
+  /** Fraction of the output kept as rent, e.g. 0.08 = 8%. */
+  rentPercent: number;
+  minItemsInWorkOrder: number;
+  maxItemsInWorkOrder: number;
+  maxWorkOrderHours: number;
+}
+
+/**
+ * `sm_set_building_props` (posting key): rental settings and work-order limits
+ * of one or more of the player's building plots.
+ */
+export function buildSetBuildingPropsOp(
+  username: string,
+  input: BuildingPropsInput
+): [string, object] {
+  return [
+    "custom_json",
+    {
+      required_auths: [],
+      required_posting_auths: [username],
+      id: "sm_set_building_props",
+      json: JSON.stringify({
+        plot_ids: input.plotIds,
+        is_rentable: input.isRentable,
+        rent_percent: input.rentPercent.toFixed(3),
+        max_items_in_work_order: input.maxItemsInWorkOrder,
+        min_items_in_work_order: input.minItemsInWorkOrder,
+        max_work_order_hours: input.maxWorkOrderHours,
+        app: APP,
+        n: generateNonce(),
+      }),
+    },
+  ];
+}
+
+export interface PlaceWorkOrderInput {
+  plotId: number;
+  symbol: string;
+  /** Fractional, sent with 3 decimals. */
+  qty: number;
+  timeCrystals: number;
+  /** Region the inputs and food are paid from. */
+  sourceRegionUid: string;
+  /**
+   * Region an LR output is delivered to (5% transport fee when it differs
+   * from the building's); omitted for PB items, which go to the balance.
+   */
+  destRegionUid?: string;
+  /** Latest end the order may be given; SPL rejects the order when the building would finish later. */
+  maxEndDate: Date;
+  /**
+   * On another player's building: the rent agreed to, in per-mille
+   * (`rent_percent × 1000`); SPL refuses the order if the owner raised it.
+   */
+  maxRentInt?: number;
+}
+
+/**
+ * `sm_place_work_order` (active key): queues `qty` of `symbol` in a building,
+ * with the fields SPL's own Work Orders screen sends (QA fractional release).
+ * Inputs, food and Time Crystals are paid up front.
+ */
+export function buildPlaceWorkOrderOp(
+  username: string,
+  input: PlaceWorkOrderInput
+): [string, object] {
+  return [
+    "custom_json",
+    {
+      required_auths: [username],
+      required_posting_auths: [],
+      id: "sm_place_work_order",
+      json: JSON.stringify({
+        plot_id: input.plotId,
+        time_crystals: input.timeCrystals,
+        symbol: input.symbol,
+        qty: Number(input.qty.toFixed(3)),
+        source_region_uid: input.sourceRegionUid,
+        ...(input.destRegionUid
+          ? { dest_region_uid: input.destRegionUid }
+          : {}),
+        max_end_date: input.maxEndDate.toISOString(),
+        ...(input.maxRentInt !== undefined
+          ? { max_rent_int: input.maxRentInt }
+          : {}),
+        app: APP,
+        n: generateNonce(),
+      }),
+    },
+  ];
+}
+
+/**
+ * `sm_speed_up_work_order` (active key, it spends Time Crystals): pays part
+ * or all of one of the player's own unfinished orders. It still can't end
+ * before the order ahead of it.
+ */
+export function buildSpeedUpWorkOrderOp(
+  username: string,
+  input: { workOrderId: number; timeCrystals: number }
+): [string, object] {
+  return [
+    "custom_json",
+    {
+      required_auths: [username],
+      required_posting_auths: [],
+      id: "sm_speed_up_work_order",
+      json: JSON.stringify({
+        work_order_id: input.workOrderId,
+        time_crystals: input.timeCrystals,
+        app: APP,
+        n: generateNonce(),
+      }),
+    },
+  ];
+}
+
+/**
+ * `sm_claim_work_orders` (posting key; orders can't be claimed one by one).
+ * Default: claims every finished order the player placed, on any building.
+ * `buildingMode`: settles every finished order on the player's own buildings,
+ * whoever placed it (frees the queue of renters' orders).
+ */
+export function buildClaimWorkOrdersOp(
+  username: string,
+  { buildingMode = false }: { buildingMode?: boolean } = {}
+): [string, object] {
+  return [
+    "custom_json",
+    {
+      required_auths: [],
+      required_posting_auths: [username],
+      id: "sm_claim_work_orders",
+      json: JSON.stringify({
+        ...(buildingMode ? { bldg_mode: 1 } : {}),
+        app: APP,
+        n: generateNonce(),
+      }),
+    },
+  ];
+}
+
 export const STAKE_TYPE_UID_LAND_WORKER = "STK-LND-WKR";
 
 export interface StakeWorkerCard {
@@ -448,6 +593,23 @@ export function buildUpdateWorksiteOp(
     time_crystals: timeCrystals,
     project_id: projectId,
     auto_buy_grain: autoBuyGrain,
+  });
+}
+
+/** Spend Time Crystals on an active building construction (`update_worksite`). */
+export function buildSpeedUpConstructionOp(
+  username: string,
+  regionUid: string,
+  deedUid: string,
+  projectId: number,
+  timeCrystals: number
+): [string, object] {
+  return customJsonOp(username, {
+    op: "update_worksite",
+    region_uid: regionUid,
+    deed_uids: [deedUid],
+    time_crystals: timeCrystals,
+    project_id: projectId,
   });
 }
 

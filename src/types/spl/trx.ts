@@ -54,6 +54,12 @@ export interface HarvestAllDeedResult {
   received_amount: number;
   tax_amount: number;
   resource_symbol: string;
+  split_results?: {
+    resource_symbol: string;
+    resource_amount: number;
+    received_amount: number;
+    tax_amount: number;
+  }[];
   result_message: string;
   grain_eaten: number;
   grain_rewards_eaten: number;
@@ -329,7 +335,16 @@ export type SplTrxResult =
   | { op: "cancel_construction"; result: CancelConstructionTrxData }
   | { op: "update_worksite"; result: UpdateWorksiteTrxData }
   | { op: "set_authority"; result: SetAuthorityTrxData }
-  | { op: "token_transfer"; result: TokenTransferTrxData };
+  | { op: "token_transfer"; result: TokenTransferTrxData }
+  | { op: "set_building_props"; result: BuildingOpTrxData }
+  | { op: "place_work_order"; result: BuildingOpTrxData }
+  | { op: "speed_up_work_order"; result: BuildingOpTrxData }
+  | { op: "claim_work_orders"; result: BuildingOpTrxData };
+
+/** Building ops: only the success is used, the payload is kept as-is. */
+export interface BuildingOpTrxData {
+  data: Record<string, unknown>;
+}
 
 /**
  * Outcome of a single transaction lookup.
@@ -340,4 +355,9 @@ export type SplTrxResult =
 export type TrxLookupOutcome =
   | { status: "pending" }
   | { status: "failed"; error: string }
-  | { status: "success"; result: SplTrxResult };
+  | {
+      status: "success";
+      result: SplTrxResult;
+      /** Who signed the transaction (`trx_info.player`). */
+      signer?: string;
+    };

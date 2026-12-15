@@ -14,8 +14,8 @@ import {
 } from "@/lib/frontend/splBroadcast";
 import {
   DEFAULT_DONATION_CONFIG,
-  DEFAULT_DONATION_DAILY_CAPS,
   DonationConfig,
+  withDefaultDailyCaps,
 } from "@/types/landManager";
 import { SplLandPool } from "@/types/spl/landPools";
 import { useCallback, useState } from "react";
@@ -85,7 +85,7 @@ export function usePayDonations(username: string): UsePayDonations {
         );
       }
 
-      const dailyCaps = donation.daily_caps ?? DEFAULT_DONATION_DAILY_CAPS;
+      const dailyCaps = withDefaultDailyCaps(donation.daily_caps);
       const dailyCapped = applyDailyCaps(desired, alreadyPaid, dailyCaps);
 
       if (dailyCapped.length < desired.length) {

@@ -1,5 +1,5 @@
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import Image from "next/image";
-import { RESOURCE_ICON_MAP } from "@/lib/shared/statics";
 import { Box, Stack, Button } from "@mui/material";
 
 type ResourceSelectorProps = {
@@ -25,7 +25,7 @@ export const ResourceSelector = ({
             sx={{ width: 100, height: 100, padding: 1 }}
           >
             <Image
-              src={RESOURCE_ICON_MAP[resource]}
+              src={resourceIconUrl(resource)}
               alt={resource}
               width={75}
               height={75}

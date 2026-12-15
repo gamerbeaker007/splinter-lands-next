@@ -18,6 +18,7 @@ export const Playground: Story = {
     title: "DEC Staked (selected)",
     maxPossibleStakedDec: 500 * K,
     totalDecStaked: 240 * K,
+    totalBuildingDecStaked: 45 * K,
     totalDecNeeded: 300 * K,
     totalDecSaved: 40 * K,
     runiStakedDEC: 100 * K,
@@ -57,6 +58,7 @@ export const Cases: Story = {
         title="Over-staked"
         maxPossibleStakedDec={500 * K}
         totalDecStaked={460 * K}
+        totalBuildingDecStaked={45 * K}
         totalDecNeeded={300 * K}
         totalDecSaved={40 * K}
         runiStakedDEC={100 * K}
@@ -97,6 +99,7 @@ export const Cases: Story = {
         title="Requirement off scale"
         maxPossibleStakedDec={200 * K}
         totalDecStaked={80 * K}
+        totalBuildingDecStaked={45 * K}
         totalDecNeeded={200 * K}
         totalDecSaved={50 * K}
         runiStakedDEC={50 * K}

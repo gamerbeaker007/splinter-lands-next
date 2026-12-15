@@ -53,10 +53,12 @@ export async function fetchCardDetails() {
   const url = SPL_API.CARD_DETAILS;
 
   const res = await splBaseClient.get(url);
-  const data = res.data ?? [];
-  if (!data) throw new Error("Invalid response from Splinterlands API");
+  const data = res.data;
+  if (!Array.isArray(data)) {
+    throw new Error("Invalid card details response from Splinterlands API");
+  }
 
-  return Array.isArray(data) ? (data as SplCardDetails[]) : [];
+  return data as SplCardDetails[];
 }
 
 export async function fetchMarketCardData() {

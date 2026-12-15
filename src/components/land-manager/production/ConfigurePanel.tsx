@@ -6,6 +6,10 @@ import { useAsyncData } from "@/hooks/useAsyncData";
 import { UseProductionPlotActions } from "@/hooks/useProductionPlotActions";
 import { useDerivedState } from "@/hooks/useSyncedState";
 import {
+  getLiveBuildingPlot,
+  isFinishedBuilding,
+} from "@/lib/frontend/land-buildings-data";
+import {
   getPlotConfigureData,
   getRegionStakedDEC,
 } from "@/lib/frontend/land-production-data";
@@ -17,6 +21,18 @@ import {
   determineDeedResourceBoost,
   determineProductionBoost,
 } from "@/lib/frontend/utils/plannerCalcs";
+import { CalculationUnavailableError } from "@/lib/shared/costCalc";
+import { checkBuildingBasePp } from "@/lib/shared/buildings/foreman";
+import { isOrderFinished } from "@/lib/shared/buildings/work-order-estimate";
+import {
+  buildingRulesApply,
+  buildingStakeIssues,
+  borrowedCardRestriction,
+  effectiveBuildingPp,
+  isBuildingUnderConstruction,
+  projectWorkOrderPp,
+} from "@/lib/shared/buildings/building-staking-rules";
+import { getDecBalance } from "@/lib/frontend/land-data";
 import { DeedComplete } from "@/types/deed";
 import {
   cardFoilOptions,
@@ -53,8 +69,16 @@ import {
   SpotCardVM,
   stagedHasChanges,
 } from "./productionConfigTypes";
-import { EmptySpot, FilledCardSpot, FilledItemSpot } from "./SpotTile";
-import { projectPlot } from "./worker-actions/workerScoring";
+import {
+  EmptySpot,
+  FilledCardSpot,
+  FilledItemSpot,
+  SPOT_WIDTH,
+} from "./SpotTile";
+import {
+  projectBuildingPlot,
+  projectPlot,
+} from "./worker-actions/workerScoring";
 import WorkerSelectDialog from "./worker-actions/WorkerSelectDialog";
 
 /** Format a signed delta like "+1,234" / "-1,234" / "0". */
@@ -221,6 +245,17 @@ interface Props {
   actions: UseProductionPlotActions;
   /** Called after a successful Save so the page can reload. */
   onSaved: () => void;
+  /** Building plots: no runi, no worksite output, PP/DEC summary only. */
+  building?: boolean;
+  /** Worker slots to offer (from the building level); shown 5 per row. */
+  maxWorkers?: number;
+  /** Base PP the building level can use; enables the foreman check. */
+  basePpCap?: number;
+  /**
+   * The building's production now (`work_order_pp`) and the lowest it may
+   * drop to for other players' queued orders (0 when there are none).
+   */
+  workOrderPp?: { current: number; minAllowed: number };
 }
 
 export default function ConfigurePanel({
@@ -230,7 +265,22 @@ export default function ConfigurePanel({
   prices,
   actions,
   onSaved,
+  building: buildingProp = false,
+  maxWorkers,
+  basePpCap,
+  workOrderPp,
 }: Props) {
+  const building = buildingProp || isFinishedBuilding(deed);
+  // Also while a building is constructed or removed again (SPL's rules).
+  const buildingRules = building || buildingRulesApply(deed);
+  const readBuildingQueue = buildingRules && !isBuildingUnderConstruction(deed);
+  // Buildings offer every slot the API allows (up to 50), shown 5 per row.
+  const slotCount = building
+    ? Math.max(
+        MAX_WORKER_SLOTS,
+        maxWorkers ?? deed.stakingDetail?.max_workers_allowed ?? 0
+      )
+    : MAX_WORKER_SLOTS;
   const [reloadKey, setReloadKey] = useState(0);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
@@ -239,14 +289,31 @@ export default function ConfigurePanel({
     loading,
     error,
   } = useAsyncData(
-    `${deed.deed_uid}|${deed.region_number}|${reloadKey}`,
+    `${deed.deed_uid}|${deed.region_number}|${reloadKey}|${buildingRules}|${readBuildingQueue}`,
     async () => {
-      const [plotData, regionData] = await Promise.all([
-        getPlotConfigureData(deed.deed_uid),
-        getRegionStakedDEC().catch(() => null),
-      ]);
+      const [plotData, regionData, decBalance, liveBuilding] =
+        await Promise.all([
+          getPlotConfigureData(deed.deed_uid),
+          getRegionStakedDEC().catch(() => null),
+          // A building plot stakes extra DEC from the balance (or SPL refuses).
+          buildingRules
+            ? getDecBalance(username).catch(() => null)
+            : Promise.resolve(null),
+          readBuildingQueue
+            ? getLiveBuildingPlot(deed.plot_id)
+            : Promise.resolve(null),
+        ]);
+      const hasOtherPlayersOrders =
+        liveBuilding?.work_orders.some(
+          (order) =>
+            order.player.toLowerCase() !== username.toLowerCase() &&
+            !isOrderFinished(order, Date.now())
+        ) ?? false;
       return {
         plotData,
+        decBalance,
+        liveBuilding,
+        hasOtherPlayersOrders,
         regionDEC:
           regionData?.regions.find(
             (r) => r.region_number === deed.region_number
@@ -256,10 +323,12 @@ export default function ConfigurePanel({
     { errorMessage: "Failed to load plot" }
   );
   const data = loaded?.plotData ?? null;
+  const isRentable = loaded?.liveBuilding?.is_rentable ?? false;
+  const hasOtherPlayersOrders = loaded?.hasOtherPlayersOrders ?? false;
   const regionDEC = error ? null : (loaded?.regionDEC ?? null);
   // The staged edit starts over from every freshly loaded on-chain state.
   const [staged, setStaged] = useDerivedState(data, (d) =>
-    d ? initStagedConfig(d) : null
+    d ? initStagedConfig(d, slotCount) : null
   );
 
   // item/runi picker
@@ -269,29 +338,40 @@ export default function ConfigurePanel({
 
   // Projected production impact of the staged config vs the current on-chain
   // state (current and staged scored the same way so the delta is meaningful).
-  const projection = useMemo(() => {
-    if (!data || !staged || !prices) return null;
+  const { projection, projectionError } = useMemo(() => {
+    if (!data || !staged || (!building && !prices))
+      return { projection: null, projectionError: null };
     const stagedWorkers = staged.workers.filter(Boolean) as SpotCardVM[];
-    const current = projectPlot(
-      deed,
-      data.workers,
-      prices,
-      spsRatio,
-      boostOverrides({ title: data.title, totem: data.totem, runi: data.runi })
-    );
-    const next = projectPlot(
-      deed,
-      stagedWorkers,
-      prices,
-      spsRatio,
-      boostOverrides({
-        title: staged.title,
-        totem: staged.totem,
-        runi: staged.runi,
-      })
-    );
-    return { current, next };
-  }, [deed, data, staged, prices, spsRatio]);
+    try {
+      const project = (
+        workers: Parameters<typeof projectBuildingPlot>[1],
+        o: ReturnType<typeof boostOverrides>
+      ) =>
+        building
+          ? projectBuildingPlot(deed, workers, o)
+          : projectPlot(deed, workers, prices!, spsRatio, o);
+      const current = project(
+        data.workers,
+        boostOverrides({
+          title: data.title,
+          totem: data.totem,
+          runi: data.runi,
+        })
+      );
+      const next = project(
+        stagedWorkers,
+        boostOverrides({
+          title: staged.title,
+          totem: staged.totem,
+          runi: staged.runi,
+        })
+      );
+      return { projection: { current, next }, projectionError: null };
+    } catch (error) {
+      if (!(error instanceof CalculationUnavailableError)) throw error;
+      return { projection: null, projectionError: error.message };
+    }
+  }, [deed, data, staged, prices, spsRatio, building]);
 
   const handlePick = useCallback(
     (result: PickerResult) => {
@@ -306,7 +386,7 @@ export default function ConfigurePanel({
       });
       setPicker(null);
     },
-    [picker, setStaged]
+    [picker, setPicker, setStaged]
   );
 
   const handleWorkerConfirm = useCallback(
@@ -324,7 +404,7 @@ export default function ConfigurePanel({
       });
       setWorkerOpen(false);
     },
-    [setStaged]
+    [setStaged, setWorkerOpen]
   );
 
   const clearWorker = (idx: number) =>
@@ -344,14 +424,13 @@ export default function ConfigurePanel({
       if (!window.confirm(`${shortfallWarningMessage}\n\nSave anyway?`)) {
         return;
       }
-    } else {
-      if (
-        !window.confirm(
-          "Save will cause a auto harvest of this plot make sure you have enough resource for the harvest, continue?"
-        )
-      ) {
-        return;
-      }
+    } else if (
+      !building &&
+      !window.confirm(
+        "Save will cause a auto harvest of this plot make sure you have enough resource for the harvest, continue?"
+      )
+    ) {
+      return;
     }
 
     const res = await actions.saveStakeChange(deed.deed_uid, input);
@@ -362,8 +441,8 @@ export default function ConfigurePanel({
   };
 
   const originalStaged = useMemo(
-    () => (data ? initStagedConfig(data) : null),
-    [data]
+    () => (data ? initStagedConfig(data, slotCount) : null),
+    [data, slotCount]
   );
 
   if (loading) {
@@ -386,13 +465,29 @@ export default function ConfigurePanel({
   // `deed.stakingDetail.max_workers_allowed` here: it reports 0 while a plot is
   // unpowered, which would hide the slots. (This will need revisiting once
   // buildings ship, as those allow a different worker count.)
-  const workerSlots = staged.workers.slice(0, MAX_WORKER_SLOTS);
+  const workerSlots = staged.workers.slice(0, slotCount);
 
   const emptyWorkerSlots = workerSlots.filter((w) => w === null).length;
   const excludeUids = [
     ...workerSlots.filter(Boolean).map((w) => (w as SpotCardVM).uid),
     ...(staged.runi ? [staged.runi.uid] : []),
   ];
+  const buildingWorkers = workerSlots.filter(
+    (w): w is SpotCardVM => w !== null
+  );
+  // Buildings use base PP only up to the lower of the level's and the
+  // foreman's cap, and nothing at all without a foreman.
+  const basePpCheck =
+    building && basePpCap !== undefined
+      ? checkBuildingBasePp(buildingWorkers, basePpCap)
+      : null;
+  const overCapWorkerUids = new Set(
+    basePpCheck
+      ? basePpCheck.wastedByCard.flatMap((wasted, index) =>
+          wasted > 0 ? [buildingWorkers[index].uid] : []
+        )
+      : []
+  );
   const changeInput = diffStagedConfig(data, staged);
   const hasChanges = stagedHasChanges(changeInput);
   const busy = actions.busy;
@@ -443,9 +538,10 @@ export default function ConfigurePanel({
     ? (projection.next.produce[0]?.amount ?? 0) -
       (projection.current.produce[0]?.amount ?? 0)
     : 0;
-  const netDelta = projection
-    ? projection.next.netDEC - projection.current.netDEC
-    : 0;
+  const netDelta =
+    projection?.next.netDEC != null && projection.current.netDEC != null
+      ? projection.next.netDEC - projection.current.netDEC
+      : null;
   const captureRateDelta = projection
     ? (projection.next.captureRate ?? 0) - (projection.current.captureRate ?? 0)
     : 0;
@@ -582,6 +678,36 @@ export default function ConfigurePanel({
           )} DEC.`
       : null;
 
+  // SPL's building staking rules (`building-staking-rules.ts`): what it would
+  // refuse is shown and blocks Save.
+  const currentBasePpCheck =
+    building && basePpCap !== undefined
+      ? checkBuildingBasePp(data.workers, basePpCap)
+      : null;
+  const nextWorkOrderPp =
+    workOrderPp && projection && basePpCheck && currentBasePpCheck
+      ? projectWorkOrderPp(
+          workOrderPp.current,
+          effectiveBuildingPp(projection.current.boostedPP, currentBasePpCheck),
+          effectiveBuildingPp(projection.next.boostedPP, basePpCheck)
+        )
+      : null;
+  const stakeIssues = buildingRules
+    ? buildingStakeIssues({
+        player: username,
+        cards: workerSlots.filter((w): w is SpotCardVM => w !== null),
+        buildingRulesApply: buildingRules,
+        isRentable,
+        hasOtherPlayersOrders,
+        hasRuni: !!staged.runi,
+        minAllowedPp: workOrderPp?.minAllowed ?? 0,
+        currentPp: workOrderPp?.current ?? null,
+        nextPp: nextWorkOrderPp,
+        extraDecNeeded: Math.max(0, decStakeNeededDelta),
+        decBalance: loaded?.decBalance ?? null,
+      })
+    : [];
+
   const showRationLitWarning =
     projection?.next.rationingLite && (projection?.next.basePP ?? 0) > 20_000
       ? `Warning: Your base PP will exceed 20,000 with Rationing Lite.
@@ -606,6 +732,71 @@ export default function ConfigurePanel({
           .map(([resource, amount]) => ({ resource, amount }));
       })()
     : [];
+
+  const borrowedRestriction = (w: SpotCardVM) =>
+    borrowedCardRestriction(w, username, {
+      buildingRulesApply: buildingRules,
+      isRentable,
+      hasOtherPlayersOrders,
+    });
+  const workerLabel = (w: SpotCardVM, i: number) =>
+    borrowedRestriction(w)
+      ? "Not allowed"
+      : basePpCheck?.foreman === w
+        ? "Foreman"
+        : `Worker ${i + 1}`;
+  const workerLabelColor = (w: SpotCardVM) =>
+    borrowedRestriction(w)
+      ? "error.main"
+      : basePpCheck?.foreman === w
+        ? "primary.main"
+        : undefined;
+  const workerLabelTooltip = (w: SpotCardVM) =>
+    borrowedRestriction(w)
+      ? `Delegated or rented (owner ${w.owner}): ${borrowedRestriction(w)}`
+      : basePpCheck?.foreman === w
+        ? `Foreman: lets the building use up to ${formatInt(basePpCheck.foremanCap)} base PP.`
+        : undefined;
+
+  const renderWorker = (w: (typeof workerSlots)[number], i: number) => (
+    <Stack key={`worker-${i}`} spacing={0.35} alignItems="center">
+      {w ? (
+        <FilledCardSpot
+          label={workerLabel(w, i)}
+          labelColor={workerLabelColor(w)}
+          labelTooltip={workerLabelTooltip(w)}
+          card={w}
+          overCap={overCapWorkerUids.has(w.uid)}
+          disabled={busy}
+          onClear={() => clearWorker(i)}
+        />
+      ) : (
+        <EmptySpot
+          label={`Worker ${i + 1}`}
+          disabled={busy}
+          onClick={() => setWorkerOpen(true)}
+        />
+      )}
+      {workerChangedByIndex[i] && (
+        <Button
+          size="small"
+          variant="text"
+          color="inherit"
+          disabled={busy}
+          onClick={() => resetWorker(i)}
+          sx={{
+            minWidth: 0,
+            px: 0.5,
+            py: 0,
+            fontSize: 11,
+            textTransform: "none",
+          }}
+        >
+          Reset
+        </Button>
+      )}
+    </Stack>
+  );
 
   return (
     <Box sx={{ py: 1.5, px: 1 }}>
@@ -652,66 +843,30 @@ export default function ConfigurePanel({
           )}
         </Stack>
 
-        {/* Runi */}
-        <Stack spacing={0.35} alignItems="center">
-          {staged.runi ? (
-            <FilledCardSpot
-              label="Runi"
-              card={staged.runi}
-              disabled={busy}
-              onClear={() => setStaged({ ...staged, runi: null })}
-            />
-          ) : (
-            <EmptySpot
-              label="Runi"
-              disabled={busy}
-              onClick={() => setPicker("runi")}
-            />
-          )}
-          {runiChanged && (
-            <Button
-              size="small"
-              variant="text"
-              color="inherit"
-              disabled={busy}
-              onClick={resetRuni}
-              sx={{
-                minWidth: 0,
-                px: 0.5,
-                py: 0,
-                fontSize: 11,
-                textTransform: "none",
-              }}
-            >
-              Reset
-            </Button>
-          )}
-        </Stack>
-
-        {/* Workers */}
-        {workerSlots.map((w, i) => (
-          <Stack key={`worker-${i}`} spacing={0.35} alignItems="center">
-            {w ? (
+        {/* Runi (on a building only to remove one: SPL refuses it there) */}
+        {(!building || staged.runi) && (
+          <Stack spacing={0.35} alignItems="center">
+            {staged.runi ? (
               <FilledCardSpot
-                label={`Worker ${i + 1}`}
-                card={w}
+                label="Runi"
+                card={staged.runi}
                 disabled={busy}
-                onClear={() => clearWorker(i)}
+                onClear={() => setStaged({ ...staged, runi: null })}
               />
             ) : (
               <EmptySpot
-                label={`Worker ${i + 1}`}
+                label="Runi"
                 disabled={busy}
-                onClick={() => setWorkerOpen(true)}
+                onClick={() => setPicker("runi")}
               />
             )}
-            {workerChangedByIndex[i] && (
+            {runiChanged && (
               <Button
                 size="small"
                 variant="text"
                 color="inherit"
                 disabled={busy}
-                onClick={() => resetWorker(i)}
+                onClick={resetRuni}
                 sx={{
                   minWidth: 0,
                   px: 0.5,
@@ -724,7 +879,10 @@ export default function ConfigurePanel({
               </Button>
             )}
           </Stack>
-        ))}
+        )}
+
+        {/* Workers */}
+        {workerSlots.slice(0, MAX_WORKER_SLOTS).map(renderWorker)}
 
         {/* Totem */}
         <Stack spacing={0.35} alignItems="center">
@@ -799,18 +957,62 @@ export default function ConfigurePanel({
         </Stack>
       </Stack>
 
+      {Array.from(
+        {
+          length: Math.ceil(
+            Math.max(0, workerSlots.length - MAX_WORKER_SLOTS) /
+              MAX_WORKER_SLOTS
+          ),
+        },
+        (_, r) => (
+          <Stack
+            key={`extra-workers-${r}`}
+            direction="row"
+            gap={1.5}
+            flexWrap="wrap"
+            sx={{ mb: 1.5 }}
+          >
+            <Box aria-hidden="true" sx={{ width: SPOT_WIDTH, flexShrink: 0 }} />
+            {workerSlots
+              .slice(MAX_WORKER_SLOTS * (r + 1), MAX_WORKER_SLOTS * (r + 2))
+              .map((w, k) => renderWorker(w, MAX_WORKER_SLOTS * (r + 1) + k))}
+          </Stack>
+        )
+      )}
+
+      {basePpCheck && basePpCheck.basePp > 0 && (
+        <Alert
+          severity={
+            basePpCheck.foremanCap === 0
+              ? "error"
+              : basePpCheck.wasted > 0
+                ? "warning"
+                : "info"
+          }
+          sx={{ mb: 1.5 }}
+        >
+          {basePpCheck.foremanCap === 0
+            ? "No foreman: a building without a card with Land abilities produces 0 PP."
+            : `Base PP ${formatInt(basePpCheck.basePp)} / cap ${formatInt(basePpCheck.cap)} ` +
+              `(level ${formatInt(basePpCheck.levelCap)}, foreman ${basePpCheck.foreman?.name} ${formatInt(basePpCheck.foremanCap)}).` +
+              (basePpCheck.wasted > 0
+                ? ` ${formatInt(basePpCheck.wasted)} base PP is above the cap and not used.`
+                : "")}
+        </Alert>
+      )}
+
       <Stack direction="row" gap={1} alignItems="center">
         <Button
           variant="contained"
           size="small"
           onClick={handleSave}
-          disabled={!hasChanges || busy}
+          disabled={!hasChanges || busy || stakeIssues.length > 0}
         >
           {busy ? "Saving…" : "Save"}
         </Button>
         <Button
           size="small"
-          onClick={() => setStaged(initStagedConfig(data))}
+          onClick={() => setStaged(initStagedConfig(data, slotCount))}
           disabled={!hasChanges || busy}
         >
           Reset
@@ -821,6 +1023,17 @@ export default function ConfigurePanel({
           </Typography>
         )}
       </Stack>
+
+      {stakeIssues.length > 0 && (
+        <Alert severity="error" sx={{ mt: 0.75 }}>
+          SPL would refuse this change:
+          <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+            {stakeIssues.map((issue) => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </Box>
+        </Alert>
+      )}
 
       {shortfallWarningMessage && (
         <Alert severity="warning" sx={{ mt: 0.75 }}>
@@ -840,6 +1053,12 @@ export default function ConfigurePanel({
         </Alert>
       )}
 
+      {projectionError && (
+        <Alert severity="warning" sx={{ mt: 0.75 }}>
+          Production estimate unavailable: {projectionError}
+        </Alert>
+      )}
+
       {projection && (
         <Paper
           // variant="outlined"
@@ -853,7 +1072,7 @@ export default function ConfigurePanel({
               display: "grid",
               gridTemplateColumns: {
                 xs: "auto minmax(0, 1fr)",
-                md: "auto repeat(7, minmax(0, 1fr))",
+                md: `auto repeat(${building ? 2 : 7}, minmax(0, 1fr))`,
               },
               columnGap: 1,
               rowGap: 0.5,
@@ -878,51 +1097,63 @@ export default function ConfigurePanel({
               Boosted PP: {formatInt(projection.current.boostedPP)}
             </Typography>
 
-            <Typography variant="caption" color="text.secondary">
-              DEC needed: {formatInt(currentDecStakeNeeded)}
-            </Typography>
-
-            <Typography variant="caption" color="text.secondary">
-              Total boost: {fmtPct(currentTotalBoost * 100)}
-            </Typography>
-
-            {projection.current.captureRate !== null ? (
-              <Typography variant="caption" color="text.secondary">
-                Capture rate: {fmtPct(projection.current.captureRate * 100)}
-              </Typography>
-            ) : (
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 0.5,
-                }}
-              >
-                Rewards/hr:
-                {renderResourceIcon(produceResource as Resource)}
-                {formatFixed(projection.current.produce[0]?.amount ?? 0, 3)}
-              </Typography>
-            )}
-
-            {projection.next.captureRate !== null ? (
-              ""
-            ) : (
-              <Typography variant="caption" color="text.secondary">
-                Net: {formatFixed(projection.current.netDEC, 3)} DEC
-              </Typography>
-            )}
-
-            {projection.next.captureRate !== null ? (
-              ""
-            ) : (
-              <Box display="flex" alignItems="center" gap={0.5}>
+            {!building && (
+              <>
                 <Typography variant="caption" color="text.secondary">
-                  Consume/hr:
+                  DEC needed: {formatInt(currentDecStakeNeeded)}
                 </Typography>
-                {renderConsume(projection.current.consume)}
-              </Box>
+
+                <Typography variant="caption" color="text.secondary">
+                  Total boost: {fmtPct(currentTotalBoost * 100)}
+                </Typography>
+              </>
+            )}
+            {!building && (
+              <>
+                {projection.current.captureRate !== null ? (
+                  <Typography variant="caption" color="text.secondary">
+                    Capture rate: {fmtPct(projection.current.captureRate * 100)}
+                  </Typography>
+                ) : (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 0.5,
+                    }}
+                  >
+                    Rewards/hr:
+                    {produceResource === "ORE"
+                      ? " ORE "
+                      : renderResourceIcon(produceResource as Resource)}
+                    {formatFixed(projection.current.produce[0]?.amount ?? 0, 3)}
+                  </Typography>
+                )}
+
+                {projection.next.captureRate !== null ? (
+                  ""
+                ) : (
+                  <Typography variant="caption" color="text.secondary">
+                    Net:{" "}
+                    {projection.current.netDEC === null
+                      ? "Unavailable (ore mix varies)"
+                      : `${formatFixed(projection.current.netDEC, 3)} DEC`}
+                  </Typography>
+                )}
+
+                {projection.next.captureRate !== null ? (
+                  ""
+                ) : (
+                  <Box display="flex" alignItems="center" gap={0.5}>
+                    <Typography variant="caption" color="text.secondary">
+                      Consume/hr:
+                    </Typography>
+                    {renderConsume(projection.current.consume)}
+                  </Box>
+                )}
+              </>
             )}
 
             {/* New row with transition */}
@@ -938,7 +1169,7 @@ export default function ConfigurePanel({
                   display: "grid",
                   gridTemplateColumns: {
                     xs: "auto minmax(0, 1fr)",
-                    md: "auto repeat(7, minmax(0, 1fr))",
+                    md: `auto repeat(${building ? 2 : 7}, minmax(0, 1fr))`,
                   },
                   columnGap: 1,
                   alignItems: "top",
@@ -985,128 +1216,152 @@ export default function ConfigurePanel({
                   </Typography>
                 </Stack>
 
-                <Stack direction="column">
-                  <Typography variant="caption" color="text.secondary">
-                    DEC needed: {formatInt(nextDecStakeNeeded)}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    (
-                    <Box
-                      component="span"
-                      sx={{ color: deltaColor(decStakeNeededDelta, false) }}
-                    >
-                      {fmtDelta(Math.round(decStakeNeededDelta))}
-                    </Box>
-                    )
-                  </Typography>
-                </Stack>
-
-                <Stack direction="column">
-                  <Typography variant="caption" color="text.secondary">
-                    Total boost: {fmtPct(nextTotalBoost * 100)}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    (
-                    <Box
-                      component="span"
-                      sx={{ color: deltaColor(boostDelta) }}
-                    >
-                      {fmtDelta(Math.round(boostDelta * 100))}%
-                    </Box>
-                    )
-                  </Typography>
-                </Stack>
-
-                {projection.next.captureRate !== null ? (
-                  <Stack direction="column">
-                    <Typography variant="caption" color="text.secondary">
-                      Capture rate: {fmtPct(projection.next.captureRate * 100)}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      (
-                      <Box
-                        component="span"
-                        sx={{ color: deltaColor(captureRateDelta) }}
-                      >
-                        {fmtDelta(captureRateDelta * 100)}%
-                      </Box>
-                      )
-                    </Typography>
-                  </Stack>
-                ) : (
-                  <Stack direction="column">
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 0.5,
-                      }}
-                    >
-                      Rewards/hr:{" "}
-                      {renderResourceIcon(produceResource as Resource)}
-                      {formatFixed(projection.next.produce[0]?.amount ?? 0, 3)}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      (
-                      <Box
-                        component="span"
-                        sx={{ color: deltaColor(produceDelta) }}
-                      >
-                        {fmtDelta(produceDelta)}
-                      </Box>
-                      )
-                    </Typography>
-                  </Stack>
-                )}
-
-                {projection.next.captureRate !== null ? (
-                  ""
-                ) : (
-                  <Stack direction="column">
-                    <Typography variant="caption" color="text.secondary">
-                      Net: {formatFixed(projection.next.netDEC, 3)} DEC
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      (
-                      <Box
-                        component="span"
-                        sx={{ color: deltaColor(netDelta) }}
-                      >
-                        {fmtDelta(netDelta)}
-                      </Box>
-                      )
-                    </Typography>
-                  </Stack>
-                )}
-
-                {projection.next.captureRate !== null ? (
-                  ""
-                ) : (
-                  <Stack direction="column">
-                    <Stack direction="row" spacing={0.5}>
+                {!building && (
+                  <>
+                    <Stack direction="column">
                       <Typography variant="caption" color="text.secondary">
-                        Consume/hr:{" "}
+                        DEC needed: {formatInt(nextDecStakeNeeded)}
                       </Typography>
-                      {renderConsume(projection.next.consume, consumeDeltas)}
-                    </Stack>
-
-                    {projection.next.consume.length === 1 && (
                       <Typography variant="caption" color="text.secondary">
                         (
                         <Box
                           component="span"
-                          sx={{
-                            color: deltaColor(consumeDeltas[0]?.amount ?? 0),
-                          }}
+                          sx={{ color: deltaColor(decStakeNeededDelta, false) }}
                         >
-                          {fmtDelta(consumeDeltas[0]?.amount ?? 0)}
+                          {fmtDelta(Math.round(decStakeNeededDelta))}
                         </Box>
                         )
                       </Typography>
+                    </Stack>
+
+                    <Stack direction="column">
+                      <Typography variant="caption" color="text.secondary">
+                        Total boost: {fmtPct(nextTotalBoost * 100)}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        (
+                        <Box
+                          component="span"
+                          sx={{ color: deltaColor(boostDelta) }}
+                        >
+                          {fmtDelta(Math.round(boostDelta * 100))}%
+                        </Box>
+                        )
+                      </Typography>
+                    </Stack>
+                  </>
+                )}
+
+                {!building && (
+                  <>
+                    {projection.next.captureRate !== null ? (
+                      <Stack direction="column">
+                        <Typography variant="caption" color="text.secondary">
+                          Capture rate:{" "}
+                          {fmtPct(projection.next.captureRate * 100)}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          (
+                          <Box
+                            component="span"
+                            sx={{ color: deltaColor(captureRateDelta) }}
+                          >
+                            {fmtDelta(captureRateDelta * 100)}%
+                          </Box>
+                          )
+                        </Typography>
+                      </Stack>
+                    ) : (
+                      <Stack direction="column">
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 0.5,
+                          }}
+                        >
+                          Rewards/hr:{" "}
+                          {produceResource === "ORE"
+                            ? "ORE "
+                            : renderResourceIcon(produceResource as Resource)}
+                          {formatFixed(
+                            projection.next.produce[0]?.amount ?? 0,
+                            3
+                          )}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          (
+                          <Box
+                            component="span"
+                            sx={{ color: deltaColor(produceDelta) }}
+                          >
+                            {fmtDelta(produceDelta)}
+                          </Box>
+                          )
+                        </Typography>
+                      </Stack>
                     )}
-                  </Stack>
+
+                    {projection.next.captureRate !== null ? (
+                      ""
+                    ) : (
+                      <Stack direction="column">
+                        <Typography variant="caption" color="text.secondary">
+                          Net:{" "}
+                          {projection.next.netDEC === null
+                            ? "Unavailable (ore mix varies)"
+                            : `${formatFixed(projection.next.netDEC, 3)} DEC`}
+                        </Typography>
+                        {netDelta !== null && (
+                          <Typography variant="caption" color="text.secondary">
+                            (
+                            <Box
+                              component="span"
+                              sx={{ color: deltaColor(netDelta) }}
+                            >
+                              {fmtDelta(netDelta)}
+                            </Box>
+                            )
+                          </Typography>
+                        )}
+                      </Stack>
+                    )}
+
+                    {projection.next.captureRate !== null ? (
+                      ""
+                    ) : (
+                      <Stack direction="column">
+                        <Stack direction="row" spacing={0.5}>
+                          <Typography variant="caption" color="text.secondary">
+                            Consume/hr:{" "}
+                          </Typography>
+                          {renderConsume(
+                            projection.next.consume,
+                            consumeDeltas
+                          )}
+                        </Stack>
+
+                        {projection.next.consume.length === 1 && (
+                          <Typography variant="caption" color="text.secondary">
+                            (
+                            <Box
+                              component="span"
+                              sx={{
+                                color: deltaColor(
+                                  consumeDeltas[0]?.amount ?? 0
+                                ),
+                              }}
+                            >
+                              {fmtDelta(consumeDeltas[0]?.amount ?? 0)}
+                            </Box>
+                            )
+                          </Typography>
+                        )}
+                      </Stack>
+                    )}
+                  </>
                 )}
               </Box>
             </Collapse>
@@ -1132,6 +1387,9 @@ export default function ConfigurePanel({
           username={username}
           emptySlots={emptyWorkerSlots}
           excludeUids={excludeUids}
+          buildingRules={buildingRules}
+          isRentable={isRentable}
+          hasOtherPlayersOrders={hasOtherPlayersOrders}
           onClose={() => setWorkerOpen(false)}
           onConfirm={handleWorkerConfirm}
         />

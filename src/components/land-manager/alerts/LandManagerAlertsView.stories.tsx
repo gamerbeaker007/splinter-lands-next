@@ -1,5 +1,6 @@
 // Type-only imports: these modules reach server actions (and Prisma), which
 // cannot be bundled for the browser that Storybook renders in.
+import type { BuildingAlertsData } from "@/hooks/useBuildingAlerts";
 import type { PoolBufferRow } from "@/hooks/usePoolBufferAlerts";
 import type { WorksiteAlertsData } from "@/hooks/useWorksiteAlerts";
 import type { RegionDECInfo } from "@/lib/shared/decPower";
@@ -73,10 +74,10 @@ const BASE_DEED: DeedComplete = {
   item_detail_id: 290,
   created_block_num: 73725262,
   created_tx: "292139a9007f7c677adf7ccf8ad0035b010aa645",
-  worksite_type: "Aura Farm",
   time_crystal_value: 1000,
   rarity_sort_value: 2,
   is_construction: false,
+  buildingDetail: null,
   worksiteDetail: {
     id: 256874,
     project_type: "worksite_grain",
@@ -248,6 +249,13 @@ function feedCandidate(
   };
 }
 
+const NO_BUILDING_ALERTS: BuildingAlertsData = {
+  loading: false,
+  awaitingActivation: [],
+  claimableOrders: 0,
+  hasPending: false,
+};
+
 const NO_WORKSITE_ALERTS: WorksiteAlertsData = {
   loading: false,
   feedPlan: {
@@ -282,6 +290,25 @@ const WORKSITE_ALERTS: WorksiteAlertsData = {
     { deedUid: "I-290-undev-2", plotLabel: "P-92-10-32" },
     { deedUid: "I-290-undev-3", plotLabel: "P-58-4-7" },
   ],
+  hasPending: true,
+};
+
+const BUILDING_ALERTS: BuildingAlertsData = {
+  loading: false,
+  awaitingActivation: [
+    {
+      deedUid: "I-290-undev-1",
+      plotLabel: "P-92-10-31",
+      buildingName: "Runology Tower",
+    },
+    { deedUid: "I-290-undev-2", plotLabel: "P-92-10-32", buildingName: "Mill" },
+    {
+      deedUid: "I-290-undev-3",
+      plotLabel: "P-92-10-33",
+      buildingName: "Swaw Mill",
+    },
+  ],
+  claimableOrders: 0,
   hasPending: true,
 };
 
@@ -345,11 +372,9 @@ const BASE_INPUT: LandManagerAlertsInput = {
   poolBufferRows: HEALTHY_POOLS,
   eligibility: { eligible: [], unpoweredSkipped: [] },
   stakedDEC: DEC_BALANCED,
-  totalStaked: 430000,
   totalRequired: 430000,
-  globalShortfall: 0,
-  globalExcess: 0,
   worksiteAlerts: NO_WORKSITE_ALERTS,
+  buildingAlerts: NO_BUILDING_ALERTS,
   playerAlerts: null,
   deedAlerts: [],
 };
@@ -386,10 +411,10 @@ const PLAYER_ALERTS: PlayerAlerts = {
   assignedWorkersAlerts: [{ deedInfo: DEED_INFO, assignedCards: 3 }],
   noWorkersAlerts: [{ ...DEED_INFO, plotNumber: 83 }],
   terrainBoostAlerts: { negative: [], zeroNeutral: [], zeroNonNeutral: [] },
-  negativeDECNaturalResourceDeeds: [
+  negativeDECBaseResourceDeeds: [
     { deedInfo: DEED_INFO, negativeDecPerHour: -1.25 },
   ],
-  negativeDECOtherResourceDeeds: [],
+  negativeDECSpsDeeds: [],
   tooMuchBasePP: [],
   noPowerSource: [{ ...DEED_INFO, plotNumber: 84 }],
   powerCoreWhileEnergized: [],
@@ -408,8 +433,8 @@ const NO_PLAYER_ALERTS: PlayerAlerts = {
   assignedWorkersAlerts: [],
   noWorkersAlerts: [],
   terrainBoostAlerts: { negative: [], zeroNeutral: [], zeroNonNeutral: [] },
-  negativeDECNaturalResourceDeeds: [],
-  negativeDECOtherResourceDeeds: [],
+  negativeDECBaseResourceDeeds: [],
+  negativeDECSpsDeeds: [],
   tooMuchBasePP: [],
   noPowerSource: [],
   powerCoreWhileEnergized: [],
@@ -460,13 +485,11 @@ export const WorksiteActionsPending: Story = {
   args: viewProps({ worksiteAlerts: WORKSITE_ALERTS }),
 };
 
-/** Not enough DEC staked globally, with the per-region gaps listed. */
+/** A region short of DEC, with the per-region gaps listed. */
 export const DecShortfall: Story = {
   args: viewProps({
     stakedDEC: [decRegion(92, 250000, 190000), decRegion(58, 180000, 180000)],
-    totalStaked: 370000,
     totalRequired: 430000,
-    globalShortfall: 60000,
   }),
 };
 
@@ -474,19 +497,18 @@ export const DecShortfall: Story = {
 export const DecOverStaked: Story = {
   args: viewProps({
     stakedDEC: [decRegion(92, 250000, 300000), decRegion(58, 180000, 180000)],
-    totalStaked: 480000,
     totalRequired: 430000,
-    globalExcess: 50000,
   }),
 };
 
 /**
- * Global DEC is balanced but individual regions are not, so DEC has to move
- * between them rather than be staked or unstaked.
+ * One region short (building under construction reads 0 in use) while another
+ * is over-staked: the full regional shortfall is shown, not the net.
  */
-export const RegionalImbalance: Story = {
+export const ShortWithOverStakeElsewhere: Story = {
   args: viewProps({
-    stakedDEC: [decRegion(92, 250000, 190000), decRegion(58, 180000, 240000)],
+    stakedDEC: [decRegion(62, 100000, 0), decRegion(58, 180000, 195000)],
+    totalRequired: 280000,
   }),
 };
 
@@ -528,10 +550,9 @@ export const AllAlerts: Story = {
     poolBufferRows: LOW_POOLS,
     eligibility: ELIGIBILITY,
     stakedDEC: [decRegion(92, 250000, 190000), decRegion(58, 180000, 180000)],
-    totalStaked: 370000,
     totalRequired: 430000,
-    globalShortfall: 60000,
     worksiteAlerts: WORKSITE_ALERTS,
+    buildingAlerts: BUILDING_ALERTS,
     playerAlerts: PLAYER_ALERTS,
   }),
 };

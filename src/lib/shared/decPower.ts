@@ -19,20 +19,12 @@ export interface RegionDECInfo {
 export interface RegionStakedDEC {
   /** Per-region rows for the selected scope, sorted by region number. */
   regions: RegionDECInfo[];
-  /**
-   * Account-wide DEC currently staked (the global `dark_energy` pool). This is
-   * the source of truth for whether enough DEC is staked overall — a region's
-   * `dec_stake_in_use` can temporarily read 0 while a building is in progress,
-   * even though that DEC is still staked in the global pool.
-   */
-  totalStaked: number;
   /** Sum of `dark_energy_required` across ALL of the player's regions. */
   totalRequired: number;
 }
 
 export const EMPTY_STAKED_DEC: RegionStakedDEC = {
   regions: [],
-  totalStaked: 0,
   totalRequired: 0,
 };
 
@@ -77,85 +69,39 @@ export function regionStakedDecFrom(
     (sum, r) => sum + r.dec_stake_needed,
     0
   );
-  const totalDECStaked = selectedRegions.reduce(
-    (sum, r) => sum + r.dec_stake_in_use,
-    0
-  );
 
   return {
     regions: selectedRegions,
-    totalStaked: totalDECStaked,
     totalRequired: totalDECRequired,
   };
-}
-
-function sumRegionalShortfall(regions: RegionDECInfo[]): number {
-  return regions.reduce(
-    (sum, r) => sum + Math.max(0, r.dec_stake_needed - r.dec_stake_in_use),
-    0
-  );
-}
-
-function sumRegionalOverStake(regions: RegionDECInfo[]): number {
-  return regions.reduce(
-    (sum, r) => sum + Math.max(0, r.dec_stake_in_use - r.dec_stake_needed),
-    0
-  );
 }
 
 /**
  * Build the plan of how much DEC to power up/down, and where.
  *
- * The amount that genuinely needs moving is usually the GLOBAL gap:
- *   - up   → `max(0, totalRequired - totalStaked)`
- *   - down → `max(0, totalStaked - totalRequired)`
+ * DEC is staked per region, so every region is planned on its own gap:
+ *   - up   → each region's `needed - in_use` when positive
+ *   - down → each region's `in_use - needed` when positive
  *
- * Rebalancing exception: when global totals are balanced but regions are
- * uneven (some short, others over-staked), both directions expose a
- * rebalancing target of `min(sumShortfall, sumOverStake)` so users can move
- * DEC between regions manually (unstake over regions, stake short regions).
- *
- * The selected target is distributed across regions that show a directional
- * gap. Staking rounds up (never under-stake); unstaking rounds down (never
- * over-unstake below requirements).
+ * Over-stake in one region never offsets a shortfall in another. Staking rounds up (never under-stake); unstaking rounds down (never
+ * unstake below requirements).
  */
 export function buildDecPowerPlan(
   direction: DecPowerDirection,
-  { regions, totalStaked, totalRequired }: RegionStakedDEC
+  { regions }: RegionStakedDEC
 ): DecPowerPlan {
   const round = direction === "up" ? Math.ceil : Math.floor;
-  const globalGap =
-    direction === "up"
-      ? totalRequired - totalStaked
-      : totalStaked - totalRequired;
-
-  const regionalShortfall = sumRegionalShortfall(regions);
-  const regionalOverStake = sumRegionalOverStake(regions);
-  const globallyBalanced = Math.abs(totalRequired - totalStaked) < 1e-6;
-  const rebalanceTarget = globallyBalanced
-    ? Math.min(regionalShortfall, regionalOverStake)
-    : 0;
-
-  const targetRaw = globalGap > 0 ? globalGap : rebalanceTarget;
-
-  let remaining = Math.max(0, round(targetRaw));
-  if (remaining <= 0) {
-    return { items: [], total_dec: 0 };
-  }
-
   const items: DecPowerRegionPlanItem[] = [];
   let total_dec = 0;
   for (const r of [...regions].sort(
     (a, b) => a.region_number - b.region_number
   )) {
-    if (remaining <= 0) break;
     const regionGap =
       direction === "up"
         ? r.dec_stake_needed - r.dec_stake_in_use
         : r.dec_stake_in_use - r.dec_stake_needed;
-    const gap = round(Math.max(0, regionGap));
-    if (gap <= 0) continue;
-    const amount = Math.min(gap, remaining);
+    const amount = round(Math.max(0, regionGap));
+    if (amount <= 0) continue;
     items.push({
       region_uid: r.region_uid,
       region_number: r.region_number,
@@ -164,8 +110,23 @@ export function buildDecPowerPlan(
       amount,
     });
     total_dec += amount;
-    remaining -= amount;
   }
 
   return { items, total_dec };
+}
+
+/** DEC missing across regions: sum of each region's shortfall. */
+export function sumRegionalShortfall(regions: RegionDECInfo[]): number {
+  return regions.reduce(
+    (sum, r) => sum + Math.max(0, r.dec_stake_needed - r.dec_stake_in_use),
+    0
+  );
+}
+
+/** DEC staked beyond need across regions: sum of each region's over-stake. */
+export function sumRegionalOverStake(regions: RegionDECInfo[]): number {
+  return regions.reduce(
+    (sum, r) => sum + Math.max(0, r.dec_stake_in_use - r.dec_stake_needed),
+    0
+  );
 }

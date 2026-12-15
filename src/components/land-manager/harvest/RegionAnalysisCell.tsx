@@ -1,6 +1,7 @@
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import { formatInt } from "@/lib/formatters";
 import { computeResourceToResource } from "@/lib/shared/landManagerUtils";
-import { NATURAL_RESOURCES, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { SplHarvestableResource } from "@/types/spl/landManager";
 import { SplLandPool } from "@/types/spl/landPools";
 import { WarningAmber as WarnIcon } from "@mui/icons-material";
@@ -21,7 +22,7 @@ type AnalyzedResource = {
 };
 
 function ResIcon({ token, size = 13 }: { token: string; size?: number }) {
-  const src = RESOURCE_ICON_MAP[token];
+  const src = resourceIconSrc(token);
   if (!src) return null;
   return (
     <Image
@@ -75,9 +76,11 @@ function ResourceTooltipContent({ r }: { r: AnalyzedResource }) {
 export default function RegionAnalysisCell({
   resources,
   pools,
+  mixedOre = false,
 }: {
   resources: SplHarvestableResource[];
   pools: SplLandPool[];
+  mixedOre?: boolean;
 }) {
   if (resources.length === 0 || pools.length === 0) {
     return <Typography variant="body2">—</Typography>;
@@ -86,7 +89,8 @@ export default function RegionAnalysisCell({
   const analyzed = resources
     .filter(
       (r) =>
-        NATURAL_RESOURCES.includes(r.token_symbol) &&
+        REGIONAL_RESOURCES.includes(r.token_symbol) &&
+        !(mixedOre && r.token_symbol === "IRON") &&
         r.token_symbol !== "GRAIN" &&
         r.grain_required_for_food > 0
     )

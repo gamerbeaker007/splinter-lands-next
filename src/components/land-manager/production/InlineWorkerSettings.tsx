@@ -37,7 +37,8 @@ type SettingKey =
   | "max_per_worker"
   | "min_land_base_pp"
   | "min_foil"
-  | "terrain_boost_only";
+  | "terrain_boost_only"
+  | "include_buildings";
 
 interface Props {
   mode: Mode;
@@ -54,6 +55,7 @@ const settingLabels: Record<SettingKey, string> = {
   min_land_base_pp: "Minimum PP",
   min_foil: "Minimum foil",
   terrain_boost_only: "Terrain boost only",
+  include_buildings: "Buildings",
 };
 
 function strategyLabel(mode: Mode, config: Config): string {
@@ -92,6 +94,9 @@ function settingValue(mode: Mode, config: Config, key: SettingKey): string {
   }
   if (key === "min_foil") {
     return foilLabel(config.min_foil);
+  }
+  if (key === "include_buildings") {
+    return config.include_buildings ? "Included" : "Skipped";
   }
   return config.terrain_boost_only ? "Required" : "Any";
 }
@@ -197,6 +202,8 @@ export default function InlineWorkerSettings({
       onChange({ ...config, min_foil: Number(value) });
     } else if (key === "terrain_boost_only") {
       onChange({ ...config, terrain_boost_only: Boolean(value) });
+    } else if (key === "include_buildings") {
+      onChange({ ...config, include_buildings: Boolean(value) });
     }
   };
 
@@ -208,6 +215,7 @@ export default function InlineWorkerSettings({
     "min_land_base_pp",
     "min_foil",
     "terrain_boost_only",
+    "include_buildings",
   ];
   const activeKey = active?.key;
 
@@ -360,6 +368,19 @@ export default function InlineWorkerSettings({
                   />
                 }
                 label="Only include workers with a terrain boost"
+              />
+            )}
+            {activeKey === "include_buildings" && (
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={config.include_buildings}
+                    onChange={(event) =>
+                      updateField("include_buildings", event.target.checked)
+                    }
+                  />
+                }
+                label="Also fill building plots (within their base PP cap)"
               />
             )}
             <Button size="small" onClick={() => setActive(null)}>

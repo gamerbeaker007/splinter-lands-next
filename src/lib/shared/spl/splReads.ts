@@ -2,20 +2,28 @@ import type { PlayerTradeHubPosition } from "@/generated/prisma/client";
 import { SPL_API, SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
 import type { SplGet } from "@/lib/shared/spl/splTransport";
 import { parseTrxInfo } from "@/lib/shared/spl/trxLookupParser";
-import type { RawRegionDataResponse } from "@/types/RawRegionDataResponse";
-import type { RegionLiquidityInfo } from "@/types/regionLiquidityInfo";
+import type { SplDeed, SplDeedsResponse } from "@/types/spl/deeds";
 import type { SplDeedHarvestActionsResponse } from "@/types/deedHarvest";
 import type { SplDeedProjectsResponse } from "@/types/deedProjects";
+import type { SplBuildingPlot } from "@/types/spl/buildingConstruction";
 import type { SplBalance } from "@/types/spl/balance";
 import type { SplInventory } from "@/types/spl/inventory";
 import type {
   SplHarvestableResource,
   SplHarvestableResponse,
   SplProductionOverview,
+  SplProductionOverviewRegion,
+  SplProductionOverviewRegionV2,
   SplProductionOverviewResponse,
   SplRegionOverviewData,
   SplRegionOverviewResponse,
 } from "@/types/spl/landManager";
+import type {
+  SplBuildingCandidates,
+  SplOwnedResource,
+  SplBuildingWorkOrders,
+  SplWorkOrderHistory,
+} from "@/types/spl/buildingWorkOrders";
 import type { SplLandPool, SplPlayerPoolPosition } from "@/types/spl/landPools";
 import type { SplMarketListing } from "@/types/spl/marketListing";
 import type { SplPlayerAuthorities } from "@/types/spl/playerAuthorities";
@@ -39,7 +47,7 @@ import type { StakedAssets } from "@/types/stakedAssets";
 // ── Shared types ─────────────────────────────────────────────────────────────
 
 /** A single available (unstaked) stake item, with whatever metadata the API returns. */
-export interface RawAvailableStakeItem {
+export interface SplAvailableStakeItem {
   uid: string;
   name: string | null;
   rarity: string | null;
@@ -52,7 +60,7 @@ export interface RawAvailableStakeItem {
  * only place that carries the human-readable `name` and `boost` per
  * `item_detail_id` — which is embedded in every UID (`I-<item_detail_id>-...`).
  */
-export interface RawGroupedStakeItem {
+export interface SplGroupedStakeItem {
   itemDetailId: number;
   name: string | null;
   itemCount: number;
@@ -65,7 +73,7 @@ export interface RawGroupedStakeItem {
  * `name` embeds the card uid), so the group identifies one assignable card; the
  * uid itself comes from `fetchAvailableStakeCards`.
  */
-export interface RawGroupedStakeCard {
+export interface SplGroupedStakeCard {
   cardDetailId: number;
   bcx: number;
   gold: boolean;
@@ -75,7 +83,7 @@ export interface RawGroupedStakeCard {
 }
 
 /** A single available (stakeable) card, with the uid the grouped endpoint omits. */
-export interface RawAvailableStakeCard {
+export interface SplAvailableStakeCard {
   uid: string;
   cardDetailId: number;
   bcx: number;
@@ -117,6 +125,16 @@ export function regionBalanceFrom(
   data: SplRegionOverviewData | null
 ): Record<string, number> {
   if (!data) return { ...EMPTY_REGION_BALANCE };
+  if (data.resource_balances) {
+    return {
+      ...EMPTY_REGION_BALANCE,
+      ...Object.fromEntries(
+        data.resource_balances.map(({ symbol, amount }) => [symbol, amount])
+      ),
+      GRAIN: data.grain?.regional_grain ?? 0,
+      RESEARCH: data.research?.current ?? 0,
+    };
+  }
   return {
     GRAIN: data.grain?.regional_grain ?? 0,
     WOOD: data.wood ?? 0,
@@ -124,6 +142,63 @@ export function regionBalanceFrom(
     IRON: data.iron ?? 0,
     AURA: data.aura ?? 0,
     RESEARCH: data.research?.current ?? 0,
+  };
+}
+
+function normalizeProductionRegion(
+  region: SplProductionOverviewRegionV2,
+  player: string
+): SplProductionOverviewRegion {
+  const resource = (symbol: string) =>
+    region.resources.find((entry) => entry.symbol === symbol);
+  const fields = (symbol: string) => {
+    const entry = resource(symbol);
+    return {
+      perHr: entry?.amount_per_hr ?? 0,
+      pp: entry?.pp ?? 0,
+      worksites: entry?.worksites ?? 0,
+      ready: entry?.amount_ready ?? 0,
+    };
+  };
+  const grain = fields("GRAIN");
+  const wood = fields("WOOD");
+  const stone = fields("STONE");
+  const iron = fields("IRON");
+  const sps = fields("SPS");
+  const research = fields("RESEARCH");
+  const aura = fields("AURA");
+  return {
+    ...region,
+    player,
+    name: region.region_name,
+    grain_per_hr: grain.perHr,
+    grain_pp: grain.pp,
+    grain_worksites: grain.worksites,
+    grain_ready: grain.ready,
+    wood_per_hr: wood.perHr,
+    wood_pp: wood.pp,
+    wood_worksites: wood.worksites,
+    wood_ready: wood.ready,
+    stone_per_hr: stone.perHr,
+    stone_pp: stone.pp,
+    stone_worksites: stone.worksites,
+    stone_ready: stone.ready,
+    iron_per_hr: iron.perHr,
+    iron_pp: iron.pp,
+    iron_worksites: iron.worksites,
+    iron_ready: iron.ready,
+    sps_per_hr: sps.perHr,
+    sps_pp: sps.pp,
+    sps_worksites: sps.worksites,
+    sps_ready: sps.ready,
+    research_per_hr: research.perHr,
+    research_pp: research.pp,
+    research_worksites: research.worksites,
+    research_ready: research.ready,
+    aura_per_hr: aura.perHr,
+    aura_pp: aura.pp,
+    aura_worksites: aura.worksites,
+    aura_ready: aura.ready,
   };
 }
 
@@ -146,6 +221,57 @@ const INVALID = "Invalid response from Splinterlands API";
 /** Body of a vapi `{ data: ... }` envelope. */
 function vapiData(body: unknown): unknown {
   return (body as { data?: unknown } | null)?.data;
+}
+
+/** Body of a vapi `{ status: "success", data }` envelope; throws otherwise. */
+function vapiSuccessData(body: unknown, errorMessage = INVALID): unknown {
+  if ((body as { status?: unknown } | null)?.status !== "success") {
+    throw new Error(errorMessage);
+  }
+  return vapiData(body);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+const DEED_DETAIL_LISTS = [
+  "building_details",
+  "worksite_details",
+  "staking_details",
+] as const;
+
+/**
+ * Validate a `/land/deeds` list response (player, region or market): every
+ * deed has a player, and every detail list is an array (null only when there
+ * are no deeds, normalised to []).
+ */
+export function parseDeedsResponse(
+  body: unknown,
+  errorMessage = INVALID
+): SplDeedsResponse {
+  const data = vapiSuccessData(body, errorMessage);
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.deeds) ||
+    !data.deeds.every(
+      (deed) => isRecord(deed) && typeof deed.player === "string"
+    )
+  ) {
+    throw new Error(errorMessage);
+  }
+  const empty = data.deeds.length === 0;
+  for (const key of DEED_DETAIL_LISTS) {
+    if (!Array.isArray(data[key]) && !(empty && data[key] === null)) {
+      throw new Error(errorMessage);
+    }
+  }
+  return {
+    deeds: data.deeds,
+    building_details: data.building_details ?? [],
+    worksite_details: data.worksite_details ?? [],
+    staking_details: data.staking_details ?? [],
+  } as SplDeedsResponse;
 }
 
 /** API-level error even on HTTP 200 (`{ error: "..." }`). */
@@ -301,15 +427,133 @@ export function createSplReads(get: SplGet) {
 
   async function fetchRegionDataPlayer(
     player: string
-  ): Promise<RawRegionDataResponse> {
-    const data = vapiData(
+  ): Promise<SplDeedsResponse> {
+    return parseDeedsResponse(
       await get("vapi", SPL_VAPI.LAND_DEEDS, { params: { player } })
-    ) as RawRegionDataResponse | undefined;
+    );
+  }
+
+  async function fetchBuildingWorkOrders(
+    player: string
+  ): Promise<SplBuildingWorkOrders> {
+    const data = vapiData(
+      await get("vapi", SPL_VAPI.LAND_BUILDING_WORK_ORDERS_LIVE, {
+        params: { player },
+      })
+    ) as Partial<SplBuildingWorkOrders> | undefined;
     if (!data) throw new Error(INVALID);
     return {
-      deeds: data.deeds,
-      worksite_details: data.worksite_details,
-      staking_details: data.staking_details,
+      completed_count: data.completed_count ?? 0,
+      active_count: data.active_count ?? 0,
+      pending_count: data.pending_count ?? 0,
+      total_count: data.total_count ?? 0,
+      time_crystal_value: data.time_crystal_value ?? 0,
+      orders: Array.isArray(data.orders) ? data.orders : [],
+    };
+  }
+
+  /** One page of the player's claimed work orders, last claimed first. */
+  async function fetchBuildingWorkOrderHistory(
+    player: string,
+    page: { limit: number; offset: number }
+  ): Promise<SplWorkOrderHistory> {
+    const data = vapiData(
+      await get("vapi", SPL_VAPI.LAND_BUILDING_WORK_ORDER_HISTORY, {
+        params: { player, limit: page.limit, offset: page.offset },
+      })
+    ) as Partial<SplWorkOrderHistory> | null | undefined;
+    if (!data) throw new Error(INVALID);
+    const orders = Array.isArray(data.orders) ? data.orders : [];
+    return { total_count: data.total_count ?? orders.length, orders };
+  }
+
+  /**
+   * One raw SPL deed by plot id. Null when SPL doesn't know the plot.
+   */
+  async function fetchDeed(plotId: number): Promise<SplDeed | null> {
+    const data = vapiSuccessData(await get("vapi", SPL_VAPI.LAND_DEED(plotId)));
+    if (data == null) return null;
+    if (
+      !isRecord(data) ||
+      typeof data.deed_uid !== "string" ||
+      typeof data.player !== "string" ||
+      data.plot_id !== plotId
+    ) {
+      throw new Error(INVALID);
+    }
+    return data as SplDeed;
+  }
+
+  /** Every region where the player holds `resource`, or all resources if omitted. */
+  async function fetchOwnedResource(
+    player: string,
+    resource?: string
+  ): Promise<SplOwnedResource[]> {
+    const data = vapiData(
+      await get("vapi", SPL_VAPI.LAND_RESOURCES_OWNED, {
+        params: resource === undefined ? { player } : { player, resource },
+      })
+    );
+    return Array.isArray(data) ? (data as SplOwnedResource[]) : [];
+  }
+
+  /**
+   * Buildings that can make `quantity` × `itemSymbol` for `player`, soonest
+   * done first. Booleans go as `1` (SPL ignores `true`); `affinity` is left
+   * out (unclear, it nulls the result).
+   */
+  async function fetchBuildingCandidates(query: {
+    player: string;
+    itemSymbol: string;
+    quantity: number;
+    regionUid?: string;
+    mineOnly?: boolean;
+    othersOnly?: boolean;
+  }): Promise<SplBuildingCandidates> {
+    const params: Record<string, string | number> = {
+      player: query.player,
+      item_symbol: query.itemSymbol,
+      quantity: query.quantity,
+      sort_by_soonest: 1,
+    };
+    if (query.regionUid) params.region_uid = query.regionUid;
+    if (query.mineOnly) params.is_mine_only = 1;
+    if (query.othersOnly) params.is_others_only = 1;
+    const data = vapiData(
+      await get("vapi", SPL_VAPI.LAND_BUILDING_CANDIDATES, { params })
+    ) as Partial<SplBuildingCandidates> | null | undefined;
+    // An item no building makes comes back as `data: null`.
+    return {
+      total_candidates: data?.total_candidates ?? 0,
+      time_crystal_value: data?.time_crystal_value ?? 0,
+      buildings: Array.isArray(data?.buildings) ? data.buildings : [],
+    };
+  }
+
+  async function fetchBuildingPlot(
+    plotId: number,
+    construction = false
+  ): Promise<SplBuildingPlot> {
+    const data = vapiData(
+      await get(
+        "vapi",
+        SPL_VAPI.LAND_BUILDING_PLOT(plotId),
+        construction ? { params: { construction: 1 } } : undefined
+      )
+    ) as Partial<SplBuildingPlot> | undefined;
+    if (!data) throw new Error(INVALID);
+    const current = data.current_building ?? null;
+    return {
+      construction: data.construction ?? null,
+      current_building: current && {
+        ...current,
+        specializations: Array.isArray(current.specializations)
+          ? current.specializations
+          : [],
+        work_orders: Array.isArray(current.work_orders)
+          ? current.work_orders
+          : [],
+      },
     };
   }
 
@@ -402,7 +646,7 @@ export function createSplReads(get: SplGet) {
     stakeTypeUid: string,
     offset = 0,
     limit = 100
-  ): Promise<RawGroupedStakeItem[]> {
+  ): Promise<SplGroupedStakeItem[]> {
     const data = vapiData(
       await get("vapi", SPL_VAPI.LAND_STAKE_ITEMS_GROUPED(stakeTypeUid), {
         params: {
@@ -439,7 +683,7 @@ export function createSplReads(get: SplGet) {
     stakeTypeUid: string,
     offset = 0,
     limit = 100
-  ): Promise<RawAvailableStakeItem[]> {
+  ): Promise<SplAvailableStakeItem[]> {
     const data = vapiData(
       await get("vapi", SPL_VAPI.LAND_STAKE_ITEMS_AVAILABLE(stakeTypeUid), {
         params: { deedUid: '""', player, offset, limit },
@@ -486,7 +730,7 @@ export function createSplReads(get: SplGet) {
     deedUid: string,
     offset = 0,
     limit = 100
-  ): Promise<RawGroupedStakeCard[]> {
+  ): Promise<SplGroupedStakeCard[]> {
     const data = vapiData(
       await get("vapi", SPL_VAPI.LAND_STAKE_CARDS_GROUPED(stakeTypeUid), {
         params: {
@@ -537,7 +781,7 @@ export function createSplReads(get: SplGet) {
     },
     offset = 0,
     limit = 100
-  ): Promise<RawAvailableStakeCard[]> {
+  ): Promise<SplAvailableStakeCard[]> {
     const data = vapiData(
       await get("vapi", SPL_VAPI.LAND_STAKE_CARDS_AVAILABLE(stakeTypeUid), {
         params: {
@@ -574,16 +818,6 @@ export function createSplReads(get: SplGet) {
 
   // ── vapi: liquidity ────────────────────────────────────────────────────────
 
-  async function fetchPlayerLiquidity(
-    player: string
-  ): Promise<RegionLiquidityInfo[]> {
-    const data = vapiData(
-      await get("vapi", SPL_VAPI.LAND_LIQUIDITY_REGION(player))
-    );
-    if (!data) throw new Error(INVALID);
-    return data as RegionLiquidityInfo[];
-  }
-
   async function fetchPlayerPoolInfo(
     player: string
   ): Promise<PlayerTradeHubPosition[]> {
@@ -612,31 +846,41 @@ export function createSplReads(get: SplGet) {
   }
 
   /**
-   * The player's liquidity position in ONE resource pool. The endpoint returns
-   * two `single` entries: `DEC-<RESOURCE>` (total LP shares) and
-   * `VESTING-<RESOURCE>` (shares still inside the 30-day lock).
+   * The player's LP position in every pool, keyed by resource symbol, in one
+   * read. `positions` holds `DEC-<RESOURCE>` (total LP shares); `vestings`
+   * holds `VESTING-<RESOURCE>` (shares still inside the 30-day lock) where SPL
+   * sends it (QA does, production has no vesting yet, so 0).
    */
-  async function fetchPlayerResourcePoolPosition(
-    player: string,
-    symbol: string
-  ): Promise<SplPlayerPoolPosition> {
+  async function fetchPlayerPoolPositions(
+    player: string
+  ): Promise<Record<string, SplPlayerPoolPosition>> {
     const data = vapiData(
-      await get("vapi", SPL_VAPI.LAND_LIQUIDITY_POOL(player, symbol))
-    ) as { single?: { token: string; balance: number | string }[] } | null;
-    const single = data?.single ?? [];
-    const balanceOf = (token: string): number =>
-      Number(single.find((s) => s.token === token)?.balance ?? 0) || 0;
-    return {
-      symbol,
-      shares: balanceOf(`DEC-${symbol}`),
-      vestingShares: balanceOf(`VESTING-${symbol}`),
-    };
+      await get("vapi", SPL_VAPI.LAND_LIQUIDITY_POOLS_WITH_VESTING(player))
+    ) as {
+      all?: {
+        positions?: { token: string; balance: number | string | null }[];
+        vestings?: { token: string; balance: number | string | null }[];
+      };
+    } | null;
+    if (!data?.all) throw new Error(INVALID);
+    const out: Record<string, SplPlayerPoolPosition> = {};
+    const entry = (symbol: string) =>
+      (out[symbol] ??= { symbol, shares: 0, vestingShares: 0 });
+    for (const { token, balance } of data.all.positions ?? []) {
+      if (!token.startsWith("DEC-")) continue;
+      entry(token.slice(4)).shares = Number(balance ?? 0) || 0;
+    }
+    for (const { token, balance } of data.all.vestings ?? []) {
+      if (!token.startsWith("VESTING-")) continue;
+      entry(token.slice(8)).vestingShares = Number(balance ?? 0) || 0;
+    }
+    return out;
   }
 
   async function fetchLandResourcesPools(): Promise<SplLandPool[]> {
     const data = vapiData(await get("vapi", SPL_VAPI.LAND_LIQUIDITY_LANDPOOLS));
-    if (!data) throw new Error(INVALID);
-    return (data as SplLandPool[]) || [];
+    if (!Array.isArray(data)) throw new Error(INVALID);
+    return data as SplLandPool[];
   }
 
   // ── vapi: JWT production reads ─────────────────────────────────────────────
@@ -650,8 +894,12 @@ export function createSplReads(get: SplGet) {
       token,
     })) as SplProductionOverviewResponse | null;
     if (!response?.data) throw new Error(INVALID);
+    const regions = response.data.regions;
+    if (!regions) throw new Error(INVALID);
     return {
-      regions: response.data.regions.items ?? [],
+      regions: Array.isArray(regions)
+        ? regions.map((region) => normalizeProductionRegion(region, player))
+        : (regions.items ?? []),
       totalDecStaked: response.data.dark_energy?.total_dec_staked ?? 0,
     };
   }
@@ -700,6 +948,12 @@ export function createSplReads(get: SplGet) {
     fetchTransactionLookup,
     fetchLastBlock,
     fetchRegionDataPlayer,
+    fetchBuildingWorkOrders,
+    fetchBuildingWorkOrderHistory,
+    fetchBuildingPlot,
+    fetchBuildingCandidates,
+    fetchOwnedResource,
+    fetchDeed,
     fetchStakedAssets,
     fetchTaxes,
     fetchAllDeedProjects,
@@ -710,9 +964,8 @@ export function createSplReads(get: SplGet) {
     fetchPowerCoreAvailableIds,
     fetchGroupedStakeCards,
     fetchAvailableStakeCards,
-    fetchPlayerLiquidity,
     fetchPlayerPoolInfo,
-    fetchPlayerResourcePoolPosition,
+    fetchPlayerPoolPositions,
     fetchLandResourcesPools,
     fetchProductionOverview,
     fetchSplHarvestableResources,

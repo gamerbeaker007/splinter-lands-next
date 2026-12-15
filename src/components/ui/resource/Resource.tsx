@@ -1,12 +1,13 @@
 import { Resource } from "@/constants/resource/resource";
 import { formatCompactNumber } from "@/lib/formatters";
-import { RESOURCE_COLOR_MAP, RESOURCE_ICON_MAP } from "@/lib/shared/statics";
+import { RESOURCE_COLOR_MAP } from "@/lib/shared/statics";
+import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import { land_hammer_icon_url } from "@/lib/shared/statics_icon_urls";
 import { capitalize, Chip, Tooltip } from "@mui/material";
 import Image from "next/image";
 
 export function getResourceIconUrl(resource: Resource): string {
-  return RESOURCE_ICON_MAP[resource] ?? land_hammer_icon_url;
+  return resourceIconSrc(resource) ?? land_hammer_icon_url;
 }
 
 export function renderResourceIcon(resource: Resource, size = 16) {

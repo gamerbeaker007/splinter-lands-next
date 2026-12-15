@@ -535,8 +535,8 @@ function ProductionPageContent() {
               renderDecActions={(closeMenu) => (
                 <DecPowerControls
                   username={username}
-                  stakeActionable={regionData.stakeActionable}
-                  unstakeActionable={regionData.unstakeActionable}
+                  stakeActionable={regionData.regionalShortfall}
+                  unstakeActionable={regionData.regionalOverStake}
                   busy={decAnyBusy}
                   onStakeBusy={setStakeBusy}
                   onUnstakeBusy={setUnstakeBusy}

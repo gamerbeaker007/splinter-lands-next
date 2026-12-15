@@ -84,6 +84,8 @@ export interface ConfigCard {
   terrainBoost: number;
   /** Worker slot (1-5); 0/undefined for runi. */
   slot: number;
+  /** The card's owner; not the player when delegated in or rented. */
+  owner: string;
   onWagon: boolean;
   inSet: boolean;
   isListed: boolean;
@@ -125,9 +127,10 @@ export type ConfigureCardInput = Pick<
   | "bcx"
   | "slot"
   | "stake_type_uid"
-  | "base_pp_after_cap"
+  | "land_base_pp"
   | "total_harvest_pp"
   | "terrain_boost"
+  | "player"
 >;
 export type ConfigureItemInput = Pick<
   Item,
@@ -174,10 +177,11 @@ function mapPlotConfigureData(
       maxBcx: determineCardMaxBCX(c.card_set, rarity, c.foil),
       bloodline: (splCard?.sub_type ?? "Unknown") as CardBloodline,
       landBoosts,
-      landBasePP: Number(c.base_pp_after_cap),
+      landBasePP: Number(c.land_base_pp),
       landBoostedPP: Number(c.total_harvest_pp),
       terrainBoost: Number(c.terrain_boost),
       slot: c.slot,
+      owner: c.player,
       onWagon: false, // is on land so not on wagon
       inSet: false, // is on land so not in set
       isListed: false, // is on land so not listed for sale

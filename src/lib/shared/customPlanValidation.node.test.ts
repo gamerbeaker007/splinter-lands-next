@@ -1,4 +1,5 @@
 import { validateCustomPlan } from "@/lib/shared/customPlanValidation";
+import { pooledResources } from "@/lib/shared/landManagerUtils";
 import { floorSharesOut, MIN_SHARES_OUT } from "@/lib/shared/poolPositionUtils";
 import { CustomPlanRowDraft } from "@/types/landManager";
 import { SplLandPool, SplPlayerPoolPosition } from "@/types/spl/landPools";
@@ -310,7 +311,7 @@ describe("validateCustomPlan — tiny percentage rows", () => {
     expect(result.status).toBe("invalid");
   });
 
-  it("skips transfer/pool/swap rows when resolved amount is below 10", () => {
+  it("skips transfer/pool/swap rows when the resolved amount is below 1", () => {
     const transferAbs: CustomPlanRowDraft = {
       draftId: "ta",
       action_type: "transfer",
@@ -319,7 +320,7 @@ describe("validateCustomPlan — tiny percentage rows", () => {
       from_resource: "GRAIN",
       to_resource: "",
       amount_type: "abs",
-      amount: "9",
+      amount: "0.5",
     };
     const poolAbs: CustomPlanRowDraft = {
       draftId: "pa",
@@ -329,7 +330,7 @@ describe("validateCustomPlan — tiny percentage rows", () => {
       from_resource: "GRAIN",
       to_resource: "",
       amount_type: "abs",
-      amount: "9",
+      amount: "0.5",
     };
     const swapAbs: CustomPlanRowDraft = {
       draftId: "sa",
@@ -339,7 +340,7 @@ describe("validateCustomPlan — tiny percentage rows", () => {
       from_resource: "GRAIN",
       to_resource: "WOOD",
       amount_type: "abs",
-      amount: "9",
+      amount: "0.5",
     };
 
     const result = validateCustomPlan(
@@ -408,5 +409,125 @@ describe("validateCustomPlan — tiny percentage rows", () => {
     expect(result.rows[0].valid).toBe(true);
     expect(result.rows[1].valid).toBe(false);
     expect(result.rows[1].error).toContain("Insufficient DEC");
+  });
+});
+
+describe("validateCustomPlan — every pooled resource", () => {
+  // QA pools include crafted resources like RBAR next to the produced ones.
+  const RBAR_POOL = {
+    token_symbol: "RBAR",
+    resource_quantity: "1000",
+    dec_quantity: "50000",
+    total_shares: "1000",
+  } as SplLandPool;
+  const rbarRow = (
+    action_type: "pool" | "sell" | "pool_withdraw"
+  ): CustomPlanRowDraft => ({
+    draftId: `rbar-${action_type}`,
+    action_type,
+    from_region_uid: action_type === "pool_withdraw" ? "" : "region-a",
+    to_region_uid: action_type === "pool_withdraw" ? "region-a" : "",
+    from_resource: "RBAR",
+    to_resource: "",
+    amount_type: "abs",
+    amount: "20",
+  });
+
+  it("pools and sells RBAR held in a region", () => {
+    const result = validateCustomPlan(
+      [rbarRow("pool"), rbarRow("sell")],
+      { "region-a": { RBAR: 100 } },
+      10_000,
+      [RBAR_POOL]
+    );
+    expect(result.status).toBe("valid");
+    expect(result.rows[0].currentBalance).toBe(100);
+    expect(result.rows[1].currentBalance).toBe(80);
+  });
+
+  it("withdraws from an RBAR pool position", () => {
+    const result = validateCustomPlan(
+      [rbarRow("pool_withdraw")],
+      {},
+      0,
+      [RBAR_POOL],
+      {
+        poolPositions: {
+          RBAR: { symbol: "RBAR", shares: 100, vestingShares: 0 },
+        },
+      }
+    );
+    expect(result.status).toBe("valid");
+    expect(result.rows[0].estimatedOutputSymbol).toBe("RBAR");
+  });
+});
+
+describe("pooledResources", () => {
+  it("lists every pool in SPL's order, the produced resources as fallback", () => {
+    const pool = (token_symbol: string) => ({ token_symbol }) as SplLandPool;
+    expect(
+      pooledResources([pool("GRAIN"), pool("AURA"), pool("RBAR")])
+    ).toEqual(["GRAIN", "AURA", "RBAR"]);
+    expect(pooledResources([])).toContain("GRAIN");
+  });
+});
+
+describe("validateCustomPlan — minimum of 1", () => {
+  const pool = (amount: string): CustomPlanRowDraft => ({
+    draftId: `pm${amount}`,
+    action_type: "pool",
+    from_region_uid: "region-a",
+    to_region_uid: "",
+    from_resource: "GRAIN",
+    to_resource: "",
+    amount_type: "abs",
+    amount,
+  });
+
+  it("pools 1 unit and skips anything below 1", () => {
+    const result = validateCustomPlan(
+      [pool("1"), pool("0.5")],
+      { "region-a": { GRAIN: 100 } },
+      10_000,
+      [GRAIN_POOL]
+    );
+    expect(result.rows[0]).toMatchObject({ valid: true, resolvedAmount: 1 });
+    expect(result.rows[0].skipped).toBeFalsy();
+    expect(result.rows[1].skipped).toBe(true);
+  });
+});
+
+describe("validateCustomPlan — transfers and swaps from 1 unit", () => {
+  const row = (
+    action_type: "transfer" | "swap",
+    to_resource = ""
+  ): CustomPlanRowDraft => ({
+    draftId: `one-${action_type}`,
+    action_type,
+    from_region_uid: "region-a",
+    to_region_uid: "region-b",
+    from_resource: "GRAIN",
+    to_resource,
+    amount_type: "abs",
+    amount: "1",
+  });
+
+  it("runs a 1-unit transfer and swap", () => {
+    const result = validateCustomPlan(
+      [row("transfer"), row("swap", "WOOD")],
+      { "region-a": { GRAIN: 100 }, "region-b": {} },
+      10_000,
+      [
+        GRAIN_POOL,
+        {
+          token_symbol: "WOOD",
+          resource_quantity: "100000",
+          dec_quantity: "50000",
+          total_shares: "1000",
+        } as SplLandPool,
+      ]
+    );
+    expect(result.status).toBe("valid");
+    expect(result.rows.map((r) => !!r.skipped)).toEqual([false, false]);
   });
 });

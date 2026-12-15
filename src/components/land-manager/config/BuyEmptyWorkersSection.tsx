@@ -195,6 +195,34 @@ export default function BuyEmptyWorkersSection({
           size="small"
         />
       </Stack>
+
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        mt={2}
+      >
+        <Stack>
+          <Typography variant="body2" fontWeight="bold">
+            Include buildings
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Also fill empty worker slots on building plots. A building only gets
+            workers whose base PP fits under its cap (the lower of its level and
+            foreman cap); one without a foreman is skipped. Only ordinary
+            workers are bought for a building: it already has its foreman. Only
+            ordinary workers are bought for a building: it already has its
+            foreman.
+          </Typography>
+        </Stack>
+        <Switch
+          checked={buy.include_buildings}
+          onChange={(e) =>
+            onChange({ ...buy, include_buildings: e.target.checked })
+          }
+          size="small"
+        />
+      </Stack>
     </>
   );
 

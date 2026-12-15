@@ -10,7 +10,7 @@ import {
   computeRegionResourceBalance,
   computeWeeklyPoolNeed,
 } from "@/lib/shared/poolPositionUtils";
-import { NATURAL_RESOURCES } from "@/lib/shared/statics";
+import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { POOL_BUFFER_WEEKS } from "@/types/landManager";
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import { useAsyncData } from "./useAsyncData";
@@ -70,7 +70,7 @@ export function usePoolBufferAlerts(
       const [{ overviews }, { pools }, positions] = await Promise.all([
         getBulkRegionData(uids),
         getLandPools(),
-        getPlayerPoolPositions(player, NATURAL_RESOURCES),
+        getPlayerPoolPositions(player, REGIONAL_RESOURCES),
       ]);
 
       const visible = regions.filter((r) => uids.includes(r.region_uid));
@@ -82,7 +82,7 @@ export function usePoolBufferAlerts(
       );
       const { perResource } = computeWeeklyPoolNeed(visible, regionBalances);
 
-      return NATURAL_RESOURCES.map((symbol): PoolBufferRow => {
+      return REGIONAL_RESOURCES.map((symbol): PoolBufferRow => {
         const holding = computePoolHolding(positions[symbol], pools);
         const weekly = perResource[symbol] ?? 0;
         const weeksCovered = weekly > 0 ? holding.resource / weekly : Infinity;
