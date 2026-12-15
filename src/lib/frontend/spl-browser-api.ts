@@ -11,6 +11,7 @@ import {
 import {
   SplHttpError,
   type SplGet,
+  type SplHost,
   type SplRequest,
 } from "@/lib/shared/spl/splTransport";
 import { reportUnauthorized } from "@/lib/frontend/splSession";
@@ -66,18 +67,23 @@ function retryAfterMs(res: Response): number | null {
   return Number.isNaN(date) ? null : Math.max(0, date - Date.now());
 }
 
-const browserGet: SplGet = async (host, path, request = {}) => {
+async function browserRequest(
+  host: SplHost,
+  path: string,
+  request: SplRequest = {},
+  init: RequestInit = {}
+): Promise<unknown> {
   const base = host === "api" ? SPL_API_BASE : SPL_VAPI_BASE;
   const url = buildUrl(base, path, request);
-  const headers: Record<string, string> = {};
-  if (request.token) headers.Authorization = `Bearer ${request.token}`;
+  const headers = new Headers(init.headers);
+  if (request.token) headers.set("Authorization", `Bearer ${request.token}`);
 
   for (let attempt = 0; ; attempt++) {
     const timeout = AbortSignal.timeout(BROWSER_TIMEOUT_MS);
     const signal = request.signal
       ? AbortSignal.any([request.signal, timeout])
       : timeout;
-    const res = await fetch(url, { headers, signal });
+    const res = await fetch(url, { ...init, headers, signal });
 
     if (res.ok) return res.json();
 
@@ -94,7 +100,10 @@ const browserGet: SplGet = async (host, path, request = {}) => {
       `Splinterlands ${path} returned HTTP ${res.status}`
     );
   }
-};
+}
+
+const browserGet: SplGet = (host, path, request) =>
+  browserRequest(host, path, request);
 
 /** The shared SPL reads (lib/shared/spl/splReads.ts), bound to `fetch`. */
 export const splBrowser = createSplReads(browserGet);
@@ -105,9 +114,9 @@ export interface SplLoginResult {
 }
 
 /**
- * Exchanges a Keychain signature of `${username}${timestamp}` for an SPL JWT,
- * straight from the browser. The server then verifies and stores it
- * (`establishSessionAction`).
+ * Exchanges a Keychain signature of `${username}${timestamp}` for an SPL JWT
+ * in a POST body, straight from the browser. The server then verifies and
+ * stores it (`establishSessionAction`).
  */
 export async function splLoginInBrowser(
   username: string,
@@ -116,9 +125,17 @@ export async function splLoginInBrowser(
 ): Promise<SplLoginResult> {
   let body: { name?: string; jwt_token?: string; error?: string } | null;
   try {
-    body = (await browserGet("api", SPL_API.LOGIN, {
-      params: { name: username, ts: timestamp, sig: signature },
-    })) as typeof body;
+    body = (await browserRequest(
+      "api",
+      SPL_API.LOGIN,
+      {},
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: username, ts: timestamp, sig: signature }),
+        redirect: "error",
+      }
+    )) as typeof body;
   } catch (err) {
     throw new Error(
       err instanceof Error ? err.message : "Network error during login"

@@ -14,6 +14,14 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v2.0.1] - 2026-12-15
+
+### Fixed
+
+- **Login:** Restore Splinterlands authentication by sending the Keychain signature in a POST request.
+
+---
+
 ## [v2.0.0] - 2026-12-14
 
 
