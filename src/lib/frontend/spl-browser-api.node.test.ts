@@ -36,7 +36,7 @@ describe("SPL browser collection timeout", () => {
     await splBrowser.fetchRegionDataPlayer("player");
 
     expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([
-      300_000, 15_000, 120_000,
+      300_000, 60_000, 120_000,
     ]);
   });
 });
