@@ -1,8 +1,11 @@
 import {
   checkBuildingBasePp,
   foremanBasePpCap,
+  isForeman,
   type ForemanCandidate,
 } from "@/lib/shared/buildings/foreman";
+import { determineLandBoosts } from "@/lib/utils/cardUtil";
+import type { SplCardDetails } from "@/types/splCardDetails";
 import { describe, expect, it } from "vitest";
 
 const NO_BOOST = {
@@ -86,5 +89,30 @@ describe("foreman base PP cap", () => {
     expect(
       checkBuildingBasePp([card({ landBasePP: 5_000 })], 20_000)
     ).toMatchObject({ foremanCap: 0, cap: 0, wasted: 5_000 });
+  });
+});
+
+describe("foremen outside the land set", () => {
+  it("treats ElectroFox (edition 17) as a foreman from its card-detail abilities", () => {
+    const electroFox = {
+      id: 980,
+      name: "ElectroFox",
+      stats: {
+        land_abilities: [
+          [["STATIC_CHARGE", 0.05], ["ENERGIZED"]],
+          [["STATIC_CHARGE", 0.15], ["ENERGIZED"]],
+          [["STATIC_CHARGE", 0.3], ["ENERGIZED"]],
+          [["STATIC_CHARGE", 0.6], ["ENERGIZED"]],
+        ],
+      },
+    } as unknown as SplCardDetails;
+    const landBoosts = determineLandBoosts(
+      "legendary",
+      "regular",
+      1,
+      electroFox
+    );
+    expect(landBoosts.replacePowerCore).toBe(true);
+    expect(isForeman({ edition: 17, landBoosts })).toBe(true);
   });
 });

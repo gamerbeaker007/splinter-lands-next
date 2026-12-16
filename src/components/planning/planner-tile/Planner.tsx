@@ -230,18 +230,13 @@ export default function Planner({
     const landBasePP = Number(card.land_base_pp);
     const bloodline = (splCard?.sub_type ?? "Unknown") as CardBloodline;
 
-    const landboost =
-      setName === "land"
-        ? determineLandBoosts(rarity, cardFoilOptions[foil], bcx, splCard)
-        : {
-            produceBoost: {} as Record<Resource, number>,
-            consumeGrainDiscount: 0,
-            liteConsumeGrainDiscount: 0,
-            bloodlineBoost: 0,
-            decDiscount: 0,
-            replacePowerCore: false,
-            laborLuck: false,
-          };
+    // From the card details, not the set: non-land cards can have abilities.
+    const landboost = determineLandBoosts(
+      rarity,
+      cardFoilOptions[foil],
+      bcx,
+      splCard
+    );
 
     return {
       id: idx,

@@ -12,11 +12,21 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.1.2] - 2026-12-16
+
+### Fixed
+
+- Recognise cards with Land abilities outside the land set (ElectroFox, Lumina Lightweaver) as foremen in the Land Manager configure panel, so a building they work in no longer shows "No foreman". Their abilities now also count for rental and purchase picks, the deed overview card tiles and the planner.
+
+---
+
 ## [v2.1.1] - 2026-12-16
 
 ### Added
 
 - Show the Land Manager loading overlay while regions, balances and mythic deeds load.
+
+---
 
 ## [v2.1.0] - 2026-12-16
 

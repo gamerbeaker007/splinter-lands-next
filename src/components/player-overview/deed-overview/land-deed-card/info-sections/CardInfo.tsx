@@ -65,15 +65,14 @@ export const CardInfo: React.FC<Props> = ({
               card.foil
             );
 
-            const landBoost =
-              card.card_set === "land"
-                ? determineLandBoosts(
-                    rarity,
-                    cardFoilOptions[card.foil],
-                    card.bcx,
-                    cardDetails.find((cd) => cd.id === card.card_detail_id)
-                  )
-                : undefined;
+            // From the card details, not the set: non-land cards (ElectroFox,
+            // Lumina Lightweaver) have land abilities too.
+            const landBoost = determineLandBoosts(
+              rarity,
+              cardFoilOptions[card.foil],
+              card.bcx,
+              cardDetails.find((cd) => cd.id === card.card_detail_id)
+            );
 
             return (
               <Box

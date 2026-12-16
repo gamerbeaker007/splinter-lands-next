@@ -219,10 +219,8 @@ function buildPick(
       ? (cardElementColorMap[secondaryColor] ?? null)
       : null,
     bloodline: (card.sub_type ?? "Unknown") as CardBloodline,
-    land_boosts:
-      set === "land"
-        ? determineLandBoosts(rarity, foil, listing.bcx, card)
-        : undefined,
+    // From the card details, not the set: non-land cards can have abilities.
+    land_boosts: determineLandBoosts(rarity, foil, listing.bcx, card),
     biome_modifier: biomeModifier,
     land_base_pp,
     effective_pp,

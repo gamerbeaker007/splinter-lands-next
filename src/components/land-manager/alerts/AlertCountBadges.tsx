@@ -1,7 +1,9 @@
 "use client";
 
 import type { AlertSeverity } from "@/lib/frontend/landManagerAlerts";
-import { ErrorOutline, InfoOutlined, WarningAmber } from "@mui/icons-material";
+import ErrorOutline from "@mui/icons-material/ErrorOutline";
+import InfoOutlined from "@mui/icons-material/InfoOutlined";
+import WarningAmber from "@mui/icons-material/WarningAmber";
 import { Stack, SvgIconProps, Tooltip, Typography } from "@mui/material";
 import { ComponentType } from "react";
 

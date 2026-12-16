@@ -160,10 +160,9 @@ function mapPlotConfigureData(
     const secondaryElement: CardElement | null = splCard?.secondary_color
       ? (cardElementColorMap[splCard.secondary_color.toLowerCase()] ?? null)
       : null;
-    const landBoosts =
-      c.card_set === "land"
-        ? determineLandBoosts(rarity, foil, c.bcx, splCard)
-        : undefined;
+    // Land abilities come from the card details, not the set: ElectroFox and
+    // Lumina Lightweaver have them too (and are foremen) outside the land set.
+    const landBoosts = determineLandBoosts(rarity, foil, c.bcx, splCard);
     return {
       uid: c.uid,
       name,

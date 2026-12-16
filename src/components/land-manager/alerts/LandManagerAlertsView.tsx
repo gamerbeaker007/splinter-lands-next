@@ -21,11 +21,9 @@ import {
   RegionDecGap,
 } from "@/lib/frontend/landManagerAlerts";
 import { POOL_BUFFER_WEEKS } from "@/types/landManager";
-import {
-  CheckCircleOutline,
-  ExpandLess,
-  ExpandMore,
-} from "@mui/icons-material";
+import CheckCircleOutline from "@mui/icons-material/CheckCircleOutline";
+import ExpandLess from "@mui/icons-material/ExpandLess";
+import ExpandMore from "@mui/icons-material/ExpandMore";
 import {
   Alert,
   AlertTitle,
