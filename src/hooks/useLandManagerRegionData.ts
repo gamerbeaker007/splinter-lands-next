@@ -25,6 +25,7 @@ interface LandRegionData {
   /** DEC that can be unstaked: sum of per-region over-stake. */
   regionalOverStake: number;
   loading: boolean;
+  error: string | null;
 }
 
 const NO_REGIONS: RegionDECInfo[] = [];
@@ -32,7 +33,7 @@ const NO_REGIONS: RegionDECInfo[] = [];
 export function useLandManagerRegionData(
   refreshKey: number = 0
 ): LandRegionData {
-  const { data, loading } = useAsyncData(
+  const { data, loading, error } = useAsyncData(
     `land-region-data|${refreshKey}`,
     async () => {
       const [eligibility, staked] = await Promise.all([
@@ -43,9 +44,9 @@ export function useLandManagerRegionData(
     },
     { errorMessage: "Failed to load region data" }
   );
-  const eligibility = data?.eligibility ?? null;
-  const stakedDEC = data?.staked.regions ?? NO_REGIONS;
-  const totalRequired = data?.staked.totalRequired ?? 0;
+  const eligibility = error ? null : (data?.eligibility ?? null);
+  const stakedDEC = error ? NO_REGIONS : (data?.staked.regions ?? NO_REGIONS);
+  const totalRequired = error ? 0 : (data?.staked.totalRequired ?? 0);
 
   const regionalShortfall = sumRegionalShortfall(stakedDEC);
   const regionalOverStake = sumRegionalOverStake(stakedDEC);
@@ -57,5 +58,6 @@ export function useLandManagerRegionData(
     regionalShortfall,
     regionalOverStake,
     loading,
+    error,
   };
 }

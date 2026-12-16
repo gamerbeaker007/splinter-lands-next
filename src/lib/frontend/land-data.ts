@@ -6,6 +6,7 @@ import {
   invalidatePlayerBrowserCaches,
 } from "@/lib/frontend/browser-cache";
 import { formatError } from "@/lib/frontend/errorFormat";
+import { loadPlayerDeedCollection } from "@/lib/frontend/player-deeds";
 import { splBrowser } from "@/lib/frontend/spl-browser-api";
 import { getSplSession } from "@/lib/frontend/splSession";
 import { mapRegionDataToDeedComplete } from "@/lib/shared/deedMapping";
@@ -106,7 +107,7 @@ export interface BulkRegionData {
    * region_uid → why that region's harvestable list could not be fetched.
    * The fan-out below is per region, so one failing region must not blank out
    * the others; callers render this next to the region it belongs to instead of
-   * silently showing it as "nothing to harvest".
+   * silently showing it as "nothing to harvest". Overview failures throw.
    */
   errors: Record<string, string>;
   /** Set only when the whole call failed before any region was attempted. */
@@ -118,26 +119,32 @@ export interface BulkRegionData {
  * overlapping region sets at the same moment — the harvest table and summary
  * (enabled regions), the worksite alerts (every region with a deed) — so the
  * memo is keyed per region, not per set: an overlap shares one request (also
- * while in flight), and the 30s TTL covers re-mounts. A failed harvestable
- * read is not memoised; a failed overview resolves to null (all-zero balance).
+ * while in flight). Failed reads are not memoised.
  */
 const harvestableCache =
   createBrowserCache<SplHarvestableResource[]>(BULK_REGION_TTL_MS);
-const regionOverviewCache = createBrowserCache<SplRegionOverviewData | null>(
-  BULK_REGION_TTL_MS
-);
+const regionOverviewCache =
+  createBrowserCache<SplRegionOverviewData>(BULK_REGION_TTL_MS);
 
 function regionOverview(
   player: string,
   token: string,
   uid: string,
   force: boolean
-): Promise<SplRegionOverviewData | null> {
+): Promise<SplRegionOverviewData> {
   return memo(
     regionOverviewCache,
     `${player}:region-overview:${uid}|`,
     force,
-    () => splBrowser.fetchRegionOverview(player, uid, token)
+    async () => {
+      try {
+        return await splBrowser.fetchRegionOverview(player, uid, token);
+      } catch (error) {
+        throw new Error(
+          `Failed to load region overview for ${uid}: ${formatError(error)}`
+        );
+      }
+    }
   );
 }
 
@@ -156,7 +163,6 @@ export async function getBulkRegionData(
     };
   }
   const { username: player, token } = session;
-
   const results = await Promise.all(
     regionUids.map(async (uid) => {
       const [harvestableResult, overview] = await Promise.all([
@@ -200,9 +206,8 @@ export async function getRegionGrain(
   force = false
 ): Promise<Record<string, number>> {
   const session = getSplSession();
-  if (!session) return {};
+  if (!session) throw new Error(NOT_AUTHENTICATED);
   const { username: player, token } = session;
-
   const overviews = await Promise.all(
     regionUids.map((uid) => regionOverview(player, token, uid, force))
   );
@@ -311,13 +316,17 @@ export interface PlayerWorksiteData {
 const worksiteDataCache = createBrowserCache<PlayerWorksiteData>(0);
 
 /** The logged-in player's full deed data, worksite + staking joined. Always fresh. */
-export async function getPlayerWorksiteData(): Promise<PlayerWorksiteData> {
+export async function getPlayerWorksiteData(
+  force = false
+): Promise<PlayerWorksiteData> {
   const session = getSplSession();
   if (!session) return { deeds: [], username: null, error: NOT_AUTHENTICATED };
   const player = session.username;
-  return worksiteDataCache(`${player}:worksite-data|`, async () => {
+  const key = `${player}:worksite-data|`;
+  if (force) worksiteDataCache.invalidate(key);
+  return worksiteDataCache(key, async () => {
     try {
-      const raw = await splBrowser.fetchRegionDataPlayer(player);
+      const raw = await loadPlayerDeedCollection(player, force);
       // Building plots belong to the Buildings page.
       const deeds = mapRegionDataToDeedComplete(raw).filter(
         (deed) => !isBuildingPlot(deed)
@@ -350,10 +359,10 @@ export async function getPlayerMythicDeeds(
 }
 
 /**
- * TRIFOIL is not in the keep/castle tax vault (`/land/resources/taxes`); SPL
- * reports it per plot as `projected_trifoil_accumulation` in the region
- * overview. Plot id → projected TRIFOIL for the given regions; a failed region
- * read contributes nothing.
+ * A keep/castle's TRIFOIL accrual since its last settlement is not in its tax
+ * vault (`/land/resources/taxes`, which only holds mint already settled, e.g.
+ * by a stake change); SPL reports it per plot as
+ * `projected_trifoil_accumulation` in the region overview.
  */
 async function projectedTrifoilByPlot(
   player: string,
@@ -361,13 +370,12 @@ async function projectedTrifoilByPlot(
   regionUids: string[],
   force: boolean
 ): Promise<Map<number, number>> {
-  const overviews = await Promise.allSettled(
+  const overviews = await Promise.all(
     regionUids.map((uid) => regionOverview(player, token, uid, force))
   );
   const byPlot = new Map<number, number>();
   for (const overview of overviews) {
-    if (overview.status !== "fulfilled") continue;
-    for (const plot of overview.value?.plots ?? []) {
+    for (const plot of overview.plots ?? []) {
       const trifoil = plot.projected_trifoil_accumulation ?? 0;
       if (trifoil > 0) byPlot.set(plot.plot_id, trifoil);
     }
@@ -380,8 +388,10 @@ async function loadPlayerMythicDeeds(
   token: string,
   force: boolean
 ): Promise<MythicDeed[]> {
-  const { deeds, worksite_details } =
-    await splBrowser.fetchRegionDataPlayer(player);
+  const { deeds, worksite_details } = await loadPlayerDeedCollection(
+    player,
+    force
+  );
   const mythicDeeds = deeds.filter(
     (d) => (d.keep ?? 0) > 0 || (d.castle ?? 0) > 0
   );
@@ -406,12 +416,16 @@ async function loadPlayerMythicDeeds(
       taxResult.status === "fulfilled"
         ? taxResult.value.taxes.filter((t) => t.balance > 0)
         : [];
+    // Mint settled into the vault (e.g. by a stake change on the keep) plus the
+    // accrual since: both are paid out by the next collection, so one row.
     const trifoil = trifoilByPlot.get(deed.plot_id) ?? 0;
     if (trifoil > 0) {
-      taxes.push({
-        token: "TRIFOIL",
-        balance: Number.parseFloat(trifoil.toFixed(3)),
-      });
+      const vaultRow = taxes.find((t) => t.token === "TRIFOIL");
+      const balance = Number.parseFloat(
+        ((vaultRow?.balance ?? 0) + trifoil).toFixed(3)
+      );
+      if (vaultRow) vaultRow.balance = balance;
+      else taxes.push({ token: "TRIFOIL", balance });
     }
     const capacity =
       taxResult.status === "fulfilled" ? taxResult.value.capacity : 0;

@@ -94,6 +94,31 @@ describe("deed production enrichment", () => {
     ]);
     expect(result.productionInfo!.netDEC).toBeCloseTo((20 + 15 - 10) * 0.95);
   });
+
+  it("merges TRIFOIL already settled into the vault with the keep's projected mint into one row", async () => {
+    const [result] = await enrichWithProductionInfo(
+      [
+        deed({
+          token_symbol: "TAX",
+          worksite_type: "KEEP",
+          projected_amount_received: 22.675,
+        }),
+      ],
+      { TRIFOIL: 10, WOOD: 3, GRAIN: 0.01 },
+      async () => ({
+        taxes: [
+          { token: "TRIFOIL", balance: 0.936 },
+          { token: "WOOD", balance: 5 },
+        ],
+        capacity: 100,
+      })
+    );
+    const produce = result.productionInfo!.produce;
+    expect(produce.filter((r) => String(r.resource) === "TRIFOIL")).toEqual([
+      expect.objectContaining({ amount: 22.675 + 0.936 }),
+    ]);
+    expect(produce).toHaveLength(2);
+  });
 });
 
 describe("player deed worksite and building filters", () => {

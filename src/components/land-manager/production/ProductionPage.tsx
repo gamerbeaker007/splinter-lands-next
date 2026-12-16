@@ -14,6 +14,10 @@ import ProductionRegionGroup from "@/components/land-manager/production/Producti
 import ProductionTable from "@/components/land-manager/production/ProductionTable";
 import WorksiteBulkActions from "@/components/land-manager/worksites/WorksiteBulkActions";
 import {
+  PageLoadError,
+  PageLoadErrors,
+} from "@/components/land-manager/shared/PageLoadErrors";
+import {
   ProductionRow,
   ProductionSortKey,
   SortDirection,
@@ -399,16 +403,19 @@ function ProductionPageContent() {
     () => [...new Set(filteredDeeds.map((deed) => deed.region_uid))].join(","),
     [filteredDeeds]
   );
-  const { data: regionGrain = NO_GRAIN, error: regionGrainError } =
-    useAsyncData(
-      grainRegionKey
-        ? `production-grain|${ctxRefreshKey}|${grainRegionKey}`
-        : null,
-      // Memoised read: broadcasts clear the memo and ctxRefreshKey refetches,
-      // so forcing it would only add a JWT read per region on every load.
-      () => getRegionGrain(grainRegionKey.split(",")),
-      { errorMessage: "Failed to load region grain" }
-    );
+  const {
+    data: regionGrain = NO_GRAIN,
+    loading: regionGrainLoading,
+    error: regionGrainError,
+  } = useAsyncData(
+    grainRegionKey
+      ? `production-grain|${ctxRefreshKey}|${grainRegionKey}`
+      : null,
+    // Memoised read: broadcasts clear the memo and ctxRefreshKey refetches,
+    // so forcing it would only add a JWT read per region on every load.
+    () => getRegionGrain(grainRegionKey.split(",")),
+    { errorMessage: "Failed to load region grain" }
+  );
 
   // ── Worker action hooks ──────────────────────────────────────────────────
   const rentAction = useWorkerAction({
@@ -505,6 +512,9 @@ function ProductionPageContent() {
 
   return (
     <Box>
+      <PageLoadError error={fetchError} />
+      <PageLoadError error={regionGrainError} />
+      <PageLoadError error={regionData.error} />
       <Stack spacing={1.5} sx={{ mb: 2 }}>
         <Stack
           direction="row"
@@ -520,31 +530,35 @@ function ProductionPageContent() {
               onSuccess={handleSuccess}
               onOpenBulkConfirm={openConfirm}
               actionableRows={actionableRows}
-              renderWorksiteActions={(closeMenu) => (
-                <WorksiteBulkActions
-                  deeds={filteredDeeds}
-                  username={username}
-                  regionGrain={regionGrain}
-                  strategies={config.make_harvestable_strategies}
-                  nowMs={nowMs}
-                  onSuccess={handleSuccess}
-                  menuMode
-                  onMenuAction={closeMenu}
-                />
-              )}
-              renderDecActions={(closeMenu) => (
-                <DecPowerControls
-                  username={username}
-                  stakeActionable={regionData.regionalShortfall}
-                  unstakeActionable={regionData.regionalOverStake}
-                  busy={decAnyBusy}
-                  onStakeBusy={setStakeBusy}
-                  onUnstakeBusy={setUnstakeBusy}
-                  onSuccess={handleSuccess}
-                  menuItem
-                  onMenuAction={closeMenu}
-                />
-              )}
+              renderWorksiteActions={(closeMenu) =>
+                regionGrainLoading || regionGrainError ? null : (
+                  <WorksiteBulkActions
+                    deeds={filteredDeeds}
+                    username={username}
+                    regionGrain={regionGrain}
+                    strategies={config.make_harvestable_strategies}
+                    nowMs={nowMs}
+                    onSuccess={handleSuccess}
+                    menuMode
+                    onMenuAction={closeMenu}
+                  />
+                )
+              }
+              renderDecActions={(closeMenu) =>
+                regionData.error ? null : (
+                  <DecPowerControls
+                    username={username}
+                    stakeActionable={regionData.regionalShortfall}
+                    unstakeActionable={regionData.regionalOverStake}
+                    busy={decAnyBusy}
+                    onStakeBusy={setStakeBusy}
+                    onUnstakeBusy={setUnstakeBusy}
+                    onSuccess={handleSuccess}
+                    menuItem
+                    onMenuAction={closeMenu}
+                  />
+                )
+              }
             />
           </Box>
           <Button
@@ -563,7 +577,6 @@ function ProductionPageContent() {
             Find Workers
           </Button>
         </Stack>
-        {regionGrainError && <Alert severity="error">{regionGrainError}</Alert>}
       </Stack>
 
       {rentAction.result && (
@@ -683,12 +696,6 @@ function ProductionPageContent() {
           </Alert>
         )}
       </FloatingFeedback>
-      {fetchError && (
-        <Alert severity="error" sx={{ mb: 1.5 }}>
-          {fetchError}
-        </Alert>
-      )}
-
       {/* ── Table ─────────────────────────────────────────────────────────── */}
       {showInitialLoading ? (
         <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
@@ -700,7 +707,8 @@ function ProductionPageContent() {
         </Box>
       ) : (
         <Box sx={{ position: "relative" }}>
-          {filteredRows.length === 0 ? (
+          {fetchError &&
+          filteredRows.length === 0 ? null : filteredRows.length === 0 ? (
             <Typography color="text.secondary" align="center" sx={{ py: 4 }}>
               {allDeeds.length === 0
                 ? "No plot data found."
@@ -822,7 +830,9 @@ export default function ProductionPage() {
           poweredWorkers: true,
         }}
       />
-      <ProductionPageContent />
+      <PageLoadErrors>
+        <ProductionPageContent />
+      </PageLoadErrors>
     </FilterProvider>
   );
 }

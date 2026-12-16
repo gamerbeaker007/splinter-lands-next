@@ -2,6 +2,7 @@
 
 import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import HarvestButton from "@/components/land-manager/harvest/HarvestButton";
+import { PageLoadError } from "@/components/land-manager/shared/PageLoadErrors";
 import LastHarvestAgeChip from "@/components/land-manager/harvest/LastHarvestAgeChip";
 import { renderResourceChip } from "@/components/ui/resource/Resource";
 import CustomIconSpinner from "@/components/ui/loaders/CustomIconSpinner";
@@ -322,6 +323,7 @@ export default function RegionOverview({
   const {
     data: bulk,
     loading,
+    error: bulkError,
     refetch,
   } = useAsyncData(
     uidKey === "" ? null : `${refreshKey}|${uidKey}`,
@@ -349,6 +351,9 @@ export default function RegionOverview({
         </Typography>
       </Box>
     );
+  }
+  if (bulkError) {
+    return <PageLoadError error={bulkError} />;
   }
 
   return (

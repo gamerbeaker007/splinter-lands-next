@@ -2,6 +2,7 @@
 
 import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import ResourceActionDialog from "@/components/land-manager/harvest/ResourceActionDialog";
+import { PageLoadError } from "@/components/land-manager/shared/PageLoadErrors";
 import { renderResourceChip } from "@/components/ui/resource/Resource";
 import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
@@ -375,11 +376,7 @@ export default function RegionResourceSummary({
         </>
       )}
 
-      {balanceError && (
-        <Alert severity="error" sx={{ mb: 1 }}>
-          {balanceError}
-        </Alert>
-      )}
+      <PageLoadError error={balanceError} />
 
       <Stack direction="row" gap={1} flexWrap="wrap">
         {loading ? (

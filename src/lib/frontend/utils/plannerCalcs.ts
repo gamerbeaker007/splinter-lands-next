@@ -387,18 +387,6 @@ export function calcPlannerProductionInfo(
   };
 }
 
-export function calcTotemChancePerHour(
-  worksiteType: WorksiteType,
-  basePP: number
-): number | undefined {
-  // Only Keeps and Castles roll totem fragments (Research Huts are retired).
-  const multiplier =
-    worksiteType === "KEEP" ? 3 : worksiteType === "CASTLE" ? 10 : null;
-  return multiplier === null
-    ? undefined
-    : (basePP / 1000) * 0.0007 * multiplier;
-}
-
 /**
  * Determines the maximum production boost (%) for a specific resource from all cards.
  * @param resource The resource to check for boosts.

@@ -39,6 +39,7 @@ The data type decides the path, never the call site. Pick the row for any new SP
 - **Move data to the browser by who shares it**, not by call count. Per-player data costs the server O(visitors) → browser. Shared data costs O(1) per TTL → server cache.
 - **Pure computation** the browser needs lives in `lib/shared` (no prisma, `logger.server`, `next/headers`, NodeCache). Server actions that mix in DB data take the player's already-fetched SPL data as an argument (small payloads only — never upload a card collection).
 - **In-tab cache:** `createBrowserCache(ttl)` (`lib/frontend/browser-cache.ts`), keys start with `<player>:`. After a broadcast call `invalidatePlayerBrowserCaches(player)`; pre-broadcast plan reads pass `force`/`fresh`. The Land Manager shell warms Harvest ↔ Production in the background (`lib/frontend/land-manager-prefetch.ts`, 60 s memos); `triggerRefresh` and the pages' Refresh read live.
+- **Deed collections:** `loadPlayerDeedCollection` shares in-flight reads between player and Land Manager views; forced reads start a new request. Each collection page has a 60-second timeout. Region-overview reads propagate failures instead of treating balances as zero.
 - Endpoint paths come from `lib/shared/config/spl-endpoints.ts` (`SPL_API`, `SPL_VAPI`, `SPL_PRICES_API`) — never hardcode a path.
 - **Retry:** server clients share `splRetryConfig()` (`spl-retry.ts`): 8 retries at 5s/10s/20s/30s/1m/2m/4m/8m50s, 503 not retried, `Retry-After` wins. The browser uses the first 3 steps of the same schedule (`lib/shared/spl/splRetrySchedule.ts`).
 

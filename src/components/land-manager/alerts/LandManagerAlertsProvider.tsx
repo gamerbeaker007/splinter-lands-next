@@ -27,8 +27,8 @@ interface LandManagerAlertsContextType {
   input: LandManagerAlertsInput;
   alerts: LandManagerAlert[];
   counts: Record<AlertSeverity, number>;
-  /** Errors from the player dashboard checks, if they failed to load. */
-  playerAlertsError: string | null;
+  /** Failures to load alert data, separate from game alerts. */
+  loadErrors: string[];
 }
 
 const LandManagerAlertsContext = createContext<
@@ -53,7 +53,11 @@ export function LandManagerAlertsProvider({
   // make-harvestable strategy. Someone who only deposits has nothing to act on.
   const poolStrategyEnabled =
     config.make_harvestable_strategies.includes("pool");
-  const { rows: poolBufferRows, loading: poolLoading } = usePoolBufferAlerts(
+  const {
+    rows: poolBufferRows,
+    loading: poolLoading,
+    error: poolError,
+  } = usePoolBufferAlerts(
     allRegions,
     config.enabled_regions,
     poolStrategyEnabled,
@@ -64,6 +68,7 @@ export function LandManagerAlertsProvider({
   // alert list below is only rebuilt when the data actually changes.
   const {
     loading: worksiteLoading,
+    error: worksiteLoadError,
     feedPlan,
     fixTargets,
     undeveloped,
@@ -82,6 +87,7 @@ export function LandManagerAlertsProvider({
 
   const {
     loading: buildingLoading,
+    error: buildingLoadError,
     awaitingActivation,
     claimableOrders,
     hasPending: buildingHasPending,
@@ -124,8 +130,8 @@ export function LandManagerAlertsProvider({
       totalRequired: regionData.totalRequired,
       worksiteAlerts,
       buildingAlerts,
-      playerAlerts: playerAlerts.data ?? null,
-      deedAlerts: deedAlerts.data ?? null,
+      playerAlerts: playerAlerts.error ? null : (playerAlerts.data ?? null),
+      deedAlerts: deedAlerts.error ? null : (deedAlerts.data ?? null),
     }),
     [
       poolBufferRows,
@@ -135,7 +141,9 @@ export function LandManagerAlertsProvider({
       worksiteAlerts,
       buildingAlerts,
       playerAlerts.data,
+      playerAlerts.error,
       deedAlerts.data,
+      deedAlerts.error,
     ]
   );
 
@@ -152,7 +160,18 @@ export function LandManagerAlertsProvider({
       input,
       alerts,
       counts: countAlertsBySeverity(alerts),
-      playerAlertsError: playerAlerts.error ?? deedAlerts.error,
+      loadErrors: [
+        ...new Set(
+          [
+            playerAlerts.error,
+            deedAlerts.error,
+            worksiteLoadError,
+            poolError,
+            regionData.error,
+            buildingLoadError,
+          ].filter((error): error is string => error !== null)
+        ),
+      ],
     };
   }, [
     input,
@@ -164,6 +183,10 @@ export function LandManagerAlertsProvider({
     playerAlerts.error,
     deedAlerts.loading,
     deedAlerts.error,
+    worksiteLoadError,
+    poolError,
+    regionData.error,
+    buildingLoadError,
   ]);
 
   return (

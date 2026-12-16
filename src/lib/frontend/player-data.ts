@@ -7,6 +7,7 @@ import {
 } from "@/lib/backend/actions/player/dashboard-actions";
 import { filterCardCollection } from "@/lib/backend/helpers/filterPlayerCards";
 import { createBrowserCache } from "@/lib/frontend/browser-cache";
+import { loadPlayerDeedCollection } from "@/lib/frontend/player-deeds";
 import { splBrowser } from "@/lib/frontend/spl-browser-api";
 import { getSplSessionFor } from "@/lib/frontend/splSession";
 import { filterDeeds, sortDeeds } from "@/lib/filters";
@@ -81,7 +82,7 @@ const normalize = (player: string) => player.trim().toLowerCase();
 /** `/land/deeds?status=collection` — the player's deeds with worksite / staking rows. */
 export function loadPlayerRegionRaw(player: string): Promise<SplDeedsResponse> {
   const p = normalize(player);
-  return deedsCache(`${p}:deeds`, () => splBrowser.fetchRegionDataPlayer(p));
+  return deedsCache(`${p}:deeds`, () => loadPlayerDeedCollection(p));
 }
 
 /** The player's deeds as `DeedComplete` (unfiltered, API order). */

@@ -22,6 +22,7 @@ describe("player deed collection", () => {
     expect(get).toHaveBeenCalledOnce();
     expect(get).toHaveBeenCalledWith("vapi", "/land/deeds", {
       params: { player: "player", status: "collection" },
+      timeoutMs: 60_000,
     });
   });
 
@@ -42,6 +43,7 @@ describe("player deed collection", () => {
     }
     expect(get).toHaveBeenLastCalledWith("vapi", "/land/deeds", {
       params: { player: "player", status: "collection", offset: 11381 },
+      timeoutMs: 60_000,
     });
   });
 

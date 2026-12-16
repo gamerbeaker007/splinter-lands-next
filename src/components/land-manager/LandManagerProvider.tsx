@@ -21,6 +21,7 @@ import {
   WarningAmber as WarningAmberIcon,
 } from "@mui/icons-material";
 import {
+  Alert,
   Avatar,
   Box,
   Chip,
@@ -161,6 +162,7 @@ function LandManagerShell({ children }: { children: ReactNode }) {
     setConfig,
     allRegions,
     regionsLoading,
+    regionsError,
     sessionMissing,
     triggerRefresh,
     configDialogOpen,
@@ -181,6 +183,9 @@ function LandManagerShell({ children }: { children: ReactNode }) {
   // Pages expect the region list on mount (it used to be server-rendered).
   if (regionsLoading) {
     return <LandManagerPageSkeleton />;
+  }
+  if (regionsError) {
+    return <Alert severity="error">{regionsError}</Alert>;
   }
 
   const activeTabIndex = NAV_TABS.findIndex((t) =>

@@ -6,7 +6,6 @@ import {
   calcCaptureRate,
   calcPlannerProductionInfo,
   calcTotalPP,
-  calcTotemChancePerHour,
 } from "@/lib/frontend/utils/plannerCalcs";
 import { CalculationUnavailableError } from "@/lib/shared/costCalc";
 import { determineBcxCap, determineLandBoosts } from "@/lib/utils/cardUtil";
@@ -202,10 +201,6 @@ export default function Planner({
     regionTax,
     captureRate,
   ]);
-
-  const totemChance = useMemo(() => {
-    return calcTotemChancePerHour(plot.worksiteType, totalBasePP);
-  }, [plot.worksiteType, totalBasePP]);
 
   const [importedPlotLocation, setImportedPlotLocation] = useState<{
     regionNumber: number;
@@ -640,7 +635,6 @@ export default function Planner({
           totalBoostPP={totalBoostedPP}
           capped={capped}
           captureRate={captureRate ?? undefined}
-          totemChance={totemChance ?? undefined}
           pos={{ x: "770px", y: "20px", w: "250px" }}
         />
 

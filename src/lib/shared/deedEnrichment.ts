@@ -360,30 +360,26 @@ export function enrichWithProductionInfo(
           sellPriceDEC: sellConsumeDEC,
         };
 
-        const produces: ResourceWithDEC[] = taxesDetails.taxes.map((tax) => {
-          const amount = tax.balance;
-          const resource = tax.token as Resource;
-          return {
+        // The keep/castle's own TRIFOIL mint is never taxed. Its accrual since
+        // the last settlement is `projected_amount_received`; a settlement
+        // without a collection (e.g. a stake change on the keep) moves the mint
+        // so far into the vault. Both are paid out by the next tax_collection,
+        // so they make one row.
+        const amounts = new Map<Resource, number>();
+        const trifoilMint = ws.projected_amount_received ?? 0;
+        if (trifoilMint > 0) amounts.set("TRIFOIL" as Resource, trifoilMint);
+        for (const tax of taxesDetails.taxes) {
+          const token = tax.token as Resource;
+          amounts.set(token, (amounts.get(token) ?? 0) + tax.balance);
+        }
+        const produces: ResourceWithDEC[] = [...amounts].map(
+          ([resource, amount]) => ({
             resource,
             amount,
             buyPriceDEC: calcDECPrice("buy", resource, amount, prices),
             sellPriceDEC: calcDECPrice("sell", resource, amount, prices),
-          };
-        });
-        const trifoilAmount = ws.projected_amount_received ?? 0;
-        if (trifoilAmount > 0) {
-          produces.unshift({
-            resource: "TRIFOIL" as Resource,
-            amount: trifoilAmount,
-            buyPriceDEC: calcDECPrice("buy", "TRIFOIL", trifoilAmount, prices),
-            sellPriceDEC: calcDECPrice(
-              "sell",
-              "TRIFOIL",
-              trifoilAmount,
-              prices
-            ),
-          });
-        }
+          })
+        );
 
         const totalProducedInDEC = produces.reduce(
           (sum, row) => sum + row.sellPriceDEC,

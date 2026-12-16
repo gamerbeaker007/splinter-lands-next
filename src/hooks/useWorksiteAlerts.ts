@@ -53,11 +53,15 @@ const EMPTY_PLAN: BulkFeedPlan = {
  * it fresh), but the grain read is *unforced* and region-overview only, so it
  * rides the 30s per-region memo the rest of the Land Manager already primes.
  */
-export function useWorksiteAlerts(refreshKey: number = 0): WorksiteAlertsData {
-  const { data, loading } = useAsyncData(
+export function useWorksiteAlerts(
+  refreshKey: number = 0
+): WorksiteAlertsData & { error: string | null } {
+  const { data, loading, error } = useAsyncData(
     `worksite-alerts:${refreshKey}`,
     async () => {
-      const { deeds: fetched } = await getPlayerWorksiteData();
+      const { deeds: fetched, error: fetchError } =
+        await getPlayerWorksiteData();
+      if (fetchError) throw new Error(fetchError);
       const regionUids = [...new Set(fetched.map((d) => d.region_uid))];
       const grain =
         regionUids.length > 0 ? await getRegionGrain(regionUids) : NO_GRAIN;
@@ -67,7 +71,7 @@ export function useWorksiteAlerts(refreshKey: number = 0): WorksiteAlertsData {
       return { deeds: fetched, regionGrain: grain, nowMs: Date.now() };
     }
   );
-  const deeds = data?.deeds ?? NO_DEEDS;
+  const deeds = error ? NO_DEEDS : (data?.deeds ?? NO_DEEDS);
   const regionGrain = data?.regionGrain ?? NO_GRAIN;
   const nowMs = data?.nowMs ?? 0;
 
@@ -99,6 +103,7 @@ export function useWorksiteAlerts(refreshKey: number = 0): WorksiteAlertsData {
 
   return {
     loading,
+    error,
     feedPlan,
     fixTargets,
     undeveloped,

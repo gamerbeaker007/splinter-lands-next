@@ -1,8 +1,5 @@
 import { formatInt, formatNumber } from "@/lib/formatters";
-import {
-  land_hammer_icon_url,
-  totem_fragment_common_icon_url,
-} from "@/lib/shared/statics_icon_urls";
+import { land_hammer_icon_url } from "@/lib/shared/statics_icon_urls";
 import { CSSSize } from "@/types/cssSize";
 import { Box, Typography } from "@mui/material";
 import Image from "next/image";
@@ -15,7 +12,6 @@ type Props = {
   totalBoostPP: number;
   capped: boolean;
   captureRate?: number;
-  totemChance?: number;
   pos?: { x?: CSSSize; y?: CSSSize; w?: CSSSize };
 };
 
@@ -27,7 +23,6 @@ export const ProductionOutput: React.FC<Props> = ({
   totalBoostPP,
   capped,
   captureRate,
-  totemChance,
   pos,
 }) => {
   const { x = "0px", y = "0px", w = "auto" } = pos || {};
@@ -112,31 +107,6 @@ export const ProductionOutput: React.FC<Props> = ({
                 color="success.main"
               >
                 {formatNumber(captureRate * 100, { maximumFractionDigits: 2 })}%
-              </Typography>
-            </Box>
-          </Box>
-        )}
-
-        {/* if present totem Chance */}
-        {typeof totemChance === "number" && !isNaN(totemChance) && (
-          <Box display="flex" alignItems="center" gap={1} ml={0.5} mt={0.5}>
-            <Image
-              src={totem_fragment_common_icon_url}
-              alt="Totem fragment"
-              width={sizeIcon}
-              height={sizeIcon}
-              style={{ display: "block" }}
-            />
-            <Box display="flex" justifyContent="space-between" flex={1}>
-              <Typography fontSize={fontSize} color={fontColor}>
-                Totem Chance /h:
-              </Typography>
-              <Typography
-                fontSize={fontSize}
-                fontWeight="bold"
-                color="success.main"
-              >
-                {formatNumber(totemChance, { maximumFractionDigits: 3 })}%
               </Typography>
             </Box>
           </Box>

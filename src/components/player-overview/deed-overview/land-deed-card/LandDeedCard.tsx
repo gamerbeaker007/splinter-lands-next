@@ -1,6 +1,5 @@
 import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { CaptureRateOutput } from "@/components/player-overview/deed-overview/land-deed-card/info-sections/CaptureRateOutput";
-import { TotemChanceOutput } from "@/components/player-overview/deed-overview/land-deed-card/info-sections/TotemChangeOutput";
 import { PlanningLink } from "@/components/player-overview/deed-overview/land-deed-card/link-components/PlanningLink";
 import { Resource } from "@/constants/resource/resource";
 import { getDeedWorksiteType } from "@/lib/filters";
@@ -170,14 +169,6 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
         boostedPP={deed.stakingDetail?.total_harvest_pp ?? 0}
         pos={{ x: "137px", y: "125px", w: "300px" }}
       />
-
-      {/* Only Keeps and Castles roll totem fragments (no more Research Huts). */}
-      {resource === "TAX" && (
-        <TotemChanceOutput
-          estimateChange={deed.worksiteDetail?.estimated_totem_chance ?? 0}
-          pos={{ x: "330px", y: "120px", w: "110px" }}
-        />
-      )}
 
       {resource === "TAX" && (
         <CaptureRateOutput

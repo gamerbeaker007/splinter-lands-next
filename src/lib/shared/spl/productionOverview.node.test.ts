@@ -12,11 +12,24 @@ describe("production overview responses", () => {
         regions: { items: [region] },
       },
     });
+
     const response = await createSplReads(get).fetchProductionOverview(
       "player",
       "token"
     );
     expect(response.regions).toEqual([region]);
+  });
+
+  it("rejects failed overview responses", async () => {
+    const get = vi.fn().mockResolvedValue({ status: "error", data: null });
+    const reads = createSplReads(get);
+    await expect(
+      reads.fetchRegionOverview("player", "R1", "token")
+    ).rejects.toThrow("Failed to load region overview for R1");
+    get.mockRejectedValueOnce(new Error("network failed"));
+    await expect(
+      reads.fetchRegionOverview("player", "R1", "token")
+    ).rejects.toThrow("network failed");
   });
 
   it("normalizes the new resource array without inventing ore balances", async () => {

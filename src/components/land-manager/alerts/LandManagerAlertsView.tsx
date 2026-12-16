@@ -58,8 +58,8 @@ export interface LandManagerAlertsViewProps {
   input: LandManagerAlertsInput;
   alerts: LandManagerAlert[];
   counts: Record<AlertSeverity, number>;
-  /** The player dashboard checks failed to load. */
-  playerAlertsError?: string | null;
+  /** Some checks failed, so an empty alert list is not necessarily healthy. */
+  dataIncomplete?: boolean;
   /** A worksite broadcast is running — every action button is disabled. */
   worksiteBusy?: boolean;
   /** Progress text for the running feed ("Signing…", "3/7 confirmed"). */
@@ -165,7 +165,7 @@ export default function LandManagerAlertsView({
   input,
   alerts,
   counts,
-  playerAlertsError = null,
+  dataIncomplete = false,
   worksiteBusy = false,
   worksiteBusyLabel = null,
   worksiteError = null,
@@ -684,6 +684,7 @@ export default function LandManagerAlertsView({
 
   const decHealthy =
     !loading &&
+    !dataIncomplete &&
     input.totalRequired > 0 &&
     !alerts.some((a) => ["decShortfall", "decOverStaked"].includes(a.key));
 
@@ -702,13 +703,7 @@ export default function LandManagerAlertsView({
       </Stack>
 
       {worksiteError && <Alert severity="error">{worksiteError}</Alert>}
-      {playerAlertsError && (
-        <Alert severity="error">
-          Player dashboard alerts could not be loaded: {playerAlertsError}
-        </Alert>
-      )}
-
-      {!loading && alerts.length === 0 && (
+      {!loading && !dataIncomplete && alerts.length === 0 && (
         <Alert severity="success">
           No alerts — nothing needs your attention right now.
         </Alert>

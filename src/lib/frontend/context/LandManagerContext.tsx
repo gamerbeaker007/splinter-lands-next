@@ -33,6 +33,7 @@ interface LandManagerContextType {
   allRegions: SplProductionOverviewRegion[];
   /** True until the player's region list has loaded (browser JWT read). */
   regionsLoading: boolean;
+  regionsError: string | null;
   /**
    * The server session exists but this browser holds no SPL token (cleared
    * site data, or a login from before browser-side reads): log in again.
@@ -112,6 +113,7 @@ export function LandManagerContextProvider({
         setConfig,
         allRegions,
         regionsLoading,
+        regionsError: overview?.error ?? null,
         sessionMissing,
         refreshKey,
         triggerRefresh,

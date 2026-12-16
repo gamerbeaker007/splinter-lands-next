@@ -3,6 +3,10 @@
 import DecPowerRow from "@/components/land-manager/production/dec-actions/DecPowerRow";
 import FixGrainDeficitDialog from "@/components/land-manager/worksites/FixGrainDeficitDialog";
 import {
+  PageLoadError,
+  PageLoadErrors,
+} from "@/components/land-manager/shared/PageLoadErrors";
+import {
   bulkBusyKey,
   useBulkWorksiteAction,
 } from "@/hooks/useBulkWorksiteAction";
@@ -24,8 +28,7 @@ import LandManagerAlertsView from "./LandManagerAlertsView";
  */
 export default function AlertsPage() {
   const { auth, config, triggerRefresh } = useLandManagerContext();
-  const { loading, input, alerts, counts, playerAlertsError } =
-    useLandManagerAlerts();
+  const { loading, input, alerts, counts, loadErrors } = useLandManagerAlerts();
 
   const action = useBulkWorksiteAction();
   const [fixOpen, setFixOpen] = useState(false);
@@ -51,13 +54,16 @@ export default function AlertsPage() {
   }
 
   return (
-    <>
+    <PageLoadErrors>
+      {loadErrors.map((error) => (
+        <PageLoadError key={error} error={error} />
+      ))}
       <LandManagerAlertsView
         loading={loading}
         input={input}
         alerts={alerts}
         counts={counts}
-        playerAlertsError={playerAlertsError}
+        dataIncomplete={loadErrors.length > 0}
         worksiteBusy={action.busy}
         worksiteBusyLabel={
           feeding
@@ -95,6 +101,6 @@ export default function AlertsPage() {
           }}
         />
       )}
-    </>
+    </PageLoadErrors>
   );
 }

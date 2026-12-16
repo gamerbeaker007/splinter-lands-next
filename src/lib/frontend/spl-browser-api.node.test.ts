@@ -14,13 +14,30 @@ describe("SPL browser collection timeout", () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(JSON.stringify({ cards: [] })))
-      .mockResolvedValueOnce(new Response(JSON.stringify([])));
+      .mockResolvedValueOnce(new Response(JSON.stringify([])))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status: "success",
+            data: {
+              deeds: [],
+              building_details: [],
+              worksite_details: [],
+              staking_details: [],
+              has_more: false,
+            },
+          })
+        )
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     await splBrowser.fetchPlayerCardCollection("player");
     await splBrowser.fetchPlayerBalances("player");
+    await splBrowser.fetchRegionDataPlayer("player");
 
-    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([300_000, 15_000]);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([
+      300_000, 15_000, 60_000,
+    ]);
   });
 });
 

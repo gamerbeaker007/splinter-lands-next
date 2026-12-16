@@ -54,7 +54,6 @@ export default function MythicOverview({ deeds }: Props) {
                   <TableCell>Type</TableCell>
                   <TableCell>Region</TableCell>
                   <TableCell>Last Harvest</TableCell>
-                  <TableCell>Totem Chance</TableCell>
                   <TableCell>Available Resources</TableCell>
                   <TableCell>History</TableCell>
                 </TableRow>
@@ -83,13 +82,6 @@ export default function MythicOverview({ deeds }: Props) {
                         date={deed.last_action_time}
                         emptyLabel="Never"
                       />
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="caption">
-                        {deed.estimated_totem_chance != null
-                          ? `${(deed.estimated_totem_chance * 100).toFixed(2)}%`
-                          : "—"}
-                      </Typography>
                     </TableCell>
                     <TableCell>
                       {deed.taxes.length === 0 ? (

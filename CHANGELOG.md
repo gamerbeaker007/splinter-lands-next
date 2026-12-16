@@ -12,6 +12,20 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.1.0] - 2026-12-16
+
+### Removed
+
+- Totem fragment chance from the deed overview, the planner and the Land Manager mythic deeds table; keeps and castles no longer roll totem fragments.
+
+### Fixed
+
+- Show Trifoil Shards once on keep and castle deed cards and in the Land Manager: Trifoil already settled into the tax vault (for example by a stake change on the keep) is now added to the projected mint instead of shown as a second row.
+- Allow more time for large deed collections and share simultaneous requests.
+- Show loading errors separately from game alerts without duplicate messages.
+
+---
+
 ## [v2.0.4] - 2026-12-16
 
 ### Fixed

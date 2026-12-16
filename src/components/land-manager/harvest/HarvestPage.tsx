@@ -6,6 +6,10 @@ import MythicOverview from "@/components/land-manager/harvest/MythicOverview";
 import RegionOverview from "@/components/land-manager/harvest/RegionOverview";
 import RegionResourceSummary from "@/components/land-manager/harvest/RegionResourceSummary";
 import TodayPanel from "@/components/land-manager/shared/TodayPanel";
+import {
+  PageLoadError,
+  PageLoadErrors,
+} from "@/components/land-manager/shared/PageLoadErrors";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { useTodayPanelData } from "@/hooks/useTodayPanelData";
 import { getPlayerMythicDeeds } from "@/lib/frontend/land-data";
@@ -38,7 +42,7 @@ export default function HarvestPage() {
   } = useLandManagerContext();
 
   // Kept across refreshes (keepPreviousData), as the old effect never reset it.
-  const { data: allMythicDeeds } = useAsyncData(
+  const { data: allMythicDeeds, error: mythicError } = useAsyncData(
     `mythic-deeds:${refreshKey}`,
     () => getPlayerMythicDeeds(),
     { errorMessage: "Failed to load mythic deeds" }
@@ -63,12 +67,13 @@ export default function HarvestPage() {
   );
 
   return (
-    <>
+    <PageLoadErrors>
       <RegionResourceSummary
         regions={allRegions}
         enabledRegions={config.enabled_regions}
         refreshKey={refreshKey}
       />
+      <PageLoadError error={mythicError} />
 
       {config.enabled_regions.length <= 0 && (
         <Alert severity="error">
@@ -193,7 +198,7 @@ export default function HarvestPage() {
               </Typography>
             </AccordionSummary>
             <AccordionDetails>
-              <MythicOverview deeds={enabledMythicDeeds} />
+              {!mythicError && <MythicOverview deeds={enabledMythicDeeds} />}
 
               <RegionOverview
                 username={username}
@@ -206,6 +211,6 @@ export default function HarvestPage() {
           </Accordion>
         </>
       )}
-    </>
+    </PageLoadErrors>
   );
 }

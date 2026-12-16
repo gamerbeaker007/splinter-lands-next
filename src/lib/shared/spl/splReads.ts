@@ -286,6 +286,7 @@ function apiError(body: unknown): string | null {
 const DEFAULT_DEED_LIMIT = 100;
 const MAX_PAGES = 100; // 10,000 records with the default limit
 const CARD_COLLECTION_TIMEOUT_MS = 5 * 60_000;
+const DEED_COLLECTION_TIMEOUT_MS = 2 * 60_000;
 
 export function createSplReads(get: SplGet) {
   // ── api: per player ────────────────────────────────────────────────────────
@@ -446,6 +447,7 @@ export function createSplReads(get: SplGet) {
           status: "collection",
           ...(offset === undefined ? {} : { offset }),
         },
+        timeoutMs: DEED_COLLECTION_TIMEOUT_MS,
       });
       const data = parseDeedsResponse(body);
       result.deeds.push(...data.deeds);
@@ -961,22 +963,22 @@ export function createSplReads(get: SplGet) {
   /**
    * The full region production overview: stored balances, the per-plot worksite
    * rows (including `grain_req_per_hour`) and the region's `resource_recipes`.
-   * Resolves to null on failure (callers treat that as an all-zero balance).
    */
   async function fetchRegionOverview(
     player: string,
     regionUid: string,
     token: string
-  ): Promise<SplRegionOverviewData | null> {
-    try {
-      const body = (await get("vapi", SPL_VAPI.LAND_REGION_OVERVIEW, {
-        params: { player, region_uid: regionUid },
-        token,
-      })) as SplRegionOverviewResponse | null;
-      return body?.data ?? null;
-    } catch {
-      return null;
+  ): Promise<SplRegionOverviewData> {
+    const body = (await get("vapi", SPL_VAPI.LAND_REGION_OVERVIEW, {
+      params: { player, region_uid: regionUid },
+      token,
+    })) as SplRegionOverviewResponse | null;
+    if (body?.status !== "success" || !body.data) {
+      throw new Error(
+        `Failed to load region overview for ${regionUid}: ${INVALID}`
+      );
     }
+    return body.data;
   }
 
   return {

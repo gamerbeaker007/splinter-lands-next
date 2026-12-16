@@ -15,6 +15,7 @@ import {
 } from "@/lib/backend/actions/land-manager/worker-actions";
 import { createBrowserCache } from "@/lib/frontend/browser-cache";
 import { getDecBalance } from "@/lib/frontend/land-data";
+import { loadPlayerDeedCollection } from "@/lib/frontend/player-deeds";
 import { splBrowser } from "@/lib/frontend/spl-browser-api";
 import { loadCardCollection } from "@/lib/frontend/player-data";
 import { getSplSession } from "@/lib/frontend/splSession";
@@ -122,7 +123,7 @@ export function loadPlayerDeeds(
   fresh = false
 ): Promise<SplDeedsResponse> {
   return memo(deedsCache, `${player}:deeds|`, fresh, () =>
-    splBrowser.fetchRegionDataPlayer(player)
+    loadPlayerDeedCollection(player, fresh)
   );
 }
 

@@ -161,7 +161,10 @@ function WorksiteContentBody({ username, strategies, onSuccess }: Props) {
   // finished construction becomes actionable after Refresh.
   const { data: worksite, loading } = useAsyncData(
     `worksite-data:${refreshKey}`,
-    async () => ({ ...(await getPlayerWorksiteData()), nowMs: Date.now() })
+    async () => ({
+      ...(await getPlayerWorksiteData(refreshKey > 0)),
+      nowMs: Date.now(),
+    })
   );
   const allDeeds = worksite?.deeds ?? NO_DEEDS;
   const nowMs = worksite?.nowMs ?? mountedAt;
@@ -173,7 +176,11 @@ function WorksiteContentBody({ username, strategies, onSuccess }: Props) {
   const grainRegionKey = [...new Set(allDeeds.map((d) => d.region_uid))].join(
     ","
   );
-  const { data: regionGrain = NO_GRAIN } = useAsyncData(
+  const {
+    data: regionGrain = NO_GRAIN,
+    loading: grainLoading,
+    error: grainError,
+  } = useAsyncData(
     grainRegionKey ? `grain:${worksite?.nowMs}:${grainRegionKey}` : null,
     async () => {
       return getRegionGrain(grainRegionKey.split(","), true);
@@ -315,9 +322,14 @@ function WorksiteContentBody({ username, strategies, onSuccess }: Props) {
           {fetchError}
         </Alert>
       )}
+      {grainError && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {grainError}
+        </Alert>
+      )}
 
       {/* Bulk actions on the current selection (= the filtered plots) */}
-      {!loading && allDeeds.length > 0 && (
+      {!loading && !grainLoading && !grainError && allDeeds.length > 0 && (
         <WorksiteBulkActions
           deeds={filteredDeeds}
           username={username}
@@ -329,11 +341,11 @@ function WorksiteContentBody({ username, strategies, onSuccess }: Props) {
       )}
 
       {/* Content */}
-      {loading ? (
+      {loading || grainLoading ? (
         <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
           <CircularProgress />
         </Box>
-      ) : filteredDeeds.length === 0 ? (
+      ) : grainError ? null : filteredDeeds.length === 0 ? (
         <Typography color="text.secondary" align="center" sx={{ py: 4 }}>
           {allDeeds.length === 0
             ? "No plot data found."

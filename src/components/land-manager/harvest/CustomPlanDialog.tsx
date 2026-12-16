@@ -80,7 +80,11 @@ export default function CustomPlanDialog({
 }: Props) {
   // ── Data state ──────────────────────────────────────────────────────────────
   const enabledUidKey = visibleRegions.map((r) => r.region_uid).join(",");
-  const { data: loaded, loading } = useAsyncData(
+  const {
+    data: loaded,
+    loading,
+    error: fetchError,
+  } = useAsyncData(
     open ? `custom-plan-dialog:${username}:${enabledUidKey}` : null,
     async () => {
       const enabledUids = enabledUidKey ? enabledUidKey.split(",") : [];
@@ -398,7 +402,8 @@ export default function CustomPlanDialog({
             </Box>
           )}
 
-          {!loading && (
+          {fetchError && <Alert severity="error">{fetchError}</Alert>}
+          {!loading && !fetchError && (
             <>
               {loadError && <Alert severity="error">{loadError}</Alert>}
 

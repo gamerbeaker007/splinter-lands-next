@@ -52,7 +52,7 @@ export function usePoolBufferAlerts(
   enabledRegions: number[],
   enabled: boolean,
   refreshKey = 0
-): { rows: PoolBufferRow[]; loading: boolean } {
+): { rows: PoolBufferRow[]; loading: boolean; error: string | null } {
   const visibleRegions = regions.filter((r) =>
     enabledRegions.includes(r.region_number)
   );
@@ -61,7 +61,7 @@ export function usePoolBufferAlerts(
 
   // `regions` is only read for the player name and per-uid lookup, both of
   // which are pinned by regionKey, so it stays out of the cache key.
-  const { data, loading } = useAsyncData(
+  const { data, loading, error } = useAsyncData(
     active ? `${refreshKey}|${regionKey}` : null,
     async () => {
       const uids = regionKey.split(",");
@@ -99,5 +99,5 @@ export function usePoolBufferAlerts(
     { errorMessage: "Failed to load pool buffer alerts" }
   );
 
-  return { rows: data ?? NO_ROWS, loading };
+  return { rows: error ? NO_ROWS : (data ?? NO_ROWS), loading, error };
 }

@@ -44,17 +44,21 @@ function toPlotAlert(deed: DeedComplete): BuildingPlotAlert {
  * Worksite alerts skip building plots; this covers them. The actions
  * themselves (activate, claim) run on the Buildings page.
  */
-export function useBuildingAlerts(refreshKey: number = 0): BuildingAlertsData {
-  const { data, loading } = useAsyncData(`building-alerts:${refreshKey}`, () =>
-    getBuildingAlertsSource()
+export function useBuildingAlerts(
+  refreshKey: number = 0
+): BuildingAlertsData & { error: string | null } {
+  const { data, loading, error } = useAsyncData(
+    `building-alerts:${refreshKey}`,
+    () => getBuildingAlertsSource()
   );
-  const ready = data?.ready ?? NO_DEEDS;
-  const claimableOrders = data?.claimableOrders ?? 0;
+  const ready = error ? NO_DEEDS : (data?.ready ?? NO_DEEDS);
+  const claimableOrders = error ? 0 : (data?.claimableOrders ?? 0);
 
   const awaitingActivation = useMemo(() => ready.map(toPlotAlert), [ready]);
 
   return {
     loading,
+    error,
     awaitingActivation,
     claimableOrders,
     hasPending: awaitingActivation.length > 0 || claimableOrders > 0,
