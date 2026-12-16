@@ -61,8 +61,11 @@ describe("player deed collection", () => {
 
   it("rejects a response without pagination metadata", async () => {
     const response = page("one", false);
-    const { has_more: _hasMore, ...data } = response.data;
+    const data = { ...response.data };
+    Reflect.deleteProperty(data, "has_more");
+
     const get = vi.fn().mockResolvedValue({ ...response, data });
+
     await expect(
       createSplReads(get).fetchRegionDataPlayer("player")
     ).rejects.toThrow("Invalid player deed collection pagination");
