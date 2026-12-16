@@ -17,6 +17,7 @@ export interface SplRequest {
   /** SPL JWT — sent as `Authorization: Bearer <token>` when present. */
   token?: string | null;
   signal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 /** Resolves to the parsed JSON body, or throws (see {@link SplHttpError}). */

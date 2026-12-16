@@ -285,6 +285,7 @@ function apiError(body: unknown): string | null {
 
 const DEFAULT_DEED_LIMIT = 100;
 const MAX_PAGES = 100; // 10,000 records with the default limit
+const CARD_COLLECTION_TIMEOUT_MS = 5 * 60_000;
 
 export function createSplReads(get: SplGet) {
   // ── api: per player ────────────────────────────────────────────────────────
@@ -295,7 +296,10 @@ export function createSplReads(get: SplGet) {
     token?: string | null
   ): Promise<SplPlayerCardCollection[]> {
     assertValidPlayerId(player);
-    const data = await get("api", SPL_API.CARDS_COLLECTION(player), { token });
+    const data = await get("api", SPL_API.CARDS_COLLECTION(player), {
+      token,
+      timeoutMs: CARD_COLLECTION_TIMEOUT_MS,
+    });
     if (!data || typeof data !== "object" || apiError(data)) {
       throw new Error(apiError(data) ?? INVALID);
     }

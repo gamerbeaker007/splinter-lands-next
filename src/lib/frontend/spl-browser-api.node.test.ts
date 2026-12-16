@@ -1,10 +1,27 @@
-import { splLoginInBrowser } from "@/lib/frontend/spl-browser-api";
+import { splBrowser, splLoginInBrowser } from "@/lib/frontend/spl-browser-api";
 import { SPL_API_BASE } from "@/lib/shared/config/splApiConfig";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("SPL browser collection timeout", () => {
+  it("uses a longer timeout for collections but keeps the default for other reads", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ cards: [] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify([])));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await splBrowser.fetchPlayerCardCollection("player");
+    await splBrowser.fetchPlayerBalances("player");
+
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([300_000, 15_000]);
+  });
 });
 
 describe("SPL browser login", () => {

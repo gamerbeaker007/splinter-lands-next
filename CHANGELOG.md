@@ -12,6 +12,14 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.0.4] - 2026-12-16
+
+### Fixed
+
+- Allow more time to load large card collections in the browser and worker.
+
+---
+
 ## [v2.0.3] - 2026-12-16
 
 ### Added

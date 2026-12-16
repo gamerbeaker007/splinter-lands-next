@@ -79,7 +79,9 @@ async function browserRequest(
   if (request.token) headers.set("Authorization", `Bearer ${request.token}`);
 
   for (let attempt = 0; ; attempt++) {
-    const timeout = AbortSignal.timeout(BROWSER_TIMEOUT_MS);
+    const timeout = AbortSignal.timeout(
+      request.timeoutMs ?? BROWSER_TIMEOUT_MS
+    );
     const signal = request.signal
       ? AbortSignal.any([request.signal, timeout])
       : timeout;

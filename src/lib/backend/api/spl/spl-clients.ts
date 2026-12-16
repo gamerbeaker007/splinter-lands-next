@@ -32,6 +32,7 @@ const serverGet: SplGet = async (host, path, request = {}) => {
       ? { Authorization: `Bearer ${request.token}` }
       : undefined,
     signal: request.signal,
+    ...(request.timeoutMs === undefined ? {} : { timeout: request.timeoutMs }),
   });
   return res.data;
 };
