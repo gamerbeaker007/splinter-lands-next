@@ -32,7 +32,7 @@ import { reportUnauthorized } from "@/lib/frontend/splSession";
  * token clears the session everywhere.
  */
 
-const BROWSER_TIMEOUT_MS = 15_000;
+const BROWSER_TIMEOUT_MS = 60_000;
 
 function buildUrl(base: string, path: string, request: SplRequest): string {
   const query = new URLSearchParams();

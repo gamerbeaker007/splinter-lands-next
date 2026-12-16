@@ -3,6 +3,7 @@
 import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import ResourceActionDialog from "@/components/land-manager/harvest/ResourceActionDialog";
 import { PageLoadError } from "@/components/land-manager/shared/PageLoadErrors";
+import CustomIconSpinner from "@/components/ui/loaders/CustomIconSpinner";
 import { renderResourceChip } from "@/components/ui/resource/Resource";
 import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
@@ -378,35 +379,56 @@ export default function RegionResourceSummary({
 
       <PageLoadError error={balanceError} />
 
-      <Stack direction="row" gap={1} flexWrap="wrap">
-        {loading ? (
-          <Stack direction="row" alignItems="center" gap={1} sx={{ py: 1 }}>
-            <CircularProgress size={16} />
-            <Typography variant="caption" color="text.secondary">
-              Loading balances…
-            </Typography>
-          </Stack>
-        ) : data ? (
-          <>
-            {summarySymbols.map((symbol) => (
+      <Box
+        aria-busy={loading}
+        sx={{ position: "relative", minHeight: loading ? 150 : undefined }}
+      >
+        <Stack direction="row" gap={1} flexWrap="wrap" inert={loading}>
+          {data && (
+            <>
+              {summarySymbols.map((symbol) => (
+                <ResourceSummaryCard
+                  key={symbol}
+                  symbol={symbol}
+                  total={totalFor(symbol)}
+                  breakdown={breakdownFor(symbol)}
+                  onClick={
+                    symbol === "RESEARCH"
+                      ? undefined
+                      : () => setActionSymbol(symbol)
+                  }
+                />
+              ))}
+              <ResourceSummaryCard symbol={DEC_SYMBOL} total={dec ?? 0} />
+              <ResourceSummaryCard symbol={CINDER_SYMBOL} total={cinder ?? 0} />
               <ResourceSummaryCard
-                key={symbol}
-                symbol={symbol}
-                total={totalFor(symbol)}
-                breakdown={breakdownFor(symbol)}
-                onClick={
-                  symbol === "RESEARCH"
-                    ? undefined
-                    : () => setActionSymbol(symbol)
-                }
+                symbol={VOUCHER_SYMBOL}
+                total={voucher ?? 0}
               />
-            ))}
-            <ResourceSummaryCard symbol={DEC_SYMBOL} total={dec ?? 0} />
-            <ResourceSummaryCard symbol={CINDER_SYMBOL} total={cinder ?? 0} />
-            <ResourceSummaryCard symbol={VOUCHER_SYMBOL} total={voucher ?? 0} />
-          </>
-        ) : null}
-      </Stack>
+            </>
+          )}
+        </Stack>
+        {loading && (
+          <Box
+            sx={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              bgcolor: "rgba(17, 24, 39, 0.28)",
+              backdropFilter: "blur(1px)",
+              borderRadius: 1,
+              zIndex: 2,
+            }}
+          >
+            <CustomIconSpinner
+              label={data ? "Refreshing balances…" : "Loading balances…"}
+              size={100}
+            />
+          </Box>
+        )}
+      </Box>
       {actionSymbol && (
         <ResourceActionDialog
           open

@@ -12,6 +12,12 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.1.1] - 2026-12-16
+
+### Added
+
+- Show the Land Manager loading overlay while regions, balances and mythic deeds load.
+
 ## [v2.1.0] - 2026-12-16
 
 ### Removed

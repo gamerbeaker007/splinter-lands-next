@@ -1,4 +1,5 @@
-import { CircularProgress, Container, Stack, Typography } from "@mui/material";
+import CustomIconSpinner from "@/components/ui/loaders/CustomIconSpinner";
+import { Container, Stack } from "@mui/material";
 
 export default function LandManagerPageSkeleton() {
   return (
@@ -10,10 +11,7 @@ export default function LandManagerPageSkeleton() {
         minHeight="40vh"
         mt={2}
       >
-        <CircularProgress />
-        <Typography variant="body2" color="text.secondary">
-          Loading Land Manager…
-        </Typography>
+        <CustomIconSpinner label="Loading Land Manager…" size={200} />
       </Stack>
     </Container>
   );

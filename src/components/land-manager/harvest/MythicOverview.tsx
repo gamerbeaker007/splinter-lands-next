@@ -1,6 +1,7 @@
 "use client";
 
 import LastHarvestAgeChip from "@/components/land-manager/harvest/LastHarvestAgeChip";
+import CustomIconSpinner from "@/components/ui/loaders/CustomIconSpinner";
 import { renderResourceChip } from "@/components/ui/resource/Resource";
 import ScrollableTableContainer from "@/components/ui/ScrollableTableContainer";
 import { Resource } from "@/constants/resource/resource";
@@ -12,7 +13,6 @@ import {
   CardContent,
   Chip,
   IconButton,
-  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -32,8 +32,8 @@ interface Props {
 export default function MythicOverview({ deeds }: Props) {
   if (deeds === null) {
     return (
-      <Box sx={{ mb: 2 }}>
-        <Skeleton variant="rounded" height={120} />
+      <Box sx={{ display: "flex", justifyContent: "center", mb: 2 }}>
+        <CustomIconSpinner label="Loading mythic deeds…" size={100} />
       </Box>
     );
   }
