@@ -26,6 +26,27 @@ const deed = (worksite: Partial<WorksiteDetail>, extra = {}) =>
   }) as DeedComplete;
 
 describe("deed production enrichment", () => {
+  it("counts in-use deeds and positive harvest PP independently", () => {
+    const deeds = [
+      deed({}, { in_use: true, stakingDetail: { total_harvest_pp: 10 } }),
+      deed({}, { in_use: true, stakingDetail: { total_harvest_pp: 0 } }),
+      deed({}, { in_use: false, stakingDetail: { total_harvest_pp: 1 } }),
+      deed({}, { in_use: null, stakingDetail: null }),
+      deed({}, { in_use: false, stakingDetail: { total_harvest_pp: -1 } }),
+    ];
+
+    expect(summarizeDeedsData(deeds)).toMatchObject({
+      deedsCount: 5,
+      deedsInUse: 2,
+      deedsWithHarvestPP: 2,
+    });
+    expect(summarizeDeedsData([])).toMatchObject({
+      deedsCount: 0,
+      deedsInUse: 0,
+      deedsWithHarvestPP: 0,
+    });
+  });
+
   it("prices the after-tax ore split using the planner's minimum case", async () => {
     const [result] = await enrichWithProductionInfo(
       [deed({})],
@@ -277,6 +298,7 @@ describe("player deed worksite and building filters", () => {
           { deed_uid: "mine", worksite_type: "Ore Mine" },
         ],
         staking_details: [],
+        has_more: false,
       },
     })).fetchRegionDataPlayer("player");
     const deeds = mapRegionDataToDeedComplete(raw);
@@ -317,6 +339,7 @@ describe("player deed worksite and building filters", () => {
       building_details: null,
       worksite_details: null,
       staking_details: null,
+      has_more: false,
     };
     expect(await read({ status: "success", data: empty })).toEqual({
       deeds: [],

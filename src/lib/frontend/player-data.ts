@@ -78,7 +78,7 @@ const normalize = (player: string) => player.trim().toLowerCase();
 
 // ── Raw reads (memoized per tab) ─────────────────────────────────────────────
 
-/** `/land/deeds?player=` — the player's deeds with worksite / staking rows. */
+/** `/land/deeds?status=collection` — the player's deeds with worksite / staking rows. */
 export function loadPlayerRegionRaw(player: string): Promise<SplDeedsResponse> {
   const p = normalize(player);
   return deedsCache(`${p}:deeds`, () => splBrowser.fetchRegionDataPlayer(p));

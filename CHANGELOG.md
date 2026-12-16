@@ -12,6 +12,17 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.0.3] - 2026-12-16
+
+### Added
+
+- Show owned deed counts and in-use and harvest-PP activity percentages on the player dashboard.
+
+### Fixed
+
+- Clamp negative Splinterlands resource supply values to zero so daily worker runs can continue.
+- Restore player deed loading using the collection endpoint.
+
 ---
 
 ## [v2.0.2] - 2026-12-15

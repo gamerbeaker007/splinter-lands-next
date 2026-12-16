@@ -116,7 +116,7 @@ function memo<T>(
 const DEEDS_TTL_MS = 15_000;
 const deedsCache = createBrowserCache<SplDeedsResponse>(DEEDS_TTL_MS);
 
-/** The logged-in player's raw deed data (`/land/deeds?player=`). */
+/** The logged-in player's raw deed data (`/land/deeds?status=collection`). */
 export function loadPlayerDeeds(
   player: string,
   fresh = false

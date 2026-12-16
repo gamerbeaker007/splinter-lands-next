@@ -2,11 +2,17 @@ import type { PlayerTradeHubPosition } from "@/generated/prisma/client";
 import { SPL_API, SPL_VAPI } from "@/lib/shared/config/spl-endpoints";
 import type { SplGet } from "@/lib/shared/spl/splTransport";
 import { parseTrxInfo } from "@/lib/shared/spl/trxLookupParser";
-import type { SplDeed, SplDeedsResponse } from "@/types/spl/deeds";
 import type { SplDeedHarvestActionsResponse } from "@/types/deedHarvest";
 import type { SplDeedProjectsResponse } from "@/types/deedProjects";
-import type { SplBuildingPlot } from "@/types/spl/buildingConstruction";
 import type { SplBalance } from "@/types/spl/balance";
+import type { SplBuildingPlot } from "@/types/spl/buildingConstruction";
+import type {
+  SplBuildingCandidates,
+  SplBuildingWorkOrders,
+  SplOwnedResource,
+  SplWorkOrderHistory,
+} from "@/types/spl/buildingWorkOrders";
+import type { SplDeed, SplDeedsResponse } from "@/types/spl/deeds";
 import type { SplInventory } from "@/types/spl/inventory";
 import type {
   SplHarvestableResource,
@@ -18,12 +24,6 @@ import type {
   SplRegionOverviewData,
   SplRegionOverviewResponse,
 } from "@/types/spl/landManager";
-import type {
-  SplBuildingCandidates,
-  SplOwnedResource,
-  SplBuildingWorkOrders,
-  SplWorkOrderHistory,
-} from "@/types/spl/buildingWorkOrders";
 import type { SplLandPool, SplPlayerPoolPosition } from "@/types/spl/landPools";
 import type { SplMarketListing } from "@/types/spl/marketListing";
 import type { SplPlayerAuthorities } from "@/types/spl/playerAuthorities";
@@ -428,9 +428,46 @@ export function createSplReads(get: SplGet) {
   async function fetchRegionDataPlayer(
     player: string
   ): Promise<SplDeedsResponse> {
-    return parseDeedsResponse(
-      await get("vapi", SPL_VAPI.LAND_DEEDS, { params: { player } })
-    );
+    const result: SplDeedsResponse = {
+      deeds: [],
+      building_details: [],
+      worksite_details: [],
+      staking_details: [],
+    };
+    let offset: number | undefined;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const body = await get("vapi", SPL_VAPI.LAND_DEEDS, {
+        params: {
+          player,
+          status: "collection",
+          ...(offset === undefined ? {} : { offset }),
+        },
+      });
+      const data = parseDeedsResponse(body);
+      result.deeds.push(...data.deeds);
+      result.building_details.push(...data.building_details);
+      result.worksite_details.push(...data.worksite_details);
+      result.staking_details.push(...data.staking_details);
+
+      const raw = vapiSuccessData(body);
+      if (!isRecord(raw) || typeof raw.has_more !== "boolean") {
+        throw new Error(
+          "Invalid player deed collection pagination from Splinterlands API"
+        );
+      }
+      if (!raw.has_more) return result;
+      if (
+        typeof raw.next_cursor !== "number" ||
+        !Number.isSafeInteger(raw.next_cursor) ||
+        raw.next_cursor <= (offset ?? 0)
+      ) {
+        throw new Error(
+          "Invalid player deed collection cursor from Splinterlands API"
+        );
+      }
+      offset = raw.next_cursor;
+    }
+    throw new Error("Player deed collection exceeded the pagination limit");
   }
 
   async function fetchBuildingWorkOrders(

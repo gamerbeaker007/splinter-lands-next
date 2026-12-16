@@ -6,10 +6,15 @@ vi.mock("@/lib/backend/api/spl/spl-clients", () => ({
   splServerReads: {},
 }));
 
+vi.mock("@/lib/backend/log/logger.server", () => ({
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+
 import {
   splBaseClient,
   splLandClient,
 } from "@/lib/backend/api/spl/spl-clients";
+import logger from "@/lib/backend/log/logger.server";
 import { fetchCardDetails } from "@/lib/backend/api/spl/spl-base-api";
 import {
   fetchRegionData,
@@ -158,8 +163,8 @@ describe("worker SPL reads", () => {
 
     for (const data of [
       [],
-      [{ symbol: "GRAIN", in_regions: 1, in_LPs: -1 }],
       [{ symbol: "GRAIN", in_regions: "1", in_LPs: 0 }],
+      [{ symbol: "GRAIN", in_regions: 1, in_LPs: Infinity }],
       [
         { symbol: "GRAIN", in_regions: 1, in_LPs: 0 },
         { symbol: "GRAIN", in_regions: 2, in_LPs: 0 },
@@ -172,5 +177,29 @@ describe("worker SPL reads", () => {
         "Invalid land resource supply"
       );
     }
+  });
+
+  it("clamps negative regional and LP supply to zero and logs the original values", async () => {
+    vi.mocked(splLandClient.get).mockResolvedValue({
+      data: {
+        status: "success",
+        data: [
+          { symbol: "RESEARCH", in_regions: 393820476.67, in_LPs: -1650000 },
+          { symbol: "GRAIN", in_regions: -1.5, in_LPs: 0.3 },
+          { symbol: "WOOD", in_regions: 0, in_LPs: 1 },
+        ],
+      },
+    });
+
+    await expect(fetchLandResourceSupply()).resolves.toEqual([
+      { symbol: "RESEARCH", in_regions: 393820476.67, in_LPs: 0 },
+      { symbol: "GRAIN", in_regions: 0, in_LPs: 0.3 },
+      { symbol: "WOOD", in_regions: 0, in_LPs: 1 },
+    ]);
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining("RESEARCH"),
+      { in_regions: 393820476.67, in_LPs: -1650000 }
+    );
   });
 });

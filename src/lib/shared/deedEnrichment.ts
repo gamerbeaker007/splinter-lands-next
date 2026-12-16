@@ -63,6 +63,8 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   let totalBuildingDecStaked = 0;
   let totalDecSaved = 0;
   let totalDeeds = 0;
+  let deedsInUse = 0;
+  let deedsWithHarvestPP = 0;
   let incompatiblePlotDefinitions = 0;
   let incompatibleLand2Plots = 0;
   let totalRawPP = 0;
@@ -90,6 +92,10 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
     totalUnstableTotems += stats.unstable_totem ? 1 : 0;
 
     totalDeeds += 1;
+    if (deed.in_use === true) deedsInUse += 1;
+    if ((deed.stakingDetail?.total_harvest_pp ?? 0) > 0) {
+      deedsWithHarvestPP += 1;
+    }
 
     const buildingType =
       deed.buildingDetail?.building_type || deed.building_type;
@@ -257,6 +263,8 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
     totalBuildingDecStaked,
     totalDecSaved: totalDecSaved,
     deedsCount: totalDeeds,
+    deedsInUse,
+    deedsWithHarvestPP,
     totalBasePP: totalRawPP,
     totalBoostedPP: totalBoostedPP,
     countEnergized: countEnergized,

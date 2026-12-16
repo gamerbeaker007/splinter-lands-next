@@ -26,7 +26,7 @@ export async function fetchRegionData(region: number) {
   const res = await splLandClient.get(url, {
     params: {
       status: "map",
-      region_number: region
+      region_number: region,
     },
   });
 
@@ -61,7 +61,7 @@ export async function fetchLandResourceSupply(): Promise<LandResourceSupply[]> {
     );
   }
   const symbols = new Set<string>();
-  for (const row of data) {
+  return data.map((row): LandResourceSupply => {
     if (
       !row ||
       typeof row !== "object" ||
@@ -70,18 +70,26 @@ export async function fetchLandResourceSupply(): Promise<LandResourceSupply[]> {
       symbols.has(row.symbol) ||
       typeof row.in_regions !== "number" ||
       !Number.isFinite(row.in_regions) ||
-      row.in_regions < 0 ||
       typeof row.in_LPs !== "number" ||
-      !Number.isFinite(row.in_LPs) ||
-      row.in_LPs < 0
+      !Number.isFinite(row.in_LPs)
     ) {
       throw new Error(
         "Invalid land resource supply row from Splinterlands API"
       );
     }
     symbols.add(row.symbol);
-  }
-  return data as LandResourceSupply[];
+    if (row.in_regions < 0 || row.in_LPs < 0) {
+      logger.warn(
+        `Negative land resource supply for ${row.symbol}; clamping to zero`,
+        { in_regions: row.in_regions, in_LPs: row.in_LPs }
+      );
+    }
+    return {
+      symbol: row.symbol,
+      in_regions: Math.max(0, row.in_regions),
+      in_LPs: Math.max(0, row.in_LPs),
+    };
+  });
 }
 
 export async function fetchAssetsPrices(

@@ -33,6 +33,7 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import AlertSection from "./alerts/AlertSection";
+import { DeedActivitySummary } from "./DeedActivitySummary";
 import { PlayerProductionOverview } from "./PlayerProductionOverview";
 import type { PlayerTradeHubPosition } from "@/generated/prisma/client";
 import type { SplBalance } from "@/types/spl/balance";
@@ -126,6 +127,9 @@ export default function PlayerDashboardPage() {
               flexDirection={"column"}
               mt={4}
             >
+              <DeedActivitySummary
+                summary={playerOverview.summarizedRegionInfo}
+              />
               <Typography variant="h5">Alerts</Typography>
               <AlertSection
                 finishedFullAlerts={playerOverview.alerts}

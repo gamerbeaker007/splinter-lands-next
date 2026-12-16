@@ -23,6 +23,8 @@ export type RegionSummary = {
   totalBuildingInBox: number;
   totalUnstableTotems: number;
   deedsCount: number;
+  deedsInUse: number;
+  deedsWithHarvestPP: number;
   rewardsPerHour: Record<Resource, number>;
   productionPoints: Record<Resource, ProductionPoints>;
   totalBasePP: number;
