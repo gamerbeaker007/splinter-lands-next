@@ -329,9 +329,17 @@ export function createSplReads(get: SplGet) {
     return Number(dec?.balance ?? 0);
   }
 
-  async function fetchPlayerInventory(player: string): Promise<SplInventory[]> {
+  /**
+   * Owner-only: SPL answers 401 "Missing username or token" without the
+   * player's own JWT (public until late 2026).
+   */
+  async function fetchPlayerInventory(
+    player: string,
+    token: string
+  ): Promise<SplInventory[]> {
     const data = await get("api", SPL_API.PLAYER_INVENTORY, {
       params: { username: player },
+      token,
     });
     if (!Array.isArray(data)) throw new Error(apiError(data) ?? INVALID);
     return data as SplInventory[];

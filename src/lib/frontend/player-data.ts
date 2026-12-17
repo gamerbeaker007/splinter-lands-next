@@ -141,11 +141,19 @@ export function loadResourcePrices(): Promise<Prices> {
   return pricesCache("resource-prices", () => getSharedResourcePrices());
 }
 
-/** `/players/inventory` — items incl. titles / totems with their stake dates. */
-export function loadPlayerInventory(player: string): Promise<SplInventory[]> {
+/**
+ * `/players/inventory` — items incl. titles / totems with their stake dates.
+ * Owner-only on SPL: `null` without the signed-in player's own token (logged
+ * out, or viewing another player), so no request is made.
+ */
+export function loadPlayerInventory(
+  player: string
+): Promise<SplInventory[] | null> {
   const p = normalize(player);
+  const token = getSplSessionFor(p)?.token;
+  if (!token) return Promise.resolve(null);
   return inventoryCache(`${p}:inventory`, () =>
-    splBrowser.fetchPlayerInventory(p)
+    splBrowser.fetchPlayerInventory(p, token)
   );
 }
 
@@ -266,7 +274,12 @@ export async function loadPlayerAlerts(player: string): Promise<PlayerAlerts> {
       loadPlayerDeedList(p),
       loadResourcePrices(),
       loadCardDetails(),
-      loadPlayerInventory(p),
+      // Only the title/totem alerts need it: a failed read leaves those out
+      // instead of failing every alert.
+      loadPlayerInventory(p).catch((err) => {
+        console.error("Error loading inventory", p, err);
+        return null;
+      }),
     ]);
   const enriched = await enrichWithProductionInfo(
     deeds,
@@ -279,7 +292,7 @@ export async function loadPlayerAlerts(player: string): Promise<PlayerAlerts> {
     balances,
     enriched,
     cardDetails,
-    findUnassignedTitlesAndTotems(inventory)
+    findUnassignedTitlesAndTotems(inventory ?? [])
   );
 }
 

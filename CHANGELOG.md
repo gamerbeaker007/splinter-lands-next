@@ -12,6 +12,14 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.1.4] - 2026-12-17
+
+### Fixed
+
+- Load player alerts again after Splinterlands made the inventory endpoint owner-only (401 without login): the inventory is read with your login token when you view your own account and skipped otherwise, so the title/totem alerts only show for your own account and a failed inventory read no longer breaks the other alerts.
+
+---
+
 ## [v2.1.3] - 2026-12-17
 
 ### Fixed
