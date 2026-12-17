@@ -1,3 +1,5 @@
+"use server";
+
 import { getCachedRegionDataSSR } from "../../api/internal/deed-data";
 
 /**

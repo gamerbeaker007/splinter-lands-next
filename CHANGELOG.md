@@ -12,6 +12,22 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.2.0] - 2026-12-17
+
+### Added
+
+- Planning → Deed Optimizations: for each of a player's worksite plots, the Net DEC per hour of every worksite the plot allows (terrain, magical element and occupied plots included), calculated with the workers staked on it now. Each plot shows its current worksite, the most profitable option and the gain per hour and per day, most-improved plot first. Keeps, castles and buildings are left out.
+- Filter to show only plots that can be optimized (on by default), plus the land filter drawer from the deed overview (region, tract, plot and attributes).
+- Option to leave SPS (Shard Mine) out as a target (on by default). A plot that already runs a Shard Mine still shows it as its current worksite.
+- Each plot shows its rarity, terrain, plot status and (on magical plots) element as icons, named on hover. Icon links open the plot in Splinterlands, the planner or the Land Manager in a new tab. 25 plots load at a time, with more loading as you scroll.
+
+### Fixed
+
+- The SPS rate is calculated on the server again instead of loading the region data in the browser.
+- The land filter drawer on the player pages (deed overview, region overview, Deed Optimizations) builds its options from the player's own deeds, so they are no longer empty for a player the database doesn't hold yet.
+
+---
+
 ## [v2.1.4] - 2026-12-17
 
 ### Fixed

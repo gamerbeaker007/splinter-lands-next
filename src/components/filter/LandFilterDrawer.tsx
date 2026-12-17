@@ -2,6 +2,8 @@
 
 import { getAvailableFilterValues } from "@/lib/backend/actions/filter/filter-actions";
 import { useFilters } from "@/lib/frontend/context/FilterContext";
+import { loadPlayerDeedList } from "@/lib/frontend/player-data";
+import { buildFilterOptions } from "@/lib/shared/filterOptions";
 import { countActiveFilters } from "@/lib/frontend/utils/activeFilterCount";
 import { EnableFilterOptions, FilterInput } from "@/types/filters";
 import { useAsyncData } from "@/hooks/useAsyncData";
@@ -18,15 +20,23 @@ type Props = {
   filtersEnabled?: Partial<EnableFilterOptions>;
 };
 
-const loadFilterValues = (player: string) =>
-  getAvailableFilterValues(player || null);
+/**
+ * A player's options come from their own deeds, read in the browser (the same
+ * in-tab memo the player pages load), so a player the database doesn't hold
+ * yet still gets options. Without a player: the site-wide options (server).
+ */
+const loadFilterValues = async (player: string): Promise<FilterInput> => {
+  const p = player.trim().toLowerCase();
+  if (!p) return getAvailableFilterValues(null);
+  return buildFilterOptions(await loadPlayerDeedList(p));
+};
 
 export default function LandFilterDrawer({ player, filtersEnabled }: Props) {
   const { filters, locationOverride } = useFilters();
 
   // "" keys the site-wide (player-less) option set.
   const { data: availableOptions, loading } = useAsyncData(
-    player ?? "",
+    player?.trim().toLowerCase() ?? "",
     () => loadFilterValues(player ?? ""),
     { errorMessage: "Failed to load filter options" }
   );
