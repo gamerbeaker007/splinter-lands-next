@@ -1,4 +1,3 @@
-import { Resource } from "@/constants/resource/resource";
 import { CardSetNameLandValid } from "../editions";
 import {
   CardBloodline,
@@ -58,7 +57,7 @@ export interface SlotInput {
 }
 
 export interface LandBoost {
-  produceBoost: Record<Resource, number>;
+  produceBoost: Record<string, number>;
   consumeGrainDiscount: number;
   liteConsumeGrainDiscount: number;
   bloodlineBoost: number;

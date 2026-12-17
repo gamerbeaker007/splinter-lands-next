@@ -11,6 +11,7 @@ type LandAbilityWithValue = [
     | "STONE"
     | "IRON"
     | "AURA"
+    | "ESSENCE"
   ),
   number,
 ];

@@ -25,6 +25,7 @@ import {
   land_worksite_select_sps_icon_url,
   land_worksite_select_stone_icon_url,
   land_worksite_select_wood_icon_url,
+  resource_essence_icon_url,
 } from "@/lib/shared/statics_icon_urls";
 import {
   buildingImageSrc,
@@ -498,10 +499,11 @@ export const worksiteSelectIconMap: Partial<Record<WorksiteType, string>> = {
 
 export type CardBloodline = string;
 
-export const bountifulResourceIconMap: Partial<Record<Resource, string>> = {
+export const bountifulResourceIconMap: Partial<Record<string, string>> = {
   GRAIN: bountiful_grain_icon_url,
   WOOD: bountiful_wood_icon_url,
   IRON: bountiful_iron_icon_url,
   STONE: bountiful_stone_icon_url,
   AURA: bountiful_aura_icon_url,
+  ESSENCE: resource_essence_icon_url,
 };

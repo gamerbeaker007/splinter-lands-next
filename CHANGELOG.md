@@ -12,6 +12,13 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.1.3] - 2026-12-17
+
+### Fixed
+
+- Parse and apply `ESSENCE` land ability boosts from `cards/get_details` in planner land-boost calculations, so ESSENCE bonus cards are handled correctly.
+- Show the ESSENCE bountiful icon in planner land-boost output when an ESSENCE production boost applies.
+
 ## [v2.1.2] - 2026-12-16
 
 ### Fixed

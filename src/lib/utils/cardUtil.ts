@@ -1,4 +1,3 @@
-import { Resource } from "@/constants/resource/resource";
 import {
   death_element_icon_url,
   dragon_element_icon_url,
@@ -351,7 +350,7 @@ export function determineLandBoosts(
   splCard: SplCardDetails | undefined
 ) {
   const landboost = {
-    produceBoost: {} as Record<Resource, number>,
+    produceBoost: {} as Record<string, number>,
     consumeGrainDiscount: 0,
     liteConsumeGrainDiscount: 0,
     bloodlineBoost: 0,
@@ -391,6 +390,7 @@ export function determineLandBoosts(
           case "STONE":
           case "IRON":
           case "AURA":
+          case "ESSENCE":
             landboost.produceBoost[abilityType] = ability[1];
             break;
           case "ENERGIZED":
