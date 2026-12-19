@@ -6,12 +6,15 @@ import {
   getProductionOverview,
   invalidatePlayerRegionCaches,
 } from "@/lib/frontend/land-data";
+import { getOwnedLandManagerRegions } from "@/lib/frontend/ownedLandRegions";
 import {
   createDefaultLandManagerConfig,
+  LandManagerOwnedRegion,
   LandManagerConfig,
   LandManagerConfigSection,
 } from "@/types/landManager";
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
+import { usePathname } from "next/navigation";
 import {
   createContext,
   ReactNode,
@@ -30,7 +33,8 @@ interface LandManagerContextType {
   auth: LandManagerAuthStatus;
   config: LandManagerConfig;
   setConfig: (config: LandManagerConfig) => void;
-  allRegions: SplProductionOverviewRegion[];
+  allRegions: LandManagerOwnedRegion[];
+  productionRegions: SplProductionOverviewRegion[];
   /** True until the player's region list has loaded (browser JWT read). */
   regionsLoading: boolean;
   regionsError: string | null;
@@ -57,7 +61,8 @@ interface ProviderProps {
   children: ReactNode;
 }
 
-const NO_REGIONS: SplProductionOverviewRegion[] = [];
+const NO_OWNED_REGIONS: LandManagerOwnedRegion[] = [];
+const NO_PRODUCTION_REGIONS: SplProductionOverviewRegion[] = [];
 const noopSubscribe = () => () => {};
 
 export function LandManagerContextProvider({
@@ -74,22 +79,56 @@ export function LandManagerContextProvider({
     () => false
   );
   const session = useSplSession();
+  const pathname = usePathname();
   const sessionMissing = hydrated && auth.authenticated && !session;
-  const regionsKey =
-    auth.authenticated && session
-      ? `production-overview:${session.username}`
-      : null;
-  const { data: overview, loading } = useAsyncData(regionsKey, () =>
-    getProductionOverview()
-  );
-  const regionsLoading = !hydrated || loading;
-  const allRegions = overview?.regions ?? NO_REGIONS;
-
-  const [config, setConfig] = useState<LandManagerConfig>(initialConfig);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [configDialogOpen, setConfigDialogOpen] = useState(false);
   const [configDialogSection, setConfigDialogSection] =
     useState<LandManagerConfigSection | null>(null);
+  const isHarvestPage = pathname?.startsWith("/land-manager/harvest") ?? false;
+  const isAlertsPage = pathname?.startsWith("/land-manager/alerts") ?? false;
+  const isProductionPage =
+    pathname?.startsWith("/land-manager/production") ?? false;
+  const needsProductionOverview = isHarvestPage;
+  const needsOwnedRegions =
+    !isHarvestPage &&
+    (pathname?.startsWith("/land-manager/buildings") ||
+      isProductionPage ||
+      isAlertsPage ||
+      configDialogOpen);
+
+  const productionKey =
+    auth.authenticated && session && needsProductionOverview
+      ? `production-overview:${session.username}`
+      : null;
+  const { data: overview, loading: productionLoading } = useAsyncData(
+    productionKey,
+    () => getProductionOverview()
+  );
+  const ownedRegionsKey =
+    auth.authenticated && session && needsOwnedRegions
+      ? `owned-regions:${session.username}`
+      : null;
+  const {
+    data: ownedRegionsData,
+    loading: ownedRegionsLoading,
+    error: ownedRegionsError,
+  } = useAsyncData(ownedRegionsKey, () => getOwnedLandManagerRegions());
+  const productionRegions = overview?.regions ?? NO_PRODUCTION_REGIONS;
+  const allRegions = isHarvestPage
+    ? productionRegions.map((region) => ({
+        region_uid: region.region_uid,
+        region_number: region.region_number,
+        name: region.name,
+        plots_owned: region.plots_owned,
+      }))
+    : (ownedRegionsData ?? NO_OWNED_REGIONS);
+  const regionsLoading = !hydrated || productionLoading || ownedRegionsLoading;
+  const regionsError = isHarvestPage
+    ? (overview?.error ?? null)
+    : ownedRegionsError;
+
+  const [config, setConfig] = useState<LandManagerConfig>(initialConfig);
+  const [refreshKey, setRefreshKey] = useState(0);
   // A refresh asks for live data, so a warmed memo (see LandManagerProvider)
   // must not answer it.
   const triggerRefresh = useCallback(() => {
@@ -112,8 +151,9 @@ export function LandManagerContextProvider({
         config,
         setConfig,
         allRegions,
+        productionRegions,
         regionsLoading,
-        regionsError: overview?.error ?? null,
+        regionsError,
         sessionMissing,
         refreshKey,
         triggerRefresh,

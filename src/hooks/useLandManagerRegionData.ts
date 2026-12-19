@@ -6,10 +6,12 @@ import {
 } from "@/lib/frontend/land-production-data";
 import {
   RegionDECInfo,
+  regionStakedDecFrom,
   sumRegionalOverStake,
   sumRegionalShortfall,
 } from "@/lib/shared/decPower";
 import { WorkerEligibilityResult } from "@/types/landManager";
+import type { SplProductionOverviewRegion } from "@/types/spl/landManager";
 
 interface LandRegionData {
   eligibility: WorkerEligibilityResult | null;
@@ -30,15 +32,26 @@ interface LandRegionData {
 
 const NO_REGIONS: RegionDECInfo[] = [];
 
+interface Options {
+  enabled?: boolean;
+  regions?: SplProductionOverviewRegion[];
+}
+
 export function useLandManagerRegionData(
-  refreshKey: number = 0
+  refreshKey: number = 0,
+  { enabled = true, regions }: Options = {}
 ): LandRegionData {
+  const key = enabled
+    ? `land-region-data|${refreshKey}|${regions === undefined ? "live" : "shared"}`
+    : null;
   const { data, loading, error } = useAsyncData(
-    `land-region-data|${refreshKey}`,
+    key,
     async () => {
       const [eligibility, staked] = await Promise.all([
         getWorkerEligibility(),
-        getRegionStakedDEC(),
+        regions === undefined
+          ? getRegionStakedDEC()
+          : Promise.resolve(regionStakedDecFrom(regions)),
       ]);
       return { eligibility, staked };
     },

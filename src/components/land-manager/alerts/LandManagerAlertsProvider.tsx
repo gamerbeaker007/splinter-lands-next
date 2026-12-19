@@ -6,6 +6,7 @@ import { useLandManagerRegionData } from "@/hooks/useLandManagerRegionData";
 import { usePoolBufferAlerts } from "@/hooks/usePoolBufferAlerts";
 import { useWorksiteAlerts } from "@/hooks/useWorksiteAlerts";
 import { invalidatePlayerBrowserCaches } from "@/lib/frontend/browser-cache";
+import { getProductionOverview } from "@/lib/frontend/land-data";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
 import {
   loadPlayerAlerts,
@@ -19,6 +20,7 @@ import {
   LandManagerAlertsInput,
 } from "@/lib/frontend/landManagerAlerts";
 import { createContext, ReactNode, useContext, useMemo } from "react";
+import { usePathname } from "next/navigation";
 
 interface LandManagerAlertsContextType {
   /** True while any alert source is still loading. */
@@ -45,8 +47,30 @@ export function LandManagerAlertsProvider({
 }: {
   children: ReactNode;
 }) {
-  const { auth, config, allRegions, refreshKey } = useLandManagerContext();
+  const { auth, config, productionRegions, refreshKey } =
+    useLandManagerContext();
   const username = auth.username ?? "";
+  const pathname = usePathname();
+  const isHarvestPage = pathname?.startsWith("/land-manager/harvest") ?? false;
+  const needsRegionData =
+    isHarvestPage ||
+    pathname?.startsWith("/land-manager/alerts") ||
+    pathname?.startsWith("/land-manager/production");
+  const {
+    data: localProductionOverview,
+    loading: productionOverviewLoading,
+    error: productionOverviewLoadError,
+  } = useAsyncData(
+    needsRegionData && !isHarvestPage
+      ? `alerts-production-overview:${username}`
+      : null,
+    () => getProductionOverview()
+  );
+  const alertRegions = isHarvestPage
+    ? productionRegions
+    : (localProductionOverview?.regions ?? []);
+  const productionOverviewError =
+    localProductionOverview?.error ?? productionOverviewLoadError;
 
   // The buffer only matters to a player who actually withdraws from the pools:
   // its whole purpose is to keep matured liquidity available to the `pool`
@@ -58,12 +82,19 @@ export function LandManagerAlertsProvider({
     loading: poolLoading,
     error: poolError,
   } = usePoolBufferAlerts(
-    allRegions,
+    alertRegions,
     config.enabled_regions,
     poolStrategyEnabled,
     refreshKey
   );
-  const regionData = useLandManagerRegionData(refreshKey);
+  const regionData = useLandManagerRegionData(refreshKey, {
+    enabled: needsRegionData,
+    regions:
+      refreshKey === 0 &&
+      (isHarvestPage || localProductionOverview !== undefined)
+        ? alertRegions
+        : undefined,
+  });
   // The hook returns a fresh object each render; pin it to its parts so the
   // alert list below is only rebuilt when the data actually changes.
   const {
@@ -152,6 +183,7 @@ export function LandManagerAlertsProvider({
     return {
       loading:
         poolLoading ||
+        productionOverviewLoading ||
         regionData.loading ||
         worksiteLoading ||
         buildingLoading ||
@@ -167,6 +199,7 @@ export function LandManagerAlertsProvider({
             deedAlerts.error,
             worksiteLoadError,
             poolError,
+            productionOverviewError,
             regionData.error,
             buildingLoadError,
           ].filter((error): error is string => error !== null)
@@ -176,6 +209,7 @@ export function LandManagerAlertsProvider({
   }, [
     input,
     poolLoading,
+    productionOverviewLoading,
     regionData.loading,
     worksiteLoading,
     buildingLoading,
@@ -185,6 +219,7 @@ export function LandManagerAlertsProvider({
     deedAlerts.error,
     worksiteLoadError,
     poolError,
+    productionOverviewError,
     regionData.error,
     buildingLoadError,
   ]);

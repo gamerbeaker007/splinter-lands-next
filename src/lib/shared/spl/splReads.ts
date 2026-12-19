@@ -17,6 +17,7 @@ import type { SplInventory } from "@/types/spl/inventory";
 import type {
   SplHarvestableResource,
   SplHarvestableResponse,
+  SplOwnedDeedRegion,
   SplProductionOverview,
   SplProductionOverviewRegion,
   SplProductionOverviewRegionV2,
@@ -535,6 +536,26 @@ export function createSplReads(get: SplGet) {
     return data as SplDeed;
   }
 
+  /** Every region where the player owns deeds, with the plot count per region. */
+  async function fetchOwnedDeedRegions(
+    player: string
+  ): Promise<SplOwnedDeedRegion[]> {
+    const data = vapiData(await get("vapi", SPL_VAPI.LAND_DEEDS_OWNED(player)));
+    if (!Array.isArray(data)) throw new Error(INVALID);
+    return data.map((region) => {
+      if (
+        !isRecord(region) ||
+        typeof region.uid !== "string" ||
+        typeof region.count !== "number" ||
+        !Number.isSafeInteger(region.count) ||
+        region.count < 0
+      ) {
+        throw new Error(INVALID);
+      }
+      return { uid: region.uid, count: region.count };
+    });
+  }
+
   /** Every region where the player holds `resource`, or all resources if omitted. */
   async function fetchOwnedResource(
     player: string,
@@ -1003,6 +1024,7 @@ export function createSplReads(get: SplGet) {
     fetchBuildingWorkOrderHistory,
     fetchBuildingPlot,
     fetchBuildingCandidates,
+    fetchOwnedDeedRegions,
     fetchOwnedResource,
     fetchDeed,
     fetchStakedAssets,

@@ -21,6 +21,7 @@ import type { DeedComplete } from "@/types/deed";
 import type { MythicDeed } from "@/types/landManager";
 import type {
   SplHarvestableResource,
+  SplProductionOverview,
   SplProductionOverviewRegion,
   SplRegionOverviewData,
 } from "@/types/spl/landManager";
@@ -73,6 +74,8 @@ function memo<T>(
 
 // ── Production overview ───────────────────────────────────────────────────
 
+const productionOverviewInFlight = createBrowserCache<SplProductionOverview>(0);
+
 export async function getProductionOverview(): Promise<{
   regions: SplProductionOverviewRegion[];
   totalDecStaked: number;
@@ -82,9 +85,9 @@ export async function getProductionOverview(): Promise<{
   if (!session)
     return { regions: [], totalDecStaked: 0, error: NOT_AUTHENTICATED };
   try {
-    return await splBrowser.fetchProductionOverview(
-      session.username,
-      session.token
+    return await productionOverviewInFlight(
+      `${session.username}:production-overview|`,
+      () => splBrowser.fetchProductionOverview(session.username, session.token)
     );
   } catch (error) {
     return { regions: [], totalDecStaked: 0, error: formatError(error) };

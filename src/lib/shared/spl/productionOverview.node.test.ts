@@ -115,5 +115,28 @@ describe("production overview responses", () => {
         params: { player: "player" },
       });
     });
+
+    describe("owned deed region reads", () => {
+      it("reads each owned region and its plot count", async () => {
+        const regions = [{ uid: "PR-PNW-4", count: 12 }];
+        const get = vi.fn().mockResolvedValue({ data: regions });
+        const reads = createSplReads(get);
+
+        await expect(reads.fetchOwnedDeedRegions("player")).resolves.toEqual(
+          regions
+        );
+        expect(get).toHaveBeenCalledWith("vapi", "/land/deeds/owned/player");
+      });
+
+      it("rejects malformed owned region summaries", async () => {
+        const reads = createSplReads(
+          vi.fn().mockResolvedValue({
+            data: [{ uid: "PR-PNW-4", count: "12" }],
+          })
+        );
+
+        await expect(reads.fetchOwnedDeedRegions("player")).rejects.toThrow();
+      });
+    });
   });
 });

@@ -18,7 +18,7 @@ import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext
 import { formatCompactNumber } from "@/lib/formatters";
 import { resourceRank } from "@/lib/shared/resourceGroups";
 import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
-import { SplProductionOverviewRegion } from "@/types/spl/landManager";
+import { LandManagerOwnedRegion } from "@/types/landManager";
 import {
   Alert,
   Box,
@@ -39,7 +39,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 interface Props {
-  regions: SplProductionOverviewRegion[];
+  regions: LandManagerOwnedRegion[];
   enabledRegions: number[];
   refreshKey?: number;
   /** Always every region, no region chips or toggle (Buildings page). */
@@ -78,7 +78,7 @@ const DIRTY_ANIMATION_MS = 600;
 const sortedKey = (regions: number[]) =>
   [...regions].sort((a, b) => a - b).join(",");
 
-const toRegionOption = (r: SplProductionOverviewRegion): RegionOption => ({
+const toRegionOption = (r: LandManagerOwnedRegion): RegionOption => ({
   uid: r.region_uid,
   number: r.region_number,
   name: r.name,

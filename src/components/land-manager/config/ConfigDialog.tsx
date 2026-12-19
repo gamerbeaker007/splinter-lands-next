@@ -19,12 +19,12 @@ import {
   LAND_MANAGER_CONFIG_SECTION_LABELS,
   LandManagerConfig,
   LandManagerConfigSection,
+  LandManagerOwnedRegion,
   MakeHarvestableStrategy,
   PostHarvestStrategy,
   RentalConfig,
   TopUpPoolStrategy,
 } from "@/types/landManager";
-import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import {
   Box,
   Button,
@@ -53,7 +53,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   config: LandManagerConfig;
-  allRegions: SplProductionOverviewRegion[];
+  allRegions: LandManagerOwnedRegion[];
   onSaved: (updated: LandManagerConfig) => void;
   focusedSection?: LandManagerConfigSection | null;
 }

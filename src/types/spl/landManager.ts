@@ -1,5 +1,10 @@
 // === Production Overview API ===
 
+export interface SplOwnedDeedRegion {
+  uid: string;
+  count: number;
+}
+
 export interface SplProductionOverviewPlot {
   rarity: string;
   plot_status: string;

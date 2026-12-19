@@ -29,6 +29,13 @@ export interface ActionPlan {
   rows?: ActionPreviewRow[];
 }
 
+export interface LandManagerOwnedRegion {
+  region_uid: string;
+  region_number: number;
+  name: string;
+  plots_owned: number;
+}
+
 export const MAX_ITEM_SIZE_IN_OPERATION = 100;
 // Hive blocks allow at most 5 custom_json ops per account per block.
 // 4 keeps us safely under that limit.

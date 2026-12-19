@@ -36,6 +36,7 @@ export default function HarvestPage() {
     auth,
     config,
     allRegions,
+    productionRegions,
     refreshKey,
     triggerRefresh,
     openConfigDialog,
@@ -156,7 +157,7 @@ export default function HarvestPage() {
 
           <BulkActionPanel
             username={username}
-            regions={allRegions}
+            regions={productionRegions}
             enabledRegions={config.enabled_regions}
             strategies={config.make_harvestable_strategies}
             donation={config.donation}
@@ -202,7 +203,7 @@ export default function HarvestPage() {
 
               <RegionOverview
                 username={username}
-                regions={allRegions}
+                regions={productionRegions}
                 enabledRegions={config.enabled_regions}
                 donation={config.donation}
                 refreshKey={refreshKey}

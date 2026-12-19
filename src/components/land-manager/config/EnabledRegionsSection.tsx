@@ -1,6 +1,6 @@
 "use client";
 
-import { SplProductionOverviewRegion } from "@/types/spl/landManager";
+import { LandManagerOwnedRegion } from "@/types/landManager";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
   Accordion,
@@ -16,7 +16,7 @@ import {
 type LayoutMode = "accordion" | "flat";
 
 interface Props {
-  allRegions: SplProductionOverviewRegion[];
+  allRegions: LandManagerOwnedRegion[];
   enabledRegions: number[];
   onToggle: (regionNumber: number) => void;
   layout?: LayoutMode;

@@ -39,6 +39,8 @@ export const SPL_VAPI = {
   // Deeds
   /** List data has separate worksite, building and staking detail arrays. */
   LAND_DEEDS: "/land/deeds",
+  /** Player-owned regions, with the owned deed count for each region. */
+  LAND_DEEDS_OWNED: (player: string) => `/land/deeds/owned/${enc(player)}`,
   /** A single raw deed, without detail rows; its worksite is in structure_type. */
   LAND_DEED: (plotId: number | string) => `/land/deeds/${enc(plotId)}`,
   LAND_STAKED_ASSETS: (deedUid: string) =>

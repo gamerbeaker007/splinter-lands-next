@@ -14,7 +14,7 @@ import {
   getRentalPlanCandidates,
 } from "@/lib/backend/actions/land-manager/worker-actions";
 import { createBrowserCache } from "@/lib/frontend/browser-cache";
-import { getDecBalance } from "@/lib/frontend/land-data";
+import { getDecBalance, getProductionOverview } from "@/lib/frontend/land-data";
 import { loadPlayerDeedCollection } from "@/lib/frontend/player-deeds";
 import { splBrowser } from "@/lib/frontend/spl-browser-api";
 import { loadCardCollection } from "@/lib/frontend/player-data";
@@ -76,7 +76,6 @@ import {
   WorkerPlanPlotCard,
 } from "@/types/landManager";
 import type { SplDeedsResponse } from "@/types/spl/deeds";
-import type { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import type { StakedAssets } from "@/types/stakedAssets";
 import type { RegionTax } from "@/types/regionTax";
 import pLimit from "p-limit";
@@ -543,12 +542,6 @@ export async function getAvailableRunis(deedUid: string): Promise<{
 
 // ── DEC power (JWT production overview) ───────────────────────────────────
 
-/** In-flight-only: the region-data hook and Configure panel ask together. */
-const productionRegionsCache = createBrowserCache<{
-  regions: SplProductionOverviewRegion[];
-  totalDecStaked: number;
-}>(0);
-
 /**
  * Per-region DEC rows (all regions, or `regionNumbers` when given) from the
  * player's production overview. Always live.
@@ -561,10 +554,8 @@ export async function getRegionStakedDEC(
   if (Array.isArray(regionNumbers) && regionNumbers.length === 0) {
     return EMPTY_STAKED_DEC;
   }
-  const overview = await productionRegionsCache(
-    `${session.username}:production-overview|`,
-    () => splBrowser.fetchProductionOverview(session.username, session.token)
-  );
+  const overview = await getProductionOverview();
+  if (overview.error) throw new Error(overview.error);
   return regionStakedDecFrom(overview.regions, regionNumbers);
 }
 

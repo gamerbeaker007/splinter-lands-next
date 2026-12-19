@@ -7,10 +7,10 @@ import {
   DEFAULT_POST_HARVEST_SELL_PCT,
   DEFAULT_POST_HARVEST_STRATEGY,
   POST_HARVEST_STRATEGY_LABELS,
+  LandManagerOwnedRegion,
   PostHarvestStrategy,
   postHarvestSupportsExclusions,
 } from "@/types/landManager";
-import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import { InfoOutlined } from "@mui/icons-material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
@@ -44,7 +44,7 @@ interface Props {
   onSellPctChange: (v: number) => void;
   onPoolPctChange: (v: number) => void;
   /** Regions selectable as the `transfer_to_region` destination. */
-  regions: SplProductionOverviewRegion[];
+  regions: LandManagerOwnedRegion[];
   transferRegionUid: string | null;
   onTransferRegionChange: (regionUid: string | null) => void;
   layout?: LayoutMode;
