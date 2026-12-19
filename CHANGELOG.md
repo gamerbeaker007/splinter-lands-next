@@ -12,6 +12,11 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+---
+
+## [v2.2.1] - 2026-12-19
+
+
 ### Fixed
 
 - Use the lightweight owned-deed summary for Land Manager region selectors outside Harvest instead of loading the full production overview.
