@@ -7,16 +7,10 @@ import ConfigurePanel from "@/components/land-manager/production/ConfigurePanel"
 import ConfirmActionDialog, {
   ACTION_META,
 } from "@/components/land-manager/production/ConfirmActionDialog";
-import FloatingFeedback from "@/components/ui/FloatingFeedback";
 import DecPowerControls from "@/components/land-manager/production/DecPowerControls";
 import FindWorkersWizard from "@/components/land-manager/production/FindWorkersWizard";
 import ProductionRegionGroup from "@/components/land-manager/production/ProductionRegionGroup";
 import ProductionTable from "@/components/land-manager/production/ProductionTable";
-import WorksiteBulkActions from "@/components/land-manager/worksites/WorksiteBulkActions";
-import {
-  PageLoadError,
-  PageLoadErrors,
-} from "@/components/land-manager/shared/PageLoadErrors";
 import {
   ProductionRow,
   ProductionSortKey,
@@ -24,7 +18,14 @@ import {
   sortRows,
   toProductionRow,
 } from "@/components/land-manager/production/productionTypes";
+import {
+  PageLoadError,
+  PageLoadErrors,
+} from "@/components/land-manager/shared/PageLoadErrors";
+import WorksiteBulkActions from "@/components/land-manager/worksites/WorksiteBulkActions";
+import FloatingFeedback from "@/components/ui/FloatingFeedback";
 import CustomIconSpinner from "@/components/ui/loaders/CustomIconSpinner";
+import { useAsyncData } from "@/hooks/useAsyncData";
 import { useLandManagerRegionData } from "@/hooks/useLandManagerRegionData";
 import {
   ProductionActionKind,
@@ -35,15 +36,15 @@ import { useRentalAuthorityStatus } from "@/hooks/useRentalAuthorityStatus";
 import { useWorkerAction } from "@/hooks/useWorkerAction";
 import { getDailySPSRatio } from "@/lib/backend/actions/region/sps-actions";
 import { getActualResourcePrices } from "@/lib/backend/actions/resources/prices-actions";
-import { getProductionPageData } from "@/lib/frontend/land-production-data";
-import { getRegionGrain } from "@/lib/frontend/land-data";
-import { formatFixed } from "@/lib/formatters";
 import { filterDeeds } from "@/lib/filters";
+import { formatFixed } from "@/lib/formatters";
 import {
   FilterProvider,
   useFilters,
 } from "@/lib/frontend/context/FilterContext";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
+import { getRegionGrain } from "@/lib/frontend/land-data";
+import { getProductionPageData } from "@/lib/frontend/land-production-data";
 import { DeedComplete } from "@/types/deed";
 import { FilterInput } from "@/types/filters";
 import { Prices } from "@/types/price";
@@ -65,7 +66,6 @@ import {
   Typography,
 } from "@mui/material";
 import { useSearchParams } from "next/navigation";
-import { useAsyncData } from "@/hooks/useAsyncData";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const PAGE_SIZE = 25;
@@ -637,6 +637,13 @@ function ProductionPageContent() {
           >
             Refresh
           </Button>
+          <Chip
+            size="small"
+            variant="outlined"
+            label={`${filteredRows.length} ${
+              filteredRows.length === 1 ? "plot" : "plots"
+            }`}
+          />
         </Stack>
         <ToggleButtonGroup
           value={viewMode}

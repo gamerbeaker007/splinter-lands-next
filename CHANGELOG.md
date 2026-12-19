@@ -14,6 +14,14 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v2.2.2] - 2026-12-19
+
+### Added
+
+- count to production table
+
+---
+
 ## [v2.2.1] - 2026-12-19
 
 
