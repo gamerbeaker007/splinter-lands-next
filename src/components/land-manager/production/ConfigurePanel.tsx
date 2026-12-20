@@ -9,10 +9,7 @@ import {
   getLiveBuildingPlot,
   isFinishedBuilding,
 } from "@/lib/frontend/land-buildings-data";
-import {
-  getPlotConfigureData,
-  getRegionStakedDEC,
-} from "@/lib/frontend/land-production-data";
+import { getPlotConfigureData } from "@/lib/frontend/land-production-data";
 import { formatFixed, formatInt, formatNumber } from "@/lib/formatters";
 import { deedToPlotPlannerData } from "@/lib/frontend/utils/deedToPlotPlanner";
 import {
@@ -30,9 +27,10 @@ import {
   borrowedCardRestriction,
   effectiveBuildingPp,
   isBuildingUnderConstruction,
+  minAllowedWorkOrderPp,
   projectWorkOrderPp,
 } from "@/lib/shared/buildings/building-staking-rules";
-import { getDecBalance } from "@/lib/frontend/land-data";
+import { getDecBalance, getRegionDEC } from "@/lib/frontend/land-data";
 import { DeedComplete } from "@/types/deed";
 import {
   cardFoilOptions,
@@ -266,21 +264,14 @@ export default function ConfigurePanel({
   actions,
   onSaved,
   building: buildingProp = false,
-  maxWorkers,
-  basePpCap,
-  workOrderPp,
+  maxWorkers: maxWorkersProp,
+  basePpCap: basePpCapProp,
+  workOrderPp: workOrderPpProp,
 }: Props) {
   const building = buildingProp || isFinishedBuilding(deed);
   // Also while a building is constructed or removed again (SPL's rules).
   const buildingRules = building || buildingRulesApply(deed);
   const readBuildingQueue = buildingRules && !isBuildingUnderConstruction(deed);
-  // Buildings offer every slot the API allows (up to 50), shown 5 per row.
-  const slotCount = building
-    ? Math.max(
-        MAX_WORKER_SLOTS,
-        maxWorkers ?? deed.stakingDetail?.max_workers_allowed ?? 0
-      )
-    : MAX_WORKER_SLOTS;
   const [reloadKey, setReloadKey] = useState(0);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
@@ -291,18 +282,16 @@ export default function ConfigurePanel({
   } = useAsyncData(
     `${deed.deed_uid}|${deed.region_number}|${reloadKey}|${buildingRules}|${readBuildingQueue}`,
     async () => {
-      const [plotData, regionData, decBalance, liveBuilding] =
-        await Promise.all([
-          getPlotConfigureData(deed.deed_uid),
-          getRegionStakedDEC().catch(() => null),
-          // A building plot stakes extra DEC from the balance (or SPL refuses).
-          buildingRules
-            ? getDecBalance(username).catch(() => null)
-            : Promise.resolve(null),
-          readBuildingQueue
-            ? getLiveBuildingPlot(deed.plot_id)
-            : Promise.resolve(null),
-        ]);
+      const [plotData, decBalance, liveBuilding] = await Promise.all([
+        getPlotConfigureData(deed.deed_uid),
+        // A building plot stakes extra DEC from the balance (or SPL refuses).
+        buildingRules
+          ? getDecBalance(username).catch(() => null)
+          : Promise.resolve(null),
+        readBuildingQueue
+          ? getLiveBuildingPlot(deed.plot_id)
+          : Promise.resolve(null),
+      ]);
       const hasOtherPlayersOrders =
         liveBuilding?.work_orders.some(
           (order) =>
@@ -314,10 +303,13 @@ export default function ConfigurePanel({
         decBalance,
         liveBuilding,
         hasOtherPlayersOrders,
-        regionDEC:
-          regionData?.regions.find(
-            (r) => r.region_number === deed.region_number
-          ) ?? null,
+        minAllowedWorkOrderPp: liveBuilding
+          ? minAllowedWorkOrderPp(
+              liveBuilding.work_orders,
+              deed.player,
+              Date.now()
+            )
+          : 0,
       };
     },
     { errorMessage: "Failed to load plot" }
@@ -325,7 +317,39 @@ export default function ConfigurePanel({
   const data = loaded?.plotData ?? null;
   const isRentable = loaded?.liveBuilding?.is_rentable ?? false;
   const hasOtherPlayersOrders = loaded?.hasOtherPlayersOrders ?? false;
-  const regionDEC = error ? null : (loaded?.regionDEC ?? null);
+  // A caller without the catalog (the Production page) gets the building's
+  // slots, base-PP cap and work order PP from the live plot read, so the
+  // panel is the same everywhere: foreman check and PP note included.
+  const liveBuilding = building ? (loaded?.liveBuilding ?? null) : null;
+  const maxWorkers = maxWorkersProp ?? liveBuilding?.worker_slots;
+  const basePpCap = basePpCapProp ?? liveBuilding?.building_base_pp_cap;
+  const workOrderPp =
+    workOrderPpProp ??
+    (liveBuilding
+      ? {
+          current: liveBuilding.work_order_pp,
+          minAllowed: loaded?.minAllowedWorkOrderPp ?? 0,
+        }
+      : undefined);
+  // Buildings offer every slot the API allows (up to 50), shown 5 per row.
+  const slotCount = building
+    ? Math.max(
+        MAX_WORKER_SLOTS,
+        maxWorkers ?? deed.stakingDetail?.max_workers_allowed ?? 0
+      )
+    : MAX_WORKER_SLOTS;
+  // The region's DEC (for the shortfall warning) loads on its own, so the
+  // panel never waits on it: one region overview (~1 s, memoised per region,
+  // dropped after a broadcast) instead of the full production overview.
+  const {
+    data: regionDEC = null,
+    loading: regionDECLoading,
+    error: regionDECError,
+  } = useAsyncData(
+    `region-dec|${deed.region_uid}|${reloadKey}`,
+    () => getRegionDEC(deed.region_uid),
+    { errorMessage: "Failed to load the region's DEC" }
+  );
   // The staged edit starts over from every freshly loaded on-chain state.
   const [staged, setStaged] = useDerivedState(data, (d) =>
     d ? initStagedConfig(d, slotCount) : null
@@ -1006,7 +1030,10 @@ export default function ConfigurePanel({
           variant="contained"
           size="small"
           onClick={handleSave}
-          disabled={!hasChanges || busy || stakeIssues.length > 0}
+          // Wait for the region's DEC (~1 s) so a shortfall is warned about.
+          disabled={
+            !hasChanges || busy || regionDECLoading || stakeIssues.length > 0
+          }
         >
           {busy ? "Saving…" : "Save"}
         </Button>
@@ -1032,6 +1059,22 @@ export default function ConfigurePanel({
               <li key={issue}>{issue}</li>
             ))}
           </Box>
+        </Alert>
+      )}
+
+      {hasChanges && regionDECLoading && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ display: "block", mt: 0.75 }}
+        >
+          Loading the region&apos;s DEC to check for a shortfall…
+        </Typography>
+      )}
+
+      {hasChanges && regionDECError && (
+        <Alert severity="info" sx={{ mt: 0.75 }}>
+          Could not check this region&apos;s DEC shortfall: {regionDECError}
         </Alert>
       )}
 

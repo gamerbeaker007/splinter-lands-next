@@ -1,4 +1,7 @@
-import type { SplProductionOverviewRegion } from "@/types/spl/landManager";
+import type {
+  SplProductionOverviewRegion,
+  SplRegionOverviewData,
+} from "@/types/spl/landManager";
 
 /**
  * DEC power up/down planning, pure so it runs in the browser on the player's
@@ -46,6 +49,23 @@ export interface DecPowerPlan {
  * Per-region DEC rows from the production overview, limited to
  * `regionNumbers` when given (null/undefined = all regions).
  */
+/**
+ * One region's DEC row from its region overview. Its `darkEnergy` matches the
+ * production overview row: `total_dark_energy` is `dark_energy_staked`,
+ * `dark_energy_required` is the same (checked live, 2026-12-20).
+ */
+export function regionDecFromOverview(
+  overview: SplRegionOverviewData
+): RegionDECInfo {
+  return {
+    region_number: overview.region_number,
+    region_uid: overview.uid,
+    total_plot_count: overview.plots.length,
+    dec_stake_needed: overview.darkEnergy?.dark_energy_required ?? 0,
+    dec_stake_in_use: overview.darkEnergy?.total_dark_energy ?? 0,
+  };
+}
+
 export function regionStakedDecFrom(
   regions: SplProductionOverviewRegion[],
   regionNumbers?: number[] | null

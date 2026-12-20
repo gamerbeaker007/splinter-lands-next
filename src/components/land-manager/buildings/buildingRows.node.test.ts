@@ -114,6 +114,34 @@ describe("building region options", () => {
 });
 
 describe("rows from the item search", () => {
+  it("is free when the last chained order ends, not after the first", () => {
+    // SPL chains the queue: each order starts when the previous one ends
+    // (live plot read, 2026-12-20), so the last end already includes the wait.
+    const row = rowFromCandidate(
+      candidate,
+      {
+        ...live,
+        work_orders: [
+          {
+            id: 1,
+            player: "a",
+            start_date: "2026-12-04T06:25:00.000Z",
+            end_date: "2026-12-04T06:35:00.000Z",
+          },
+          {
+            id: 2,
+            player: "b",
+            start_date: "2026-12-04T06:35:00.000Z",
+            end_date: "2026-12-04T06:40:00.000Z",
+          },
+        ],
+      } as unknown as SplCurrentBuilding,
+      ctx("kyl3")
+    );
+    expect(row.queueEndsAtMs).toBe(Date.parse("2026-12-04T06:40:00.000Z"));
+    expect((row.queueEndsAtMs! - NOW) / 60_000).toBe(10);
+  });
+
   it("rents another player's building with the live settings and queue", () => {
     const row = rowFromCandidate(candidate, live, ctx("kyl3"));
     expect(row).toMatchObject({

@@ -544,7 +544,7 @@ export async function getAvailableRunis(deedUid: string): Promise<{
 
 /**
  * Per-region DEC rows (all regions, or `regionNumbers` when given) from the
- * player's production overview. Always live.
+ * player's production overview. Always live: it feeds the DEC power plan.
  */
 export async function getRegionStakedDEC(
   regionNumbers?: number[] | null
@@ -554,7 +554,7 @@ export async function getRegionStakedDEC(
   if (Array.isArray(regionNumbers) && regionNumbers.length === 0) {
     return EMPTY_STAKED_DEC;
   }
-  const overview = await getProductionOverview();
+  const overview = await getProductionOverview({ fresh: true });
   if (overview.error) throw new Error(overview.error);
   return regionStakedDecFrom(overview.regions, regionNumbers);
 }

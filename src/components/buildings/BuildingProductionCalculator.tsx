@@ -21,6 +21,10 @@ import {
 } from "@/lib/shared/buildings/building-data";
 import { blueprintIconUrl } from "@/lib/shared/resourceIcons";
 import {
+  roundQty,
+  WORK_ORDER_MIN_QTY,
+} from "@/lib/shared/buildings/work-order-estimate";
+import {
   Alert,
   Box,
   Checkbox,
@@ -98,7 +102,12 @@ export default function BuildingProductionCalculator({
       ? "Research"
       : `${selectedBlueprintBuilding?.name ?? "Building"} Blueprint`;
   const count = Number(quantity);
-  const validCount = Number.isSafeInteger(count) && count > 0;
+  // SPL work orders take fractional quantities (up to 0.001), at least 1.
+  const validCount =
+    quantity.trim() !== "" &&
+    Number.isFinite(count) &&
+    count >= WORK_ORDER_MIN_QTY &&
+    roundQty(count) === count;
   const plotRate = Number(plotPp);
   const validPlotRate = Number.isFinite(plotRate) && plotRate > 0;
   const isSpecializedBuilding = buildingId === "blast-furnace";
@@ -545,10 +554,12 @@ export default function BuildingProductionCalculator({
             }
             value={quantity}
             onChange={(event) => setQuantity(event.target.value)}
-            inputProps={{ min: 1, step: 1 }}
+            inputProps={{ min: WORK_ORDER_MIN_QTY, step: 0.001 }}
             error={!validCount}
             helperText={
-              !validCount ? "Enter a whole number greater than zero." : ""
+              !validCount
+                ? `Enter at least ${WORK_ORDER_MIN_QTY}, with up to 3 decimals (e.g. 1.112).`
+                : ""
             }
           />
         </Box>

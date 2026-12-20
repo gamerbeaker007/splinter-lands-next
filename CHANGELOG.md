@@ -14,6 +14,30 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v2.3.0] - 2026-12-20
+
+### Added
+
+- Land Manager Production: "Open in Splinterlands" in each plot's action menu.
+- Land Manager Production: Affinity column. Worksites show the plot's affinity food and stone; buildings show what their work orders use (food, the stone on an Artifice Assembly, nothing on a Mill).
+- Land Manager Buildings: the Get resources dialog shows the saved strategy order as a chain, disabled strategies included. Click a strategy to switch it on or off, drag to reorder, then re-evaluate the plan (this plan only; the saved settings stay as they are).
+- Land Manager Buildings: hovering "Free in" lists the queued orders with their end times and when the data was read.
+- Building production calculator: fractional work order quantities (at least 1, up to 3 decimals, as SPL accepts).
+
+### Changed
+
+- Land Manager: resource pickers (swap target in the resource dialog, custom plans) are grouped into base, magical, elemental food, elemental stone and refined resources.
+
+### Fixed
+
+- Land Manager Production: the configure panel of a building plot now matches the Buildings page, with the foreman check and the work order PP note.
+
+- Land Manager: opening a plot's configure panel no longer waits on the full production overview (up to a minute for the largest accounts). The region's DEC shortfall check reads only that region and loads alongside the panel.
+- Land Manager: the production overview is read once in the background and shared by Harvest, Production and the alerts for 10 minutes. It is read again after Refresh, after any action, and live for the DEC power plan. Its timeout is now 3 minutes, up from 60 s.
+- Land Manager: opening the settings dialog no longer swaps the whole page for a loading skeleton. Every page now uses the same owned-region list.
+
+---
+
 ## [v2.2.2] - 2026-12-19
 
 ### Added

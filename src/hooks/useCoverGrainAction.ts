@@ -80,7 +80,16 @@ export function useCoverGrainAction({
           return;
         }
 
-        const { regions, error: regionsError } = await getProductionOverview();
+        // Only the region list is used (balances come live from
+        // getBulkRegionData below), so the shared memo is enough unless a
+        // region is missing from it (a deed acquired since it was read).
+        const hasTargets = (list: { region_uid: string }[]) =>
+          targets.every((t) => list.some((r) => r.region_uid === t.regionUid));
+        let overview = await getProductionOverview();
+        if (!overview.error && !hasTargets(overview.regions)) {
+          overview = await getProductionOverview({ fresh: true });
+        }
+        const { regions, error: regionsError } = overview;
         if (regionsError) {
           setError(regionsError);
           setStatus("error");

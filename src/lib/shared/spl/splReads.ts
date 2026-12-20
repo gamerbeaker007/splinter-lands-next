@@ -288,6 +288,8 @@ const DEFAULT_DEED_LIMIT = 100;
 const MAX_PAGES = 100; // 10,000 records with the default limit
 const CARD_COLLECTION_TIMEOUT_MS = 5 * 60_000;
 const DEED_COLLECTION_TIMEOUT_MS = 2 * 60_000;
+/** Takes ~55 s for the largest accounts (azircon, 2026-12), past the 60 s default. */
+const PRODUCTION_OVERVIEW_TIMEOUT_MS = 3 * 60_000;
 
 export function createSplReads(get: SplGet) {
   // ── api: per player ────────────────────────────────────────────────────────
@@ -964,6 +966,7 @@ export function createSplReads(get: SplGet) {
     const response = (await get("vapi", SPL_VAPI.LAND_PRODUCTION_OVERVIEW, {
       params: { player },
       token,
+      timeoutMs: PRODUCTION_OVERVIEW_TIMEOUT_MS,
     })) as SplProductionOverviewResponse | null;
     if (!response?.data) throw new Error(INVALID);
     const regions = response.data.regions;

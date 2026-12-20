@@ -105,13 +105,17 @@ export function MakesIcons({ symbols }: { symbols: string[] }) {
   );
 }
 
-/** Terrain-specific work-order inputs; Mill orders use Grain instead. */
+/**
+ * Terrain-specific work-order inputs; Mill orders use Grain instead. Without
+ * a building (`shorthand` null, a worksite plot) the plot's whole affinity
+ * is shown: its food and its stone.
+ */
 export function AffinityIcons({
   deedType,
   shorthand,
 }: {
   deedType: string | null;
-  shorthand: string;
+  shorthand: string | null;
 }) {
   if (shorthand === "mill") {
     return (
@@ -133,12 +137,20 @@ export function AffinityIcons({
     <Stack direction="row" spacing={0.25} alignItems="center">
       <Icon
         src={resourceIconUrl(affinity.foodSymbol)}
-        title={`Work order food: ${affinity.food}`}
+        title={
+          shorthand === null
+            ? `${affinity.name} affinity food: ${affinity.food}`
+            : `Work order food: ${affinity.food}`
+        }
       />
-      {shorthand === "assembly" && (
+      {(shorthand === "assembly" || shorthand === null) && (
         <Icon
           src={resourceIconUrl(affinity.stoneSymbol)}
-          title={`Artifice Assembly work-order stone: ${affinity.stone}`}
+          title={
+            shorthand === null
+              ? `${affinity.name} affinity stone: ${affinity.stone}`
+              : `Artifice Assembly work-order stone: ${affinity.stone}`
+          }
         />
       )}
     </Stack>

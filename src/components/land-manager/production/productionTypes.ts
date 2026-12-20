@@ -21,6 +21,10 @@ export interface ProductionRow {
   magicType: string;
   tractNumber: number;
   plotNumber: number;
+  /** SPL plot id (for the Splinterlands link). */
+  plotId: number;
+  /** Building type ("mill", "assembly", …) on a building plot; null otherwise. */
+  buildingShorthand: string | null;
   /** P-{region}-{tract}-{plot}. */
   label: string;
   /** Worksite type or, on a building plot, the building's name; "" when undeveloped. */
@@ -152,6 +156,8 @@ export function toProductionRow(
     magicType: deed.magic_type ?? "",
     tractNumber: deed.tract_number,
     plotNumber: deed.plot_number,
+    plotId: deed.plot_id,
+    buildingShorthand: deed.buildingDetail?.building_type ?? null,
     label: `P-${deed.region_number}-${deed.tract_number}-${deed.plot_number}`,
     biomeModifiers: getBiomeModifiersFromStakingDetail(deed.stakingDetail),
     // A building plot has no worksite record: show the building instead.

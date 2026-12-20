@@ -11,6 +11,7 @@ import {
   PageLoadErrors,
 } from "@/components/land-manager/shared/PageLoadErrors";
 import { useAsyncData } from "@/hooks/useAsyncData";
+import { useProductionOverview } from "@/hooks/useProductionOverview";
 import { useTodayPanelData } from "@/hooks/useTodayPanelData";
 import { getPlayerMythicDeeds } from "@/lib/frontend/land-data";
 import { formatNumber } from "@/lib/formatters";
@@ -25,22 +26,40 @@ import {
   Alert,
   Box,
   Chip,
+  CircularProgress,
   IconButton,
   Stack,
   Tooltip,
   Typography,
 } from "@mui/material";
 
+function ProductionOverviewLoading() {
+  return (
+    <Stack direction="row" alignItems="center" gap={1} mb={2}>
+      <CircularProgress size={16} />
+      <Typography variant="body2" color="text.secondary">
+        Loading the production overview… for large accounts this can take up to
+        a minute.
+      </Typography>
+    </Stack>
+  );
+}
+
 export default function HarvestPage() {
   const {
     auth,
     config,
     allRegions,
-    productionRegions,
     refreshKey,
     triggerRefresh,
     openConfigDialog,
   } = useLandManagerContext();
+
+  // Shared with the alerts provider, which already started it in the shell.
+  const production = useProductionOverview();
+  const productionRegions = production.regions;
+  const productionPending =
+    production.loading && productionRegions.length === 0;
 
   // Kept across refreshes (keepPreviousData), as the old effect never reset it.
   const { data: allMythicDeeds, error: mythicError } = useAsyncData(
@@ -75,6 +94,7 @@ export default function HarvestPage() {
         refreshKey={refreshKey}
       />
       <PageLoadError error={mythicError} />
+      <PageLoadError error={production.error} />
 
       {config.enabled_regions.length <= 0 && (
         <Alert severity="error">
@@ -155,6 +175,8 @@ export default function HarvestPage() {
             </IconButton>
           </Stack>
 
+          {productionPending && <ProductionOverviewLoading />}
+
           <BulkActionPanel
             username={username}
             regions={productionRegions}
@@ -201,13 +223,17 @@ export default function HarvestPage() {
             <AccordionDetails>
               {!mythicError && <MythicOverview deeds={enabledMythicDeeds} />}
 
-              <RegionOverview
-                username={username}
-                regions={productionRegions}
-                enabledRegions={config.enabled_regions}
-                donation={config.donation}
-                refreshKey={refreshKey}
-              />
+              {productionPending ? (
+                <ProductionOverviewLoading />
+              ) : (
+                <RegionOverview
+                  username={username}
+                  regions={productionRegions}
+                  enabledRegions={config.enabled_regions}
+                  donation={config.donation}
+                  refreshKey={refreshKey}
+                />
+              )}
             </AccordionDetails>
           </Accordion>
         </>

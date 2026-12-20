@@ -1,9 +1,7 @@
 "use client";
 import { useAsyncData } from "@/hooks/useAsyncData";
-import {
-  getRegionStakedDEC,
-  getWorkerEligibility,
-} from "@/lib/frontend/land-production-data";
+import { useProductionOverview } from "@/hooks/useProductionOverview";
+import { getWorkerEligibility } from "@/lib/frontend/land-production-data";
 import {
   RegionDECInfo,
   regionStakedDecFrom,
@@ -11,7 +9,7 @@ import {
   sumRegionalShortfall,
 } from "@/lib/shared/decPower";
 import { WorkerEligibilityResult } from "@/types/landManager";
-import type { SplProductionOverviewRegion } from "@/types/spl/landManager";
+import { useMemo } from "react";
 
 interface LandRegionData {
   eligibility: WorkerEligibilityResult | null;
@@ -32,45 +30,42 @@ interface LandRegionData {
 
 const NO_REGIONS: RegionDECInfo[] = [];
 
-interface Options {
-  enabled?: boolean;
-  regions?: SplProductionOverviewRegion[];
-}
-
+/**
+ * Worker eligibility plus the per-region DEC rows, the latter from the shared
+ * production overview (`useProductionOverview`) — for display only; the DEC
+ * power plan reads its own live copy.
+ */
 export function useLandManagerRegionData(
   refreshKey: number = 0,
-  { enabled = true, regions }: Options = {}
+  { enabled = true }: { enabled?: boolean } = {}
 ): LandRegionData {
-  const key = enabled
-    ? `land-region-data|${refreshKey}|${regions === undefined ? "live" : "shared"}`
-    : null;
-  const { data, loading, error } = useAsyncData(
-    key,
-    async () => {
-      const [eligibility, staked] = await Promise.all([
-        getWorkerEligibility(),
-        regions === undefined
-          ? getRegionStakedDEC()
-          : Promise.resolve(regionStakedDecFrom(regions)),
-      ]);
-      return { eligibility, staked };
-    },
+  const overview = useProductionOverview(enabled);
+  const {
+    data: eligibilityData,
+    loading: eligibilityLoading,
+    error: eligibilityError,
+  } = useAsyncData(
+    enabled ? `worker-eligibility|${refreshKey}` : null,
+    () => getWorkerEligibility(),
     { errorMessage: "Failed to load region data" }
   );
-  const eligibility = error ? null : (data?.eligibility ?? null);
-  const stakedDEC = error ? NO_REGIONS : (data?.staked.regions ?? NO_REGIONS);
-  const totalRequired = error ? 0 : (data?.staked.totalRequired ?? 0);
+  const staked = useMemo(
+    () => regionStakedDecFrom(overview.regions),
+    [overview.regions]
+  );
 
-  const regionalShortfall = sumRegionalShortfall(stakedDEC);
-  const regionalOverStake = sumRegionalOverStake(stakedDEC);
+  const error = overview.error ?? eligibilityError;
+  const eligibility = eligibilityError ? null : (eligibilityData ?? null);
+  const stakedDEC = overview.error ? NO_REGIONS : staked.regions;
+  const totalRequired = overview.error ? 0 : staked.totalRequired;
 
   return {
     eligibility,
     stakedDEC,
     totalRequired,
-    regionalShortfall,
-    regionalOverStake,
-    loading,
+    regionalShortfall: sumRegionalShortfall(stakedDEC),
+    regionalOverStake: sumRegionalOverStake(stakedDEC),
+    loading: overview.loading || eligibilityLoading,
     error,
   };
 }
