@@ -12,8 +12,10 @@ import { BiomeModifiers } from "@/lib/utils/cardUtil";
 import {
   getDeedGeographyImg,
   getDeedRarityIcon,
+  getManageLinkPlot,
   getPlotStatusIcon,
 } from "@/lib/utils/deedUtil";
+import { AffinityIcons } from "@/components/land-manager/buildings/BuildingTraits";
 import {
   titleModifiers,
   TitleTier,
@@ -25,6 +27,7 @@ import {
   Build as BuildIcon,
   DeleteSweep as DeleteSweepIcon,
   MoreVert as MoreVertIcon,
+  OpenInNew as OpenInNewIcon,
   PersonRemove as PersonRemoveIcon,
   PowerOff as PowerOffIcon,
   PowerSettingsNew as PowerOnIcon,
@@ -75,6 +78,7 @@ type ColumnId =
   | "rarity"
   | "terrain"
   | "plotStatus"
+  | "affinity"
   | "region"
   | "worksite"
   | "rewards"
@@ -143,6 +147,15 @@ const HEAD_CELLS: HeadCell[] = [
     tooltip: "Plot Status",
     numeric: false,
     sortable: true,
+  },
+  {
+    id: "affinity",
+    label: "Affinity",
+    shortLabel: "A",
+    tooltip:
+      "The plot's terrain affinity: its food and stone on a worksite. On a building, what its work orders use: the food, plus the stone on an Artifice Assembly; Mill work orders use Grain.",
+    numeric: false,
+    sortable: false,
   },
   {
     id: "region",
@@ -697,6 +710,12 @@ export default function ProductionTable({
                       )}
                     </Stack>
                   </TableCell>
+                  <TableCell {...cellProps("affinity")}>
+                    <AffinityIcons
+                      deedType={r.deedType || null}
+                      shorthand={r.buildingShorthand}
+                    />
+                  </TableCell>
                   <TableCell {...cellProps("region")}>
                     <Typography variant="body2" noWrap>
                       {r.regionName || r.regionNumber}
@@ -822,6 +841,20 @@ export default function ProductionTable({
         open={Boolean(actionMenu)}
         onClose={closeActionMenu}
       >
+        {menuRow && (
+          <MenuItem
+            component="a"
+            href={getManageLinkPlot(menuRow.regionNumber, menuRow.plotId)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={closeActionMenu}
+          >
+            <ListItemIcon>
+              <OpenInNewIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Open in Splinterlands</ListItemText>
+          </MenuItem>
+        )}
         {menuRow && (
           <MenuItem
             disabled={busy || menuRow.listed}

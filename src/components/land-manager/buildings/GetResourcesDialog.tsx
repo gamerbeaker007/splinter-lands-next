@@ -21,7 +21,11 @@ import {
 } from "@/lib/frontend/land-data";
 import { computePoolHolding } from "@/lib/shared/poolPositionUtils";
 import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
-import type { MakeHarvestableStrategy } from "@/types/landManager";
+import {
+  ALL_MAKE_HARVESTABLE_STRATEGIES,
+  MAKE_HARVESTABLE_STRATEGY_LABELS,
+  type MakeHarvestableStrategy,
+} from "@/types/landManager";
 import {
   Alert,
   Button,
@@ -33,9 +37,21 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import StrategyChainEditor, {
+  chainFromStrategies,
+  chainStrategies,
+  type StrategyChain,
+} from "./StrategyChainEditor";
 import TxStatus from "./TxStatus";
 import { useTxBroadcast } from "./useTxBroadcast";
+
+const STRATEGY_SHORT_LABELS: Record<MakeHarvestableStrategy, string> = {
+  pool: "Pool",
+  transfer: "Transfer",
+  swap: "Swap",
+  buy_dec: "Buy with DEC",
+};
 
 interface Props {
   username: string;
@@ -55,10 +71,20 @@ export default function GetResourcesDialog({
   username,
   regionUid,
   needs,
-  strategies,
+  strategies: savedStrategies,
   onClose,
   onDone,
 }: Props) {
+  // The saved Land Manager strategies are the starting point; the chain can
+  // be overridden for this dialog only (not saved) and is planned again on
+  // "Re-evaluate".
+  const [chain, setChain] = useState<StrategyChain<MakeHarvestableStrategy>>(
+    () => chainFromStrategies(ALL_MAKE_HARVESTABLE_STRATEGIES, savedStrategies)
+  );
+  const [strategies, setStrategies] =
+    useState<MakeHarvestableStrategy[]>(savedStrategies);
+  const draftStrategies = chainStrategies(chain);
+  const chainChanged = draftStrategies.join(",") !== strategies.join(",");
   const needKey = needs.map((n) => `${n.symbol}:${n.amount}`).join("|");
   const plan = useAsyncData(
     `get-resources|${regionUid}|${needKey}|${strategies.join(",")}`,
@@ -158,6 +184,54 @@ export default function GetResourcesDialog({
     >
       <DialogTitle>Get resources — {regionUid}</DialogTitle>
       <DialogContent dividers>
+        <Stack spacing={1} sx={{ mb: 2 }}>
+          <Typography variant="subtitle2">Strategy</Typography>
+          <StrategyChainEditor
+            chain={chain}
+            shortLabels={STRATEGY_SHORT_LABELS}
+            labels={MAKE_HARVESTABLE_STRATEGY_LABELS}
+            disabled={tx.busy || tx.confirmed}
+            onChange={setChain}
+          />
+          <Stack direction="row" alignItems="center" gap={1}>
+            <Button
+              size="small"
+              variant={chainChanged ? "contained" : "outlined"}
+              disabled={
+                tx.busy ||
+                tx.confirmed ||
+                plan.loading ||
+                draftStrategies.length === 0
+              }
+              onClick={() => {
+                if (chainChanged) setStrategies(draftStrategies);
+                else plan.refetch();
+              }}
+            >
+              {chainChanged ? "Re-evaluate with this order" : "Re-evaluate"}
+            </Button>
+            <Button
+              size="small"
+              disabled={tx.busy || tx.confirmed || plan.loading}
+              onClick={() => {
+                setChain(
+                  chainFromStrategies(
+                    ALL_MAKE_HARVESTABLE_STRATEGIES,
+                    savedStrategies
+                  )
+                );
+                setStrategies(savedStrategies);
+              }}
+            >
+              Reset to saved
+            </Button>
+          </Stack>
+          <Typography variant="caption" color="text.secondary">
+            Starts from your Land Manager settings. Click a strategy to switch
+            it on or off, drag it to change the order (the first one is tried
+            first), then re-evaluate. Changes here apply to this plan only.
+          </Typography>
+        </Stack>
         {plan.loading && (
           <Stack direction="row" alignItems="center" gap={1.5} sx={{ py: 2 }}>
             <CircularProgress size={20} />
@@ -178,8 +252,9 @@ export default function GetResourcesDialog({
             </Typography>
             {result.resolved ? (
               <Alert severity="success" sx={{ mb: 1.5 }}>
-                The plan below covers the missing resources (pool → transfer →
-                swap → buy with DEC, as configured). Then place the work order.
+                The plan below covers the missing resources (
+                {strategies.map((s) => STRATEGY_SHORT_LABELS[s]).join(" → ")}
+                ). Then place the work order.
               </Alert>
             ) : (
               <Alert severity="warning" sx={{ mb: 1.5 }}>

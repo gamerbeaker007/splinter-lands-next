@@ -27,6 +27,7 @@ import {
   borrowedCardRestriction,
   effectiveBuildingPp,
   isBuildingUnderConstruction,
+  minAllowedWorkOrderPp,
   projectWorkOrderPp,
 } from "@/lib/shared/buildings/building-staking-rules";
 import { getDecBalance, getRegionDEC } from "@/lib/frontend/land-data";
@@ -263,21 +264,14 @@ export default function ConfigurePanel({
   actions,
   onSaved,
   building: buildingProp = false,
-  maxWorkers,
-  basePpCap,
-  workOrderPp,
+  maxWorkers: maxWorkersProp,
+  basePpCap: basePpCapProp,
+  workOrderPp: workOrderPpProp,
 }: Props) {
   const building = buildingProp || isFinishedBuilding(deed);
   // Also while a building is constructed or removed again (SPL's rules).
   const buildingRules = building || buildingRulesApply(deed);
   const readBuildingQueue = buildingRules && !isBuildingUnderConstruction(deed);
-  // Buildings offer every slot the API allows (up to 50), shown 5 per row.
-  const slotCount = building
-    ? Math.max(
-        MAX_WORKER_SLOTS,
-        maxWorkers ?? deed.stakingDetail?.max_workers_allowed ?? 0
-      )
-    : MAX_WORKER_SLOTS;
   const [reloadKey, setReloadKey] = useState(0);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
@@ -309,6 +303,13 @@ export default function ConfigurePanel({
         decBalance,
         liveBuilding,
         hasOtherPlayersOrders,
+        minAllowedWorkOrderPp: liveBuilding
+          ? minAllowedWorkOrderPp(
+              liveBuilding.work_orders,
+              deed.player,
+              Date.now()
+            )
+          : 0,
       };
     },
     { errorMessage: "Failed to load plot" }
@@ -316,6 +317,27 @@ export default function ConfigurePanel({
   const data = loaded?.plotData ?? null;
   const isRentable = loaded?.liveBuilding?.is_rentable ?? false;
   const hasOtherPlayersOrders = loaded?.hasOtherPlayersOrders ?? false;
+  // A caller without the catalog (the Production page) gets the building's
+  // slots, base-PP cap and work order PP from the live plot read, so the
+  // panel is the same everywhere: foreman check and PP note included.
+  const liveBuilding = building ? (loaded?.liveBuilding ?? null) : null;
+  const maxWorkers = maxWorkersProp ?? liveBuilding?.worker_slots;
+  const basePpCap = basePpCapProp ?? liveBuilding?.building_base_pp_cap;
+  const workOrderPp =
+    workOrderPpProp ??
+    (liveBuilding
+      ? {
+          current: liveBuilding.work_order_pp,
+          minAllowed: loaded?.minAllowedWorkOrderPp ?? 0,
+        }
+      : undefined);
+  // Buildings offer every slot the API allows (up to 50), shown 5 per row.
+  const slotCount = building
+    ? Math.max(
+        MAX_WORKER_SLOTS,
+        maxWorkers ?? deed.stakingDetail?.max_workers_allowed ?? 0
+      )
+    : MAX_WORKER_SLOTS;
   // The region's DEC (for the shortfall warning) loads on its own, so the
   // panel never waits on it: one region overview (~1 s, memoised per region,
   // dropped after a broadcast) instead of the full production overview.

@@ -98,6 +98,31 @@ const foodDiscountLabel = (discount: number | null) =>
         ? `${percent(discount)} more`
         : "0%";
 
+const clockTime = (ms: number) =>
+  new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Queue breakdown behind "Free in": SPL chains the orders (each starts when
+ * the previous one ends), so the last end is when the building is free.
+ */
+function FreeInTooltip({ row, nowMs }: { row: BuildingRow; nowMs: number }) {
+  const running = row.queue.filter((order) => !isOrderFinished(order, nowMs));
+  return (
+    <Stack spacing={0.25} sx={{ py: 0.25 }}>
+      {running.map((order, index) => (
+        <Typography key={order.id} variant="caption">
+          {index + 1}. {order.player} · {order.item_symbol} · until{" "}
+          {clockTime(Date.parse(order.end_date))} (
+          {formatHours(hoursBetweenMs(nowMs, Date.parse(order.end_date)))})
+        </Typography>
+      ))}
+      <Typography variant="caption" color="text.secondary">
+        Counted from the last read at {clockTime(nowMs)}; Refresh to update.
+      </Typography>
+    </Stack>
+  );
+}
+
 /** Whether another order fits in the queue (finished ones keep their spot). */
 export function canPlaceOn(row: BuildingRow, catalog: WorkOrderCatalog) {
   const max =
@@ -429,11 +454,17 @@ export default function BuildingTable({
                     </Stack>
                   </TableCell>
                   <TableCell>
-                    {row.constructionState !== null
-                      ? "–"
-                      : freeHours === null
-                        ? "idle"
-                        : formatHours(freeHours)}
+                    {row.constructionState !== null ? (
+                      "–"
+                    ) : freeHours === null ? (
+                      "idle"
+                    ) : (
+                      <Tooltip
+                        title={<FreeInTooltip row={row} nowMs={nowMs} />}
+                      >
+                        <span>{formatHours(freeHours)}</span>
+                      </Tooltip>
+                    )}
                   </TableCell>
                   {showConstruction && (
                     <TableCell>

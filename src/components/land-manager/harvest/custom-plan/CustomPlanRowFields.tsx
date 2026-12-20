@@ -8,11 +8,13 @@ import {
   CustomPlanAmountType,
   CustomPlanRowDraft,
 } from "@/types/landManager";
+import { groupResources } from "@/lib/shared/resourceGroups";
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import {
   FormControl,
   FormHelperText,
   InputLabel,
+  ListSubheader,
   MenuItem,
   Select,
   Stack,
@@ -233,11 +235,17 @@ export function ResourceSelect({
         onChange={(e) => onChange(e.target.value)}
         renderValue={(sym) => <ResourceLabel symbol={sym} />}
       >
-        {options.map((sym) => (
-          <MenuItem key={sym} value={sym}>
-            <ResourceLabel symbol={sym} />
-          </MenuItem>
-        ))}
+        {/* Select needs flat children (no fragments) for its subheaders. */}
+        {groupResources(options).flatMap((group) => [
+          <ListSubheader key={`group-${group.id}`}>
+            {group.label}
+          </ListSubheader>,
+          ...group.symbols.map((sym) => (
+            <MenuItem key={sym} value={sym} sx={{ pl: 3 }}>
+              <ResourceLabel symbol={sym} />
+            </MenuItem>
+          )),
+        ])}
       </Select>
     </FormControl>
   );
