@@ -63,6 +63,8 @@ export default function GetResourcesDialog({
   const plan = useAsyncData(
     `get-resources|${regionUid}|${needKey}|${strategies.join(",")}`,
     async () => {
+      // Only the region list is used (balances come live from
+      // getBulkRegionData below), so the shared memo is enough.
       const overview = await getProductionOverview();
       if (overview.error) throw new Error(overview.error);
       // The production regions are the donors; a target region the player

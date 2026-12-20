@@ -9,6 +9,10 @@ import { formatError } from "@/lib/frontend/errorFormat";
 import { loadPlayerDeedCollection } from "@/lib/frontend/player-deeds";
 import { splBrowser } from "@/lib/frontend/spl-browser-api";
 import { getSplSession } from "@/lib/frontend/splSession";
+import {
+  regionDecFromOverview,
+  type RegionDECInfo,
+} from "@/lib/shared/decPower";
 import { mapRegionDataToDeedComplete } from "@/lib/shared/deedMapping";
 import {
   authorityListsOf,
@@ -74,9 +78,25 @@ function memo<T>(
 
 // ── Production overview ───────────────────────────────────────────────────
 
-const productionOverviewInFlight = createBrowserCache<SplProductionOverview>(0);
+/**
+ * Up to 55 s for the largest accounts, so one read serves the Land Manager for
+ * a while: the shell warms it (alerts provider) and every display shares it.
+ * Broadcasts and Refresh invalidate it (`invalidatePlayerBrowserCaches`); the
+ * TTL covers changes made on the SPL site itself.
+ */
+const PRODUCTION_OVERVIEW_TTL_MS = 10 * 60_000;
+const productionOverviewCache = createBrowserCache<SplProductionOverview>(
+  PRODUCTION_OVERVIEW_TTL_MS
+);
 
-export async function getProductionOverview(): Promise<{
+/**
+ * The player's production overview (every region's rates, DEC and ready
+ * amounts). Memoised for display; plans built right before a broadcast pass
+ * `fresh`, which reads live and replaces the memo.
+ */
+export async function getProductionOverview({
+  fresh = false,
+}: { fresh?: boolean } = {}): Promise<{
   regions: SplProductionOverviewRegion[];
   totalDecStaked: number;
   error?: string;
@@ -85,8 +105,10 @@ export async function getProductionOverview(): Promise<{
   if (!session)
     return { regions: [], totalDecStaked: 0, error: NOT_AUTHENTICATED };
   try {
-    return await productionOverviewInFlight(
+    return await memo(
+      productionOverviewCache,
       `${session.username}:production-overview|`,
+      fresh,
       () => splBrowser.fetchProductionOverview(session.username, session.token)
     );
   } catch (error) {
@@ -216,6 +238,21 @@ export async function getRegionGrain(
   );
   return Object.fromEntries(
     regionUids.map((uid, i) => [uid, regionBalanceFrom(overviews[i]).GRAIN])
+  );
+}
+
+/**
+ * One region's DEC required / staked from its region overview (~1 s, where the
+ * full production overview can take a minute). Shares the per-region memo.
+ */
+export async function getRegionDEC(
+  regionUid: string,
+  force = false
+): Promise<RegionDECInfo> {
+  const session = getSplSession();
+  if (!session) throw new Error(NOT_AUTHENTICATED);
+  return regionDecFromOverview(
+    await regionOverview(session.username, session.token, regionUid, force)
   );
 }
 

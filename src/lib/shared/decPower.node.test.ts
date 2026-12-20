@@ -1,5 +1,12 @@
-import { buildDecPowerPlan, regionStakedDecFrom } from "@/lib/shared/decPower";
-import type { SplProductionOverviewRegion } from "@/types/spl/landManager";
+import {
+  buildDecPowerPlan,
+  regionDecFromOverview,
+  regionStakedDecFrom,
+} from "@/lib/shared/decPower";
+import type {
+  SplProductionOverviewRegion,
+  SplRegionOverviewData,
+} from "@/types/spl/landManager";
 import { describe, expect, it } from "vitest";
 
 const region = (
@@ -51,5 +58,28 @@ describe("worksite DEC power planning", () => {
     );
     expect(staked.regions.map((r) => r.region_number)).toEqual([2]);
     expect(buildDecPowerPlan("up", staked).total_dec).toBe(0);
+  });
+});
+
+describe("regionDecFromOverview", () => {
+  it("maps a region overview to the production overview's DEC row", () => {
+    // Live values (vugtis R12): staked 100,000, of which 60,000 required.
+    const overview = {
+      uid: "R-12",
+      region_number: 12,
+      plots: [{}, {}],
+      darkEnergy: {
+        total_dark_energy: 100_000,
+        total_dark_energy_in_use: 60_000,
+        dark_energy_required: 60_000,
+      },
+    } as unknown as SplRegionOverviewData;
+    expect(regionDecFromOverview(overview)).toEqual({
+      region_number: 12,
+      region_uid: "R-12",
+      total_plot_count: 2,
+      dec_stake_needed: 60_000,
+      dec_stake_in_use: 100_000,
+    });
   });
 });

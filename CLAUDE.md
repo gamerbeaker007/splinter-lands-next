@@ -13,7 +13,9 @@ The data type decides the path, never the call site. Pick the row for any new SP
 | Per-player deeds `/land/deeds?status=collection`, staked assets per deed, deed taxes (own deeds), liquidity pools, pool positions | Browser (live, ~30-60 s per-player in-tab memo) | `lib/frontend/player-data.ts`, `land-data.ts`, `land-production-data.ts` |
 | Balances, inventory, player details, card collection (token only when viewing yourself; inventory is owner-only on SPL, so it is skipped without that token) | Browser | same loaders → `splBrowser` |
 | Stake items / cards (pickers, power cores) | Browser | `land-production-data.ts`, `land-data.ts` |
-| JWT reads: production overview, region harvestable + region overview | Browser, token from `splSession` | `land-data.ts` |
+| JWT reads: region harvestable + region overview | Browser, token from `splSession` | `land-data.ts` (one region's DEC: `getRegionDEC`) |
+| JWT production overview `/land/resources/production/overview` (up to ~55 s for the largest accounts) | Browser, 10 min memo warmed by the shell (alerts provider); broadcasts / Refresh invalidate it | `useProductionOverview` for display and as a plan's region list; `getProductionOverview({ fresh: true })` only where the overview's own numbers drive a broadcast (DEC power plan) |
+| Owned regions `/land/deeds/owned/:player` (region pickers, `allRegions`) | Browser (60 s memo), loaded by `LandManagerContext` | `getOwnedLandManagerRegions` |
 | Authorities `/players/authorities` (UI status) | Browser (5 min memo) | `getAuthorityStatus` |
 | Card market listings `market_query_by_card` (rental/buy planning) | Browser (live) | `land-production-data.ts` |
 | Land pools `/land/liquidity/landpools` (action planning) | Browser (live) | `land-data.ts` `getLandPools` |

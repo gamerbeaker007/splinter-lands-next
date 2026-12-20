@@ -9,10 +9,7 @@ import {
   getLiveBuildingPlot,
   isFinishedBuilding,
 } from "@/lib/frontend/land-buildings-data";
-import {
-  getPlotConfigureData,
-  getRegionStakedDEC,
-} from "@/lib/frontend/land-production-data";
+import { getPlotConfigureData } from "@/lib/frontend/land-production-data";
 import { formatFixed, formatInt, formatNumber } from "@/lib/formatters";
 import { deedToPlotPlannerData } from "@/lib/frontend/utils/deedToPlotPlanner";
 import {
@@ -32,7 +29,7 @@ import {
   isBuildingUnderConstruction,
   projectWorkOrderPp,
 } from "@/lib/shared/buildings/building-staking-rules";
-import { getDecBalance } from "@/lib/frontend/land-data";
+import { getDecBalance, getRegionDEC } from "@/lib/frontend/land-data";
 import { DeedComplete } from "@/types/deed";
 import {
   cardFoilOptions,
@@ -291,18 +288,16 @@ export default function ConfigurePanel({
   } = useAsyncData(
     `${deed.deed_uid}|${deed.region_number}|${reloadKey}|${buildingRules}|${readBuildingQueue}`,
     async () => {
-      const [plotData, regionData, decBalance, liveBuilding] =
-        await Promise.all([
-          getPlotConfigureData(deed.deed_uid),
-          getRegionStakedDEC().catch(() => null),
-          // A building plot stakes extra DEC from the balance (or SPL refuses).
-          buildingRules
-            ? getDecBalance(username).catch(() => null)
-            : Promise.resolve(null),
-          readBuildingQueue
-            ? getLiveBuildingPlot(deed.plot_id)
-            : Promise.resolve(null),
-        ]);
+      const [plotData, decBalance, liveBuilding] = await Promise.all([
+        getPlotConfigureData(deed.deed_uid),
+        // A building plot stakes extra DEC from the balance (or SPL refuses).
+        buildingRules
+          ? getDecBalance(username).catch(() => null)
+          : Promise.resolve(null),
+        readBuildingQueue
+          ? getLiveBuildingPlot(deed.plot_id)
+          : Promise.resolve(null),
+      ]);
       const hasOtherPlayersOrders =
         liveBuilding?.work_orders.some(
           (order) =>
@@ -314,10 +309,6 @@ export default function ConfigurePanel({
         decBalance,
         liveBuilding,
         hasOtherPlayersOrders,
-        regionDEC:
-          regionData?.regions.find(
-            (r) => r.region_number === deed.region_number
-          ) ?? null,
       };
     },
     { errorMessage: "Failed to load plot" }
@@ -325,7 +316,18 @@ export default function ConfigurePanel({
   const data = loaded?.plotData ?? null;
   const isRentable = loaded?.liveBuilding?.is_rentable ?? false;
   const hasOtherPlayersOrders = loaded?.hasOtherPlayersOrders ?? false;
-  const regionDEC = error ? null : (loaded?.regionDEC ?? null);
+  // The region's DEC (for the shortfall warning) loads on its own, so the
+  // panel never waits on it: one region overview (~1 s, memoised per region,
+  // dropped after a broadcast) instead of the full production overview.
+  const {
+    data: regionDEC = null,
+    loading: regionDECLoading,
+    error: regionDECError,
+  } = useAsyncData(
+    `region-dec|${deed.region_uid}|${reloadKey}`,
+    () => getRegionDEC(deed.region_uid),
+    { errorMessage: "Failed to load the region's DEC" }
+  );
   // The staged edit starts over from every freshly loaded on-chain state.
   const [staged, setStaged] = useDerivedState(data, (d) =>
     d ? initStagedConfig(d, slotCount) : null
@@ -1006,7 +1008,10 @@ export default function ConfigurePanel({
           variant="contained"
           size="small"
           onClick={handleSave}
-          disabled={!hasChanges || busy || stakeIssues.length > 0}
+          // Wait for the region's DEC (~1 s) so a shortfall is warned about.
+          disabled={
+            !hasChanges || busy || regionDECLoading || stakeIssues.length > 0
+          }
         >
           {busy ? "Saving…" : "Save"}
         </Button>
@@ -1032,6 +1037,22 @@ export default function ConfigurePanel({
               <li key={issue}>{issue}</li>
             ))}
           </Box>
+        </Alert>
+      )}
+
+      {hasChanges && regionDECLoading && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ display: "block", mt: 0.75 }}
+        >
+          Loading the region&apos;s DEC to check for a shortfall…
+        </Typography>
+      )}
+
+      {hasChanges && regionDECError && (
+        <Alert severity="info" sx={{ mt: 0.75 }}>
+          Could not check this region&apos;s DEC shortfall: {regionDECError}
         </Alert>
       )}
 

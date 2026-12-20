@@ -12,6 +12,12 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+### Fixed
+
+- Land Manager: opening a plot's configure panel no longer waits on the full production overview (up to a minute for the largest accounts). The region's DEC shortfall check reads only that region and loads alongside the panel.
+- Land Manager: the production overview is read once in the background and shared by Harvest, Production and the alerts for 10 minutes. It is read again after Refresh, after any action, and live for the DEC power plan. Its timeout is now 3 minutes, up from 60 s.
+- Land Manager: opening the settings dialog no longer swaps the whole page for a loading skeleton. Every page now uses the same owned-region list.
+
 ---
 
 ## [v2.2.2] - 2026-12-19
