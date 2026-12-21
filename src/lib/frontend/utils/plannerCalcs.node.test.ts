@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { PlotPlannerData } from "@/types/planner";
 import { RegionTax } from "@/types/regionTax";
 import { TRADE_HUB_FEE } from "@/lib/shared/statics";
-import { calcPlannerProductionInfo, calcProductionInfo } from "./plannerCalcs";
+import {
+  calcCaptureRate,
+  calcPlannerProductionInfo,
+  calcProductionInfo,
+} from "./plannerCalcs";
 
 const plot = (patch: Partial<PlotPlannerData>): PlotPlannerData => ({
   plotRarity: "common",
@@ -20,6 +24,18 @@ const plot = (patch: Partial<PlotPlannerData>): PlotPlannerData => ({
 });
 
 const sell = (amount: number, price: number) => amount * price * TRADE_HUB_FEE;
+
+describe("calcCaptureRate", () => {
+  it("calculates a castle's share of the 10% tax from its production power", () => {
+    // 50,000 PP captures 5/6 of the castle's 2.5% of gross production.
+    expect(calcCaptureRate("CASTLE", 50_000)).toBeCloseTo(0.25 * (5 / 6));
+    expect(calcCaptureRate("CASTLE", 0)).toBe(0);
+  });
+
+  it("keeps the existing keep share", () => {
+    expect(calcCaptureRate("KEEP", 50_000)).toBeCloseTo(0.5 * (10 / 11));
+  });
+});
 
 describe("ore mine projection", () => {
   it("reports total ore without claiming an iron amount or DEC value", () => {

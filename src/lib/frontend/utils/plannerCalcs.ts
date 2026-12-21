@@ -525,7 +525,7 @@ export function calcCaptureRate(
   worksiteType: WorksiteType,
   totalBoostedPP: number
 ): number | null {
-  const alpha = worksiteType === "KEEP" ? 0.5 : 0.2;
+  const alpha = worksiteType === "KEEP" ? 0.5 : 0.25;
   const denom = worksiteType === "KEEP" ? 5_000 : 10_000;
   if (worksiteType !== "KEEP" && worksiteType !== "CASTLE") return null;
   return alpha * (totalBoostedPP / (totalBoostedPP + denom));
