@@ -14,6 +14,14 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v2.4.0] - 2026-12-21
+
+### Added
+
+- Land Manager **Upgrade Calculator** tab: pick one of your buildings and a target level to see every level's construction cost, the blueprints, and every work order down to the worksite resources, less what you hold (read from all your regions, your wallet and the liquidity pool positions past their 30-day lock; editable). Each work order uses your fastest building that can make the item; without one it assumes a rented building at the level's default PP and says so. Collection time comes from your worksites' net production, construction time from the building's own PP, and the overall time is a labelled estimate with a checklist in dependency order.
+
+---
+
 ## [v2.3.2] - 2026-12-21
 
 ### Fixed
