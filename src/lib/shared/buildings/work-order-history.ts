@@ -105,6 +105,18 @@ export interface WorkOrderTimes {
 const hoursBetween = (from: string, to: string) =>
   hoursBetweenMs(Date.parse(from), Date.parse(to));
 
+/**
+ * Finished the moment it was placed: Time Crystals were used and no time
+ * passed from placing to finishing. Not inferable from the claiming tx: any
+ * `place_work_order` on a building also claims its finished orders.
+ */
+export function isInstantWorkOrder(order: SplWorkOrderHistoryEntry): boolean {
+  return (
+    order.time_crystals_used > 0 &&
+    hoursBetween(order.work_order_created_date, order.work_order_end_date) <= 0
+  );
+}
+
 export function workOrderTimes(
   order: SplWorkOrderHistoryEntry
 ): WorkOrderTimes {

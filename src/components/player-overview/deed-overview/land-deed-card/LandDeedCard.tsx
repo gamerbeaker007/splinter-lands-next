@@ -136,6 +136,9 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
       <WorksiteInfo
         worksiteType={worksiteType || "Undeveloped"}
         buildingType={deed.building_type}
+        plotStatus={plotStatus}
+        magicType={magicType}
+        deedType={deedType}
         pos={{ x: "15px", y: "45px", w: "400px" }}
       />
 
@@ -180,8 +183,6 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
       <BoostInfo
         rarity={rarity}
         rarityBoost={deed.stakingDetail?.deed_rarity_boost ?? 0}
-        plotStatus={plotStatus}
-        plotStatusBoost={deed.stakingDetail?.deed_status_token_boost ?? 0}
         runiBoost={deed.stakingDetail?.runi_boost ?? 0}
         redBiomeBoost={deed.stakingDetail?.red_biome_modifier ?? 0}
         blueBiomeBoost={deed.stakingDetail?.blue_biome_modifier ?? 0}

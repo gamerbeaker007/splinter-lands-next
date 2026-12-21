@@ -16,6 +16,7 @@ import {
   type WorkOrderSeenMark,
   workOrderShares,
   workOrderTax,
+  isInstantWorkOrder,
   workOrderTimes,
 } from "@/lib/shared/buildings/work-order-history";
 import {
@@ -424,7 +425,7 @@ function HistoryDetails({
               label={claim.claimer === player ? "You" : claim.claimer}
               color={claim.claimer === player ? "info" : "warning"}
             />
-            {claim.instant && (
+            {isInstantWorkOrder(order) && (
               <Typography variant="caption" color="text.secondary">
                 instantly, on placing (Time Crystals)
               </Typography>

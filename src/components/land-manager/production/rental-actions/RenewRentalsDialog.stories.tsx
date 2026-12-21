@@ -31,7 +31,6 @@ const basePlan: RenewRentalPlan = {
 };
 
 const meta: Meta<typeof RenewRentalsDialog> = {
-  title: "Land Manager/Bulk Operations/RenewRentalsDialog",
   component: RenewRentalsDialog,
   args: {
     busy: false,

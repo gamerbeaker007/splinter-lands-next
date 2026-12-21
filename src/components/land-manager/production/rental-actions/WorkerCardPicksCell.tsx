@@ -1,6 +1,6 @@
 "use client";
 
-import CardTile from "@/components/player-overview/deed-overview/land-deed-card/card/CardTile";
+import CardTile from "@/components/land/card/CardTile";
 import { formatFixed, formatNumber } from "@/lib/formatters";
 import { dec_icon_url } from "@/lib/shared/statics_icon_urls";
 import { WorkerPlanPick } from "@/types/landManager";

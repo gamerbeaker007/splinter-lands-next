@@ -6,7 +6,6 @@ import { SplCardDetails } from "../../../../types/splCardDetails";
 import { LandDeedCard } from "./LandDeedCard";
 
 const meta: Meta<typeof LandDeedCard> = {
-  title: "Components/PlayerOverview/LandDeedCard/LandDeedCard",
   component: LandDeedCard,
 };
 
@@ -25,8 +24,8 @@ const completeDeedFixture1: DeedComplete = {
   territory: "Wild Northeast",
   region_uid: "PR-WNE-92",
   resource_id: 1,
-  resource_symbol: "AURA",
-  magic_type: "",
+  resource_symbol: "SPARKSTONE",
+  magic_type: "fire",
   stats: '{"building_in_box":true}',
   deed_uid: "I-290-39ea52bf105215",
   player: "beaker007",
@@ -35,7 +34,7 @@ const completeDeedFixture1: DeedComplete = {
   lock_days: 3,
   unlock_date: null,
   in_use: true,
-  deed_type: "Plains",
+  deed_type: "Badlands",
   land_stats: '{ "resources": ["grain"] }',
   region_name: "Zilac",
   market_updated_date: null,
@@ -45,8 +44,8 @@ const completeDeedFixture1: DeedComplete = {
   market_listing_status_id: null,
   castle: null,
   keep: null,
-  rarity: "rare",
-  plot_status: "occupied",
+  rarity: "legendary",
+  plot_status: "magical",
   hex_code: "#796703",
   tax_rate: "0.10",
   item_detail_id: 290,
@@ -73,7 +72,7 @@ const completeDeedFixture1: DeedComplete = {
     trx_id: "69a12f5c23f3d1f75b792bee3059b754282c0cdb",
     block_num: 96996856,
     resource_id: 1,
-    token_symbol: "AURA",
+    token_symbol: "SPARKSTONE",
     pp_required: 0,
     hours_to_completion: null,
     elapsed_hours: 1347.956,
@@ -103,7 +102,7 @@ const completeDeedFixture1: DeedComplete = {
     captured_tax_rate: 0,
     time_crystal_value: 1000,
     project_created_date: new Date("2025-06-22T06:16:12.000Z"),
-    worksite_type: "Aura Farm",
+    worksite_type: "Ember Forge",
     max_tax_rate: 0,
     region_uid: "PR-WNE-92",
     hours_since_last_op: 1.979,
@@ -127,7 +126,7 @@ const completeDeedFixture1: DeedComplete = {
     title_boost: 0,
     totem_boost: 0.1,
     deed_status_token_boost: 0,
-    deed_rarity_boost: 0.1,
+    deed_rarity_boost: 1,
     is_energized: true,
     has_labors_luck: true,
     card_abilities_boost: 0.1,
@@ -552,6 +551,7 @@ const cardDetails: SplCardDetails[] = [
   },
 ];
 
+/** Every section filled: magical fire plot, all land boosts, Runi, totem, power core. */
 export const Default: Story = {
   render: () => {
     return (

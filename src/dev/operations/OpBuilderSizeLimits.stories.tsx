@@ -12,7 +12,7 @@ import {
 } from "@mui/material";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect } from "storybook/test";
-import { MAX_ITEM_SIZE_IN_OPERATION } from "../../../types/landManager";
+import { MAX_ITEM_SIZE_IN_OPERATION } from "@/types/landManager";
 import {
   buildAddLiquidityOp,
   buildBuyWithDecOp,
@@ -27,7 +27,7 @@ import {
   buildStakeWorkersOp,
   buildSwapTokensOp,
   buildTaxCollectionOp,
-} from "./opBuilders";
+} from "@/lib/shared/operations/opBuilders";
 
 // Hive consensus limits. Refs hive/libraries/protocol/include/hive/protocol/config.hpp:
 //   HIVE_CUSTOM_OP_DATA_MAX_LENGTH = 8192   (max bytes of a custom_json `json` field)
@@ -337,9 +337,7 @@ function statusChip(ok: boolean) {
   );
 }
 
-const meta: Meta = {
-  title: "Lib/opBuilders/Hive size limits",
-};
+const meta: Meta = {};
 
 export default meta;
 

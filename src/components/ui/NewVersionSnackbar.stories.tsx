@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { NewVersionSnackbarView } from "./NewVersionSnackbar";
 
 const meta: Meta<typeof NewVersionSnackbarView> = {
-  title: "Shared/NewVersionSnackbar",
   component: NewVersionSnackbarView,
   args: {
     open: true,

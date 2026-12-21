@@ -3,7 +3,6 @@ import { SplCardDetails } from "@/types/splCardDetails";
 import { StakedAssets } from "@/types/stakedAssets";
 import { Box, Divider } from "@mui/material";
 import { BiomeBoosts } from "../boosts/BiomeBoost";
-import { DeedStatusBoost } from "../boosts/DeedStatusBoost";
 import { ItemBoosts } from "../boosts/ItemBoost";
 import { RarityBoost } from "../boosts/RarityBoost";
 import { RuniBoost } from "../boosts/RuniBoost";
@@ -11,8 +10,6 @@ import { RuniBoost } from "../boosts/RuniBoost";
 type Props = {
   rarity: string;
   rarityBoost: number;
-  plotStatus: string;
-  plotStatusBoost: number;
   runiBoost: number;
   redBiomeBoost: number;
   blueBiomeBoost: number;
@@ -28,8 +25,6 @@ type Props = {
 export default function BoostInfo({
   rarity,
   rarityBoost,
-  plotStatus,
-  plotStatusBoost,
   runiBoost,
   stakedAssets,
   redBiomeBoost,
@@ -86,7 +81,6 @@ export default function BoostInfo({
         />
 
         <RarityBoost rarity={rarity} boost={rarityBoost ?? 0} />
-        <DeedStatusBoost plotStatus={plotStatus} boost={plotStatusBoost} />
 
         <ItemBoosts items={stakedAssets?.items ?? []} />
 

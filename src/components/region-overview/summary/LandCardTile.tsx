@@ -1,6 +1,6 @@
 "use client";
 
-import SummaryTile from "@/components/ui/region/SummaryTile";
+import SummaryTile from "@/components/region-overview/summary/SummaryTile";
 import { formatCompactNumber } from "@/lib/formatters";
 import {
   bloodline_icon_url,

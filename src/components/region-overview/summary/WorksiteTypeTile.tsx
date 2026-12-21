@@ -1,6 +1,6 @@
 "use client";
 
-import SummaryTile from "@/components/ui/region/SummaryTile";
+import SummaryTile from "@/components/region-overview/summary/SummaryTile";
 import { land_under_construction_icon_url } from "@/lib/shared/statics_icon_urls";
 import {
   worksiteIconMap,

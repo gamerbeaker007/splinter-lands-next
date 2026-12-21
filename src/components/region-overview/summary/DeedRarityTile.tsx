@@ -1,6 +1,6 @@
 "use client";
 
-import SummaryTile from "@/components/ui/region/SummaryTile";
+import SummaryTile from "@/components/region-overview/summary/SummaryTile";
 import {
   land_default_off_icon_url_placeholder,
   land_mythic_icon_url,

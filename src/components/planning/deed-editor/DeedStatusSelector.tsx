@@ -1,12 +1,6 @@
 "use client";
-import { determineDeedResourceBoost } from "@/lib/frontend/utils/plannerCalcs";
 import { land_default_off_icon_url_placeholder } from "@/lib/shared/statics_icon_urls";
-import {
-  PlotRarity,
-  PlotStatus,
-  plotStatusOptions,
-  WorksiteType,
-} from "@/types/planner";
+import { PlotRarity, PlotStatus, plotStatusOptions } from "@/types/planner";
 import {
   Box,
   capitalize,
@@ -24,7 +18,6 @@ import { useEffect, useMemo } from "react";
 export type Props = {
   value: PlotStatus;
   rarity: PlotRarity;
-  worksiteType: WorksiteType;
   onChange: (tier: PlotStatus) => void;
 };
 
@@ -36,12 +29,7 @@ export function isAllowedStatus(
   return status !== "kingdom";
 }
 
-export function PlotStatusSelector({
-  value,
-  onChange,
-  rarity,
-  worksiteType,
-}: Props) {
+export function PlotStatusSelector({ value, onChange, rarity }: Props) {
   // allowed statuses for current rarity
   const allowedOptions = useMemo(
     () => plotStatusOptions.filter((s) => isAllowedStatus(s, rarity)),
@@ -78,8 +66,6 @@ export function PlotStatusSelector({
     );
   };
 
-  const deedResourceBoost = determineDeedResourceBoost(value, worksiteType);
-
   return (
     <Box borderRadius={1}>
       <FormControl size="small" variant="outlined">
@@ -94,8 +80,7 @@ export function PlotStatusSelector({
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                 {renderIcon(v)}
                 <Typography variant="body2" sx={{ flexGrow: 1 }}>
-                  {capitalize(v)}{" "}
-                  {deedResourceBoost > 0 ? `(${deedResourceBoost * 100}%)` : ""}
+                  {capitalize(v)}
                 </Typography>
               </Box>
             );

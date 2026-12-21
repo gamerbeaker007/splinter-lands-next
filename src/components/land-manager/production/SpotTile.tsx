@@ -1,7 +1,7 @@
 "use client";
 
 import { landItemIconUrl } from "@/components/player-overview/deed-overview/land-deed-card/boosts/ItemBoost";
-import CardTile from "@/components/player-overview/deed-overview/land-deed-card/card/CardTile";
+import CardTile from "@/components/land/card/CardTile";
 import { Add as AddIcon, Close as CloseIcon } from "@mui/icons-material";
 import { Box, IconButton, Paper, Tooltip, Typography } from "@mui/material";
 import Image from "next/image";

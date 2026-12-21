@@ -23,7 +23,6 @@ import LandManagerAlertsView, {
 } from "./LandManagerAlertsView";
 
 const meta: Meta<typeof LandManagerAlertsView> = {
-  title: "Land Manager/Components/LandManager/Alerts/LandManagerAlertsView",
   component: LandManagerAlertsView,
 };
 

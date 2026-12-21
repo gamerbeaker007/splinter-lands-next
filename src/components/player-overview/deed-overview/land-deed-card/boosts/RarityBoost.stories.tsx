@@ -2,7 +2,6 @@ import { Meta, StoryObj } from "@storybook/react";
 import { RarityBoost } from "./RarityBoost";
 
 const meta: Meta<typeof RarityBoost> = {
-  title: "Components/PlayerOverview/Boosts/RarityBoost",
   component: RarityBoost,
 };
 

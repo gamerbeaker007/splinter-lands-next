@@ -3,7 +3,7 @@ import { SplCardDetails } from "@/types/splCardDetails";
 import { Card } from "@/types/stakedAssets";
 import { Box, Typography } from "@mui/material";
 import React from "react";
-import CardTile from "../card/CardTile";
+import CardTile from "@/components/land/card/CardTile";
 
 export type RuniBoostProps = {
   cards: Card[];

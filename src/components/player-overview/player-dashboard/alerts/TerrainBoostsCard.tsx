@@ -8,7 +8,7 @@ import {
   land_tract_icon_url,
 } from "@/lib/shared/statics_icon_urls";
 import React from "react";
-import CardTile from "../../deed-overview/land-deed-card/card/CardTile";
+import CardTile from "@/components/land/card/CardTile";
 import { ManageLink } from "../../deed-overview/land-deed-card/link-components/ManageLink";
 
 interface Props {

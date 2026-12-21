@@ -20,6 +20,10 @@ export const globalTypes = {
 
 const preview: Preview = {
   parameters: {
+    // Generic first, then Splinterlands-wide, per page, dev harnesses (main.ts).
+    options: {
+      storySort: { order: ["UI", "Land", "Pages", "Dev"] },
+    },
     controls: {
       matchers: {
         color: /(background|color)$/i,

@@ -1,7 +1,7 @@
 import { CSSSize } from "@/types/cssSize";
 import { Box, Tooltip } from "@mui/material";
 import React from "react";
-import { ProgressBar } from "../progress/ProgressBar";
+import { ProgressBar } from "@/components/ui/progress/ProgressBar";
 
 type Props = {
   resourceIcon: string;

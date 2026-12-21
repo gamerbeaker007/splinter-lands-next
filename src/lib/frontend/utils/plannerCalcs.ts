@@ -24,10 +24,8 @@ import {
   cardFoilOptions,
   CardRarity,
   cardSetModifiers,
-  deedResourceBoostRules,
   PlotPlannerData,
   plotRarityModifiers,
-  PlotStatus,
   resourceWorksiteMap,
   RUNI_FLAT_ADD,
   runiModifiers,
@@ -46,13 +44,6 @@ import {
 } from "@/types/productionInfo";
 import { RegionTax } from "@/types/regionTax";
 
-export function determineDeedResourceBoost(
-  plotStatus: PlotStatus,
-  worksiteType: WorksiteType
-): number {
-  return deedResourceBoostRules[plotStatus]?.includes(worksiteType) ? 1 : 0;
-}
-
 export function calcBoostedPP(
   basePP: number,
   plot: PlotPlannerData,
@@ -66,11 +57,6 @@ export function calcBoostedPP(
 
   const terrainBoostedPP = basePP * (1 + terrainModifier);
 
-  const deedResourceBoost = determineDeedResourceBoost(
-    plot.plotStatus,
-    plot.worksiteType
-  );
-
   const productionBoosts = determineProductionBoost(
     resourceWorksiteMap[plot.worksiteType],
     plot.cardInput
@@ -82,7 +68,6 @@ export function calcBoostedPP(
     titlePct +
     runiPct +
     rarityPct +
-    deedResourceBoost +
     totalBloodlineBoost +
     productionBoosts;
   return terrainBoostedPP * totalBoostedMultiplier;

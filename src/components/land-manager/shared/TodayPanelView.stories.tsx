@@ -9,7 +9,6 @@ import { Meta, StoryObj } from "@storybook/react";
 import TodayPanelView from "./TodayPanelView";
 
 const meta: Meta<typeof TodayPanelView> = {
-  title: "Land Manager/Components/LandManager/Shared/TodayPanelView",
   component: TodayPanelView,
 };
 

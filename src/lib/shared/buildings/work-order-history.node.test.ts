@@ -3,6 +3,7 @@ import {
   advancesSeenMark,
   countUnreadOrders,
   seenMarkOf,
+  isInstantWorkOrder,
   workOrderShares,
   workOrderTax,
   workOrderTimes,
@@ -123,5 +124,30 @@ describe("work order history details", () => {
       unclaimedHours: 13,
       savedHours: 1,
     });
+  });
+});
+
+describe("isInstantWorkOrder", () => {
+  it("is instant with Time Crystals and no time from placing to finishing", () => {
+    expect(isInstantWorkOrder(order)).toBe(true);
+  });
+
+  it("is not instant without Time Crystals", () => {
+    expect(
+      isInstantWorkOrder({
+        ...order,
+        time_crystals_used: 0,
+        time_crystal_pp_spent: 0,
+      })
+    ).toBe(false);
+  });
+
+  it("is not instant when Time Crystals only sped it up", () => {
+    expect(
+      isInstantWorkOrder({
+        ...order,
+        work_order_end_date: "2026-12-07T09:22:00.000Z",
+      })
+    ).toBe(false);
   });
 });

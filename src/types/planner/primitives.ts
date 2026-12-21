@@ -459,12 +459,6 @@ export function isPlannerWorksiteAllowed(
   return !terrains || terrains.includes(deedType);
 }
 
-export const deedResourceBoostRules: Partial<
-  Record<PlotStatus, WorksiteType[]>
-> = {
-  occupied: ["Shard Mine"],
-};
-
 /** Maps WorksiteType to the Hive custom_json op name used for construction. */
 export const worksiteConstructionOpName: Partial<Record<WorksiteType, string>> =
   {

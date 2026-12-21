@@ -1,6 +1,6 @@
 "use client";
 
-import PageNavTabs from "@/components/nav-tabs/PageNavTabs";
+import PageNavTabs from "@/components/ui/nav-tabs/PageNavTabs";
 import PlayerInput from "@/components/player-overview/PlayerInput";
 import { CardFilterProvider } from "@/lib/frontend/context/CardFilterContext";
 import {

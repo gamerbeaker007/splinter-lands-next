@@ -2,7 +2,6 @@ import { Meta, StoryObj } from "@storybook/react";
 import { ItemBoosts } from "./ItemBoost";
 
 const meta: Meta<typeof ItemBoosts> = {
-  title: "Components/PlayerOverview/Boosts/ItemBoosts",
   component: ItemBoosts,
 };
 

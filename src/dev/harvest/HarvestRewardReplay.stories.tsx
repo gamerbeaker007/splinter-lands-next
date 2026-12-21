@@ -16,9 +16,7 @@ const fragment: HarvestReward = {
 };
 const onHarvest = fn();
 
-const meta: Meta = {
-  title: "HarvestAnimation/RewardReplay",
-};
+const meta: Meta = {};
 export default meta;
 type Story = StoryObj;
 

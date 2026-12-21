@@ -1,4 +1,5 @@
 import { Resource } from "@/constants/resource/resource";
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import {
   bloodline_icon_url,
   dec_stake_discount_icon_url,
@@ -94,7 +95,10 @@ export const LandBoosts: React.FC<Props> = ({
             >
               <Box display={"flex"} flexDirection={"column"}>
                 <Image
-                  src={bountifulResourceIconMap[resource] ?? ""}
+                  src={
+                    bountifulResourceIconMap[resource] ??
+                    resourceIconUrl(resource)
+                  }
                   alt={resource}
                   width={iconSize}
                   height={iconSize}

@@ -22,7 +22,6 @@ import { getWorksiteLink } from "@/lib/utils/deedUtil";
 import { DeedComplete } from "@/types/deed";
 import { MakeHarvestableStrategy } from "@/types/landManager";
 import {
-  deedResourceBoostRules,
   resourceWorksiteMap,
   worksiteConstructionOpName,
   worksiteIconMap,
@@ -83,7 +82,6 @@ function formatDuration(ms: number): string {
 interface WorksiteButtonProps {
   worksite: WorksiteType;
   isBeingBuilt: boolean;
-  hasBonus: boolean;
   disabled: boolean;
   /** Why the option is unavailable right now — shown instead of the plain name. */
   disabledReason?: string;
@@ -97,7 +95,6 @@ interface WorksiteButtonProps {
 function WorksiteButton({
   worksite,
   isBeingBuilt,
-  hasBonus,
   disabled,
   disabledReason,
   loading,
@@ -113,9 +110,7 @@ function WorksiteButton({
           ? `${worksite} — ${loadingLabel ?? "Working…"}`
           : disabled && disabledReason
             ? `${worksite} — ${disabledReason}`
-            : hasBonus
-              ? `${worksite} — +100% bonus production`
-              : worksite
+            : worksite
       }
     >
       {/* span wrapper required so Tooltip works on disabled button */}
@@ -128,7 +123,6 @@ function WorksiteButton({
           sx={{
             p: 0.25,
             minWidth: 0,
-            borderColor: hasBonus && !isBeingBuilt ? "success.main" : undefined,
             bgcolor: isBeingBuilt ? "warning.dark" : undefined,
             // Make the disabled state unmistakably greyed out — except while
             // this button's own action runs, where the spinner must stay legible.
@@ -174,31 +168,6 @@ function WorksiteButton({
                   }}
                 >
                   <CircularProgress size={18} sx={{ color: "common.white" }} />
-                </Box>
-              )}
-              {/* +100% bonus chip overlaid inside image, bottom-right */}
-              {hasBonus && !loading && (
-                <Box
-                  sx={{
-                    position: "absolute",
-                    bottom: 2,
-                    right: 2,
-                    bgcolor: "success.main",
-                    borderRadius: 0.5,
-                    px: 0.4,
-                    lineHeight: 1.4,
-                  }}
-                >
-                  <Typography
-                    sx={{
-                      fontSize: "0.45rem",
-                      color: "white",
-                      fontWeight: 700,
-                      lineHeight: 1.4,
-                    }}
-                  >
-                    +100%
-                  </Typography>
                 </Box>
               )}
             </Box>
@@ -288,14 +257,6 @@ export default function WorksitePlotCard({
     }
     return { constructionPct: 0, constructionRemaining: "" };
   }, [isConstruction, deed.worksiteDetail, now]);
-
-  // Worksites that get a production bonus for this plot's status
-  const boostWorksites: WorksiteType[] = useMemo(() => {
-    const rules = deedResourceBoostRules as Partial<
-      Record<string, WorksiteType[]>
-    >;
-    return rules[deed.plot_status ?? ""] ?? [];
-  }, [deed.plot_status]);
 
   // Only *statically* impossible worksites are hidden (wrong deed type). Options
   // blocked by the current state stay visible but disabled, with a reason — so
@@ -593,7 +554,6 @@ export default function WorksitePlotCard({
                     isBeingBuilt={
                       isConstruction && buildingWorksite === worksite
                     }
-                    hasBonus={boostWorksites.includes(worksite)}
                     disabled={action.busy || !check.eligible}
                     disabledReason={
                       action.busy ? "An action is running…" : check.reason

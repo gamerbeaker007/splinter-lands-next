@@ -4,7 +4,6 @@ import { useState } from "react";
 import GlowingTab from "./GlowingTab";
 
 const meta: Meta<typeof GlowingTab> = {
-  title: "Components/UI/Tabs",
   component: GlowingTab,
 };
 

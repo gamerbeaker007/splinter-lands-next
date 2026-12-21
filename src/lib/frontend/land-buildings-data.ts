@@ -454,11 +454,6 @@ export async function getWorkOrderHistory(
 export interface WorkOrderClaim {
   /** Who signed the claiming tx. */
   claimer: string;
-  /**
-   * Finished at once with Time Crystals and claimed in the placing tx
-   * (`place_work_order`), not by a separate claim.
-   */
-  instant: boolean;
 }
 
 /**
@@ -479,7 +474,6 @@ export async function getWorkOrderClaims(
           trxId,
           {
             claimer: outcome.signer,
-            instant: outcome.result.op === "place_work_order",
           },
         ] as const;
       })

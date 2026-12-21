@@ -37,7 +37,6 @@ function WorkerBatchSizeSettingsStory() {
 }
 
 const meta: Meta<typeof WorkerBatchSizeSettingsStory> = {
-  title: "Land Manager/Production/Worker Batch Size",
   component: WorkerBatchSizeSettingsStory,
 };
 
