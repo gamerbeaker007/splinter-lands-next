@@ -24,7 +24,6 @@ import { useState } from "react";
 import HarvestRewardReveal from "./HarvestRewardReveal";
 
 const meta: Meta<typeof HarvestRewardReveal> = {
-  title: "Land Manager/Components/LandManager/Harvest/HarvestRewardReveal",
   component: HarvestRewardReveal,
   args: { open: true, onClose: () => {} },
 };

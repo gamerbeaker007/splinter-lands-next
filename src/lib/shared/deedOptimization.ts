@@ -14,7 +14,6 @@ import {
 } from "@/lib/shared/statics";
 import { DeedComplete } from "@/types/deed";
 import {
-  deedResourceBoostRules,
   isPlannerWorksiteAllowed,
   plannerWorksiteTypeOptions,
   resourceWorksiteMap,
@@ -38,10 +37,10 @@ import { ResourceWithDEC } from "@/types/productionInfo";
  *    plot's food discounts (those come from the cards, not the worksite).
  *
  * Harvest PP of another worksite: the boosts that belong to the current
- * worksite are taken off (the deed status boost, e.g. occupied + Shard Mine,
- * and the card abilities boost, which is resource specific), then the deed
- * status boost the other worksite gets on this plot is added. Every other
- * boost (rarity, title, totem, runi, terrain, bloodlines) stays.
+ * worksite are taken off (any deed status boost SPL still reports, and the
+ * card abilities boost, which is resource specific). No worksite gets a deed
+ * status boost any more (Land 2.0). Every other boost (rarity, title, totem,
+ * runi, terrain, bloodlines) stays.
  *
  * Keeps and castles are left out.
  */
@@ -175,10 +174,6 @@ export function allowedWorksites(
     : [currentWorksite, ...allowed];
 }
 
-function statusBoost(plotStatus: string, worksite: WorksiteType): number {
-  return deedResourceBoostRules[plotStatus]?.includes(worksite) ? 1 : 0;
-}
-
 /** Optimisation of one deed; null for a plot without a (non-fort) worksite. */
 export function optimizeDeed(
   deed: DeedComplete,
@@ -196,11 +191,9 @@ export function optimizeDeed(
   const st = deed.stakingDetail;
   const basePP = st?.total_base_pp_after_cap ?? 0;
   const harvestPP = st?.total_harvest_pp ?? 0;
-  const terrainPP = basePP + (st?.total_terrain_boost_pp ?? 0);
   const currentStatusPP = st?.total_deed_status_token_boost_pp ?? 0;
   const abilityPP = st?.total_card_abilities_boost_pp ?? 0;
   const neutralPP = Math.max(0, harvestPP - currentStatusPP - abilityPP);
-  const plotStatus = deed.plot_status?.toLowerCase() ?? "";
   const currentResource = optionResource(currentWorksite);
   const grainDiscount = st?.grain_food_discount ?? 0;
   const liteDiscount = st?.lite_food_discount ?? 0;
@@ -215,7 +208,6 @@ export function optimizeDeed(
     const pp = isCurrent
       ? harvestPP
       : neutralPP +
-        statusBoost(plotStatus, worksite) * terrainPP +
         // Card abilities boost one resource: the current one.
         (resource === currentResource ? abilityPP : 0);
 

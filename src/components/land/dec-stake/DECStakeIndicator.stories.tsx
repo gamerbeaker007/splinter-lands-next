@@ -3,7 +3,6 @@ import type { Meta, StoryObj } from "@storybook/react";
 import DecStakeIndicator from "./DECStakeIndicator";
 
 const meta: Meta<typeof DecStakeIndicator> = {
-  title: "Components/Region/DecStakeIndicator",
   component: DecStakeIndicator,
 };
 

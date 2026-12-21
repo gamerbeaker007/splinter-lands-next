@@ -3,7 +3,7 @@ import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Page } from "@/types/Page";
 import { Box, Grid } from "@mui/material";
-import NavTabs from "@/components/nav-tabs/NavTabs";
+import NavTabs from "@/components/ui/nav-tabs/NavTabs";
 
 const basic: Article[] = [
   {

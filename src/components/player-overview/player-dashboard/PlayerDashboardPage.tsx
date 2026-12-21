@@ -4,7 +4,7 @@ import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { InfoCreatableItem } from "@/components/player-overview/player-dashboard/InfoItemWithCraftable";
 import { ResourceOverviewCard } from "@/components/player-overview/player-dashboard/ResourceOverviewCard";
 import BoostTile from "@/components/region-overview/summary/BoostTile";
-import DecStakeIndicator from "@/components/region-overview/summary/DECStakeIndicator";
+import DecStakeIndicator from "@/components/land/dec-stake/DECStakeIndicator";
 import DeedRarityTile from "@/components/region-overview/summary/DeedRarityTile";
 import DeedStats from "@/components/region-overview/summary/DeedStats";
 import DeedStatusTile from "@/components/region-overview/summary/DeedStatusTile";

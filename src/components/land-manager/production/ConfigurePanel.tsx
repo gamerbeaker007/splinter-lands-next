@@ -15,7 +15,6 @@ import { deedToPlotPlannerData } from "@/lib/frontend/utils/deedToPlotPlanner";
 import {
   calcStakedDecNeeded,
   determineBloodlineBoost,
-  determineDeedResourceBoost,
   determineProductionBoost,
 } from "@/lib/frontend/utils/plannerCalcs";
 import { CalculationUnavailableError } from "@/lib/shared/costCalc";
@@ -625,7 +624,6 @@ export default function ConfigurePanel({
   const calcPlannerTotalBoost = (
     cardInput: SlotInput[],
     plotRarity: keyof typeof plotRarityModifiers,
-    plotStatus: typeof currentPlotPlannerData.plotStatus,
     worksiteType: typeof currentPlotPlannerData.worksiteType,
     title: keyof typeof titleModifiers,
     totem: keyof typeof totemModifiers,
@@ -635,10 +633,6 @@ export default function ConfigurePanel({
       resourceWorksiteMap[worksiteType],
       cardInput
     );
-    const deedResourceBoost = determineDeedResourceBoost(
-      plotStatus,
-      worksiteType
-    );
     const bloodlineBoost =
       determineBloodlineBoost(cardInput).totalBloodlineBoost;
     return (
@@ -646,7 +640,6 @@ export default function ConfigurePanel({
       titleModifiers[title] +
       totemModifiers[totem] +
       runiModifiers[runi] +
-      deedResourceBoost +
       productionBoost +
       bloodlineBoost
     );
@@ -655,7 +648,6 @@ export default function ConfigurePanel({
   const currentTotalBoost = calcPlannerTotalBoost(
     currentPlotPlannerData.cardInput,
     currentPlotPlannerData.plotRarity,
-    currentPlotPlannerData.plotStatus,
     currentPlotPlannerData.worksiteType,
     currentPlotPlannerData.title,
     currentPlotPlannerData.totem,
@@ -664,7 +656,6 @@ export default function ConfigurePanel({
   const nextTotalBoost = calcPlannerTotalBoost(
     nextPlotPlannerData.cardInput,
     nextPlotPlannerData.plotRarity,
-    nextPlotPlannerData.plotStatus,
     nextPlotPlannerData.worksiteType,
     nextPlotPlannerData.title,
     nextPlotPlannerData.totem,

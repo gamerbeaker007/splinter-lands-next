@@ -1,6 +1,6 @@
 "use client";
 
-import SummaryTile from "@/components/ui/region/SummaryTile";
+import SummaryTile from "@/components/region-overview/summary/SummaryTile";
 import {
   alteration_icon_url,
   fortune_seeker_icon_url,

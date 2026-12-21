@@ -11,7 +11,7 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { Box, Button, Typography } from "@mui/material";
 import { useState } from "react";
-import CardTile from "../card/CardTile";
+import CardTile from "@/components/land/card/CardTile";
 
 export type Props = {
   stakedAssets: StakedAssets;

@@ -55,7 +55,6 @@ export function PlannerControls({
       <PlotStatusSelector
         value={value.plotStatus}
         rarity={value.plotRarity}
-        worksiteType={value.worksiteType}
         onChange={(e) => onPlotStatusChange(e as PlotStatus)}
       />
 

@@ -1,6 +1,6 @@
 "use client";
 
-import PageNavTabs from "@/components/nav-tabs/PageNavTabs";
+import PageNavTabs from "@/components/ui/nav-tabs/PageNavTabs";
 import { usePageTitle } from "@/lib/frontend/context/PageTitleContext";
 import { Box, Container } from "@mui/material";
 import { ReactNode, Suspense } from "react";

@@ -16,7 +16,6 @@ import { useState } from "react";
 // prices. Nothing here broadcasts — Confirm just closes the dialog.
 
 const meta: Meta = {
-  title: "Land Manager/Action Plan Dialog",
   parameters: { layout: "padded" },
 };
 

@@ -8,9 +8,7 @@ import PlayerFilter from "./PlayerFilter";
 import ResetFiltersButton from "./reset-filters/ResetFiltersButton";
 import Sorting from "./Sorting";
 
-const meta: Meta = {
-  title: "Components/Filter/Drawer Overview",
-};
+const meta: Meta = {};
 
 export default meta;
 

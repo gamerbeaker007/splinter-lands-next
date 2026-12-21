@@ -9,7 +9,6 @@ import type { Meta, StoryObj } from "@storybook/react";
 import SummaryTile from "./SummaryTile";
 
 const meta: Meta<typeof SummaryTile> = {
-  title: "Components/Region/SummaryTile",
   component: SummaryTile,
 };
 

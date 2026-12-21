@@ -1,6 +1,6 @@
 "use client";
 
-import SummaryTile from "@/components/ui/region/SummaryTile";
+import SummaryTile from "@/components/region-overview/summary/SummaryTile";
 import {
   building_in_box_icon_url,
   unstable_totem_icon_url,

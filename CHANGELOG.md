@@ -14,6 +14,22 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v2.3.1] - 2026-12-21
+
+### Changed
+
+- Player overview deed card: smaller worksite/building icon with its name on hover. Below it, small icons for the plot status, the magic element (magical plots) and the plot affinity's food and stone, each named on hover. The plot status boost (always 0% in Land 2.0) is no longer shown.
+
+### Fixed
+
+- Player overview deed card: the production boost icon shows for magical resources too.
+
+### Removed
+
+- Deed status production boosts (Land 2.0): a Shard Mine on an occupied plot no longer gets +100%, and Research Hut / Aura Lab no longer get a bonus on magical or occupied plots. Removed from the planner (status selector and production), the Land Manager configure panel and worksite buttons, and Deed Optimizations.
+
+---
+
 ## [v2.3.0] - 2026-12-20
 
 ### Added

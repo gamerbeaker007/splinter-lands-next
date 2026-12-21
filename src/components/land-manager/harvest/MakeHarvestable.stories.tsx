@@ -646,7 +646,6 @@ function MakeHarvestablePlayground() {
 // ── Story export ──────────────────────────────────────────────────────────────
 
 const meta: Meta = {
-  title: "Land Manager/Make Harvestable Dry Run",
   parameters: { layout: "fullscreen" },
 };
 

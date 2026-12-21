@@ -16,7 +16,7 @@ import { Alert, Button, Chip, Stack, Typography } from "@mui/material";
 import type { Meta, StoryObj } from "@storybook/react";
 import { useEffect, useMemo, useState } from "react";
 import { expect, waitFor, within } from "storybook/test";
-import HarvestRewardReveal from "./HarvestRewardReveal";
+import HarvestRewardReveal from "@/components/land-manager/harvest/HarvestRewardReveal";
 
 // ── the production run ────────────────────────────────────────────────────────
 //
@@ -172,7 +172,6 @@ function ProductionReplay({ batch, mode, speed }: ReplayProps) {
 // ── stories ───────────────────────────────────────────────────────────────────
 
 const meta: Meta<typeof ProductionReplay> = {
-  title: "HarvestAnimation/ProductionRegression",
   component: ProductionReplay,
   args: { batch: "production", speed: 1 },
   argTypes: {

@@ -9,7 +9,7 @@ import {
   Tabs,
   useMediaQuery,
 } from "@mui/material";
-import GlowingTab from "../ui/GlowingTab";
+import GlowingTab from "@/components/ui/GlowingTab";
 
 type NavTabsProps = {
   pages: Page[];

@@ -12,9 +12,7 @@ import { TerrainBoostsCard } from "./TerrainBoostsCard";
 import { TooMuchPPAlerts } from "./TooMuchPPAlerts";
 import { UnassignedStakeItemsAlert } from "./UnassignedStakeItemsAlert";
 
-const meta: Meta = {
-  title: "Components/PlayerOverview/PlayerDashboard/Alerts",
-};
+const meta: Meta = {};
 
 export default meta;
 

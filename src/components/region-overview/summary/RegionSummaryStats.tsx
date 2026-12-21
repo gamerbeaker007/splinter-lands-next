@@ -1,5 +1,5 @@
 import DecInfoTooltip from "@/components/region-overview/summary/DecIInfoToolTip";
-import DecStakeIndicator from "@/components/region-overview/summary/DECStakeIndicator";
+import DecStakeIndicator from "@/components/land/dec-stake/DECStakeIndicator";
 import { formatCompactNumber } from "@/lib/formatters";
 import { Box, Typography, useMediaQuery, useTheme } from "@mui/material";
 import Paper from "@mui/material/Paper";

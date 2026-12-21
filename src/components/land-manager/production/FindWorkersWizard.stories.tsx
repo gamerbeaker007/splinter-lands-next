@@ -494,7 +494,6 @@ function FindWorkersWizardStory({
 }
 
 const meta: Meta<typeof FindWorkersWizardStory> = {
-  title: "Land Manager/Production/Find Workers Wizard",
   component: FindWorkersWizardStory,
   parameters: { layout: "fullscreen" },
   argTypes: {

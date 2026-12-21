@@ -1,7 +1,7 @@
 "use client";
 
 import LandFilterDrawer from "@/components/filter/LandFilterDrawer";
-import PageNavTabs from "@/components/nav-tabs/PageNavTabs";
+import PageNavTabs from "@/components/ui/nav-tabs/PageNavTabs";
 import { FilterProvider } from "@/lib/frontend/context/FilterContext";
 import { usePageTitle } from "@/lib/frontend/context/PageTitleContext";
 import { Container, Box } from "@mui/material";

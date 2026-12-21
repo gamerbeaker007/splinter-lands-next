@@ -3,7 +3,6 @@ import { Meta, StoryObj } from "@storybook/react";
 import { BiomeBoosts } from "./BiomeBoost";
 
 const meta: Meta<typeof BiomeBoosts> = {
-  title: "Components/PlayerOverview/DeedOverview/BiomeBoosts",
   component: BiomeBoosts,
 };
 

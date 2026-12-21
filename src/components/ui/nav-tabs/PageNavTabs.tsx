@@ -9,7 +9,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { usePathname, useRouter } from "next/navigation";
-import GlowingTab from "../ui/GlowingTab";
+import GlowingTab from "@/components/ui/GlowingTab";
 
 type PageNavItem = {
   key: string;
