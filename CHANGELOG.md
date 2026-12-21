@@ -14,6 +14,14 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v2.3.2] - 2026-12-21
+
+### Fixed
+
+- Land Manager work order history: an order claimed by another player placing an order on the same building was shown as "instantly, on placing (Time Crystals)". Only orders that used Time Crystals and finished the moment they were placed are shown as instant now.
+
+---
+
 ## [v2.3.1] - 2026-12-21
 
 ### Changed

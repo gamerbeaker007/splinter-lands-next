@@ -188,8 +188,9 @@ export interface SplWorkOrderHistoryEntry {
   work_order_claim_date: string;
   /**
    * The claiming tx: `claim_work_orders` (by the player, or the building
-   * owner settling renters' orders) or `place_work_order` (finished
-   * instantly with Time Crystals and claimed right away).
+   * owner settling renters' orders) or `place_work_order` (any player placing
+   * an order on the building claims its finished orders; the order itself
+   * only when it finished instantly with Time Crystals).
    */
   claim_trx_id: string;
 }
