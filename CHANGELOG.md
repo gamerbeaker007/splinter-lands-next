@@ -12,6 +12,17 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.4.1] - 2026-12-21
+
+### Added
+
+- Land Manager – Upgrade Calculator: when several of your buildings can make an item, the plan now shows all of them. Choose "Split over all capable" (default, the work is divided so the buildings finish at about the same time) or "One building per item" (the one with the most PP/h), and overrule either one per item by picking a single building. The dropdown shows the food, stone and magic resource each building needs, and work order inputs are shown as icons (name on hover).
+- Deed overview: building plots show their building level as a Roman numeral in the bottom-right corner of the card.
+
+### Fixed
+
+- Land Manager – Upgrade Calculator: work orders now use the building's food discount, and the inputs are listed per building, so you can see which building needs which food.
+
 ---
 
 ## [v2.4.0] - 2026-12-21

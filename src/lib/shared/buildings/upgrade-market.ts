@@ -4,7 +4,10 @@ import {
   type AffinityId,
 } from "@/lib/shared/buildings/building-data";
 import type { MarketProducer } from "@/lib/shared/buildings/upgrade-plan";
-import { hoursBetweenMs } from "@/lib/shared/buildings/work-order-estimate";
+import {
+  hoursBetweenMs,
+  workOrderFoodDiscount,
+} from "@/lib/shared/buildings/work-order-estimate";
 import type { SplBuildingCandidate } from "@/types/spl/buildingWorkOrders";
 
 /**
@@ -78,6 +81,7 @@ export function marketProducerOf(
     affinity: affinityOfTerrain(candidate.biome)?.id ?? fallbackAffinity,
     ppPerHour: candidate.building_work_order_pp,
     ppDiscount: candidate.work_order_pp_discount,
+    foodDiscount: workOrderFoodDiscount(candidate),
     rentPercent: candidateRent(candidate, player),
     waitHours: Number.isFinite(startMs) ? hoursBetweenMs(nowMs, startMs) : 0,
   };

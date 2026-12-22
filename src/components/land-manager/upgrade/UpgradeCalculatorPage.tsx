@@ -24,6 +24,7 @@ import {
   UpgradePlanError,
   type UpgradePlan,
   type UpgradePlanInput,
+  type ProducerAssignment,
   type MarketProducer,
   type UpgradeProducer,
 } from "@/lib/shared/buildings/upgrade-plan";
@@ -86,6 +87,7 @@ function toProducer(
     affinity: affinity.id,
     ppPerHour: row.ppPerHour,
     ppDiscount: row.ppDiscount,
+    foodDiscount: row.foodDiscount ?? 0,
     specializations: row.specializations.map((s) => names[s] ?? s),
   };
 }
@@ -219,7 +221,7 @@ async function searchMarketRounds(
     const next = result.plan.steps
       .filter(
         (step) =>
-          step.producer.kind === "default" &&
+          step.parts.some((part) => part.producer.kind === "default") &&
           symbolOf.has(step.item) &&
           !(step.item in byItem)
       )
@@ -303,6 +305,11 @@ export default function UpgradeCalculatorPage({
   const [targetLevel, setTargetLevel] = useState<number | null>(null);
   const [overrides, setOverrides] = useState<Record<string, number>>({});
   const [ppOverrides, setPpOverrides] = useState<Record<string, number>>({});
+  /** Which of the player's own buildings make each item. */
+  const [assignment, setAssignment] = useState<ProducerAssignment>({
+    mode: "split",
+    picks: {},
+  });
   const [rateOverrides, setRateOverrides] = useState<Record<string, number>>(
     {}
   );
@@ -369,6 +376,7 @@ export default function UpgradeCalculatorPage({
             selected.ppPerHour > 0 ? selected.ppPerHour : null,
           inventory,
           producers,
+          assignment,
           ratesPerHour,
         }
       : null;
@@ -377,14 +385,16 @@ export default function UpgradeCalculatorPage({
   const needsMarket =
     !!basePlan &&
     "plan" in basePlan &&
-    basePlan.plan.steps.some((step) => step.producer.kind === "default");
+    basePlan.plan.steps.some((step) =>
+      step.parts.some((part) => part.producer.kind === "default")
+    );
   const picksKey = Object.entries(marketPicks)
     .map(([item, plot]) => `${item}=${plot}`)
     .join(",");
   const marketFreshRef = useRef(false);
   const market = useAsyncData(
     username && planInput && needsMarket
-      ? `upgrade-market|${username}|${plotId}|${target}|${data?.readAt}|${JSON.stringify(overrides)}|${preference}|${picksKey}|${refreshKey}`
+      ? `upgrade-market|${username}|${plotId}|${target}|${data?.readAt}|${JSON.stringify(overrides)}|${JSON.stringify(assignment)}|${preference}|${picksKey}|${refreshKey}`
       : null,
     async () => {
       const fresh = marketFreshRef.current;
@@ -422,7 +432,9 @@ export default function UpgradeCalculatorPage({
   const rented = new Set(
     result && "plan" in result
       ? result.plan.steps
-          .filter((step) => step.producer.kind !== "owned")
+          .filter((step) =>
+            step.parts.some((part) => part.producer.kind !== "owned")
+          )
           .map((step) => step.item)
       : []
   );
@@ -661,6 +673,8 @@ export default function UpgradeCalculatorPage({
                 </>
               )
             }
+            assignment={assignment}
+            onAssignment={setAssignment}
             onPpOverride={setOverride(setPpOverrides)}
             onRateOverride={setOverride(setRateOverrides)}
             overrideCount={overrideCount}

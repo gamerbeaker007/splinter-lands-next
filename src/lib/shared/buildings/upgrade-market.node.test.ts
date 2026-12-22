@@ -30,6 +30,7 @@ const candidate = (
   queued_orders: 0,
   max_queue_size: 5,
   work_order_pp_discount: 0.05,
+  grain_food_discount: -0.1,
   duration_hours: 4,
   expected_start_date: at(1),
   expected_end_date: at(5),
@@ -93,6 +94,7 @@ describe("marketProducerOf", () => {
       affinity: "earth",
       ppPerHour: 5_000,
       ppDiscount: 0.05,
+      foodDiscount: -0.1,
       rentPercent: 0.1,
       waitHours: 1,
     });

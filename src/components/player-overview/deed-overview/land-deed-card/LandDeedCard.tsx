@@ -3,13 +3,17 @@ import { CaptureRateOutput } from "@/components/player-overview/deed-overview/la
 import { PlanningLink } from "@/components/player-overview/deed-overview/land-deed-card/link-components/PlanningLink";
 import { Resource } from "@/constants/resource/resource";
 import { getDeedWorksiteType } from "@/lib/filters";
-import { buildingRulesApply } from "@/lib/shared/buildings/building-staking-rules";
+import {
+  buildingRulesApply,
+  isBuildingUnderConstruction,
+} from "@/lib/shared/buildings/building-staking-rules";
 import { land_under_construction_icon_url } from "@/lib/shared/statics_icon_urls";
 import { getDeedImg } from "@/lib/utils/deedUtil";
 import { DeedComplete } from "@/types/deed";
 import { SplCardDetails } from "@/types/splCardDetails";
 import { Box, Stack } from "@mui/material";
 import BoostInfo from "./info-sections/BoostsInfo";
+import { BuildingLevel } from "./info-sections/BuildingLevel";
 import { CardInfo } from "./info-sections/CardInfo";
 import { ConsumeProduceInfo } from "./info-sections/ConsumeProduceInfo";
 import { DECInfo } from "./info-sections/DECInfo";
@@ -57,6 +61,7 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
 
   const isConstruction = deed.worksiteDetail?.is_construction ?? false;
   const isBuilding = buildingRulesApply(deed);
+  const buildingLevel = deed.buildingDetail?.building_level;
 
   const resourceIcon = isConstruction
     ? land_under_construction_icon_url
@@ -200,6 +205,13 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
         cardDetails={cardDetails}
         pos={{ x: "15px", y: "290px", w: "465px" }}
       />
+
+      {isBuilding && !!buildingLevel && (
+        <BuildingLevel
+          level={buildingLevel}
+          underConstruction={isBuildingUnderConstruction(deed)}
+        />
+      )}
 
       {!isBuilding && (
         <>

@@ -6,13 +6,16 @@ import {
   type ResourceAmounts,
 } from "@/lib/shared/buildings/building-catalog";
 import {
+  affinities,
   splSymbolNames,
   type AffinityId,
   type BuildingId,
 } from "@/lib/shared/buildings/building-data";
 import { getFlowSource } from "@/lib/shared/buildings/production-flow";
 import {
+  roundQty,
   WORK_ORDER_MAX_QTY,
+  WORK_ORDER_MIN_QTY,
   workOrderInput,
   workOrderQtyForNet,
 } from "@/lib/shared/buildings/work-order-estimate";
@@ -43,6 +46,8 @@ export interface UpgradeProducer {
   ppPerHour: number;
   /** Fraction off an order's PP at its level (0.1 = 10%). */
   ppDiscount: number;
+  /** Share its workers eat more or less (-0.1 = 10% less), as SPL applies it. */
+  foodDiscount: number;
   /** Outputs it is restricted to (display names); empty = unrestricted. */
   specializations: string[];
 }
@@ -60,10 +65,29 @@ export interface MarketProducer {
   affinity: AffinityId;
   ppPerHour: number;
   ppDiscount: number;
+  /** Share its workers eat more or less (-0.1 = 10% less), as SPL applies it. */
+  foodDiscount: number;
   /** Fraction of the output the owner keeps (0.05 = 5%); 0 on your own. */
   rentPercent: number;
   /** Hours until its queue reaches a new order (SPL's expected start). */
   waitHours: number;
+}
+
+/**
+ * Which of the player's capable buildings make an item. `split`: divided over
+ * all of them so they finish together. `single`: all on the one
+ * with the most PP, which usually takes longer than a split.
+ */
+export type AssignmentMode = "split" | "single";
+
+export interface ProducerAssignment {
+  /** Applies to every item without a pick. */
+  mode: AssignmentMode;
+  /**
+   * Item (display name) → key of the one building that makes all of it. A
+   * building that can't make the item is ignored.
+   */
+  picks: Record<string, string>;
 }
 
 export interface UpgradePlanInput {
@@ -82,6 +106,8 @@ export interface UpgradePlanInput {
   inventory: Record<string, number>;
   /** The player's buildings that can take work orders. */
   producers: UpgradeProducer[];
+  /** Default: `single` without picks. */
+  assignment?: ProducerAssignment;
   /**
    * Net production per hour of each worksite resource (produced minus what
    * the worksites consume); null when the deed data could not be read.
@@ -122,6 +148,8 @@ export interface StepProducer {
   basePpPerHour: number;
   ppOverridden: boolean;
   ppDiscount: number;
+  /** Share its workers eat more or less (-0.1 = 10% less), as SPL applies it. */
+  foodDiscount: number;
   /**
    * `owned`: the player's own building. `market`: a building found on the
    * market (rented). `default`: none found, so a rented one is assumed at the
@@ -134,6 +162,36 @@ export interface StepProducer {
   waitHours: number;
 }
 
+/** One of the player's buildings that can make an item. */
+export interface StepOption extends StepProducer {
+  /**
+   * What the choice of building decides or asks for: its food, then the
+   * affinity stone and magic resource in its recipe (display names).
+   */
+  needs: string[];
+}
+
+/** The share of a step one building makes. */
+export interface CraftPart {
+  producer: StepProducer;
+  /** What this building has to leave the player with. */
+  quantity: number;
+  /**
+   * What to order so `quantity` is left after the kingdom tax and, on a
+   * rented building, the rent.
+   */
+  orderQuantity: number;
+  /** Inputs for `orderQuantity`, food included (the building's own affinity). */
+  inputs: ResourceAmounts;
+  /** Work orders needed (SPL takes at most `WORK_ORDER_MAX_QTY` per order). */
+  orders: number;
+  /** PP of the orders after the producer's level discount. */
+  pp: number;
+  /** Null when the producer has no PP rate. */
+  hours: number | null;
+}
+
+/** One item to make; the amounts are the totals over its parts. */
 export interface CraftStep {
   item: string;
   building: BuildingId;
@@ -143,19 +201,15 @@ export interface CraftStep {
   inventory: number;
   /** What has to be made: max(0, required − inventory). */
   quantity: number;
-  /**
-   * What to order so `quantity` is left after the kingdom tax and, on a
-   * rented building, the rent.
-   */
   orderQuantity: number;
-  /** Inputs for `orderQuantity`, food included. */
   inputs: ResourceAmounts;
-  /** Work orders needed (SPL takes at most `WORK_ORDER_MAX_QTY` per order). */
-  orders: number;
-  producer: StepProducer;
-  /** PP of the orders after the producer's level discount. */
-  pp: number;
-  /** Null when the producer has no PP rate. */
+  /** Never empty; more than one when split over the player's buildings. */
+  parts: CraftPart[];
+  /** The player's buildings that can make it, fastest first. */
+  options: StepOption[];
+  /** Key of the building the player picked for it; null = the overall mode. */
+  pick: string | null;
+  /** Building hours, added up over the parts (which run at the same time). */
   hours: number | null;
   /**
    * Distance from the construction: 0 = used by the construction itself,
@@ -262,6 +316,20 @@ function findItem(
   );
 }
 
+const AFFINITY_INPUTS = new Set<string>(
+  affinities.flatMap(({ stone, magicalResource }) =>
+    magicalResource ? [stone, magicalResource] : [stone]
+  )
+);
+
+/** A recipe's food, affinity stone and magic resource (`StepOption.needs`). */
+function buildingNeeds(recipe: Recipe): string[] {
+  return [
+    ...(recipe.food.amount > 0 ? [recipe.food.name] : []),
+    ...Object.keys(recipe.inputs).filter((name) => AFFINITY_INPUTS.has(name)),
+  ];
+}
+
 /** Recipe PP per hour a producer achieves: higher finishes an order sooner. */
 function speedOf(producer: { ppPerHour: number; ppDiscount: number }): number {
   return producer.ppDiscount < 1
@@ -271,6 +339,55 @@ function speedOf(producer: { ppPerHour: number; ppDiscount: number }): number {
 
 function add(target: Record<string, number>, name: string, amount: number) {
   target[name] = (target[name] ?? 0) + amount;
+}
+
+/** Times the split is redone against the other items' loads. */
+const BALANCE_ROUNDS = 6;
+
+/**
+ * Divides `quantity` so the buildings finish at the same time, given the hours
+ * each is already busy: the one free soonest is filled first. A building whose
+ * share would be under SPL's smallest order is left out.
+ */
+function splitQuantity(
+  quantity: number,
+  buildings: { key: string; busyHours: number; perHour: number }[]
+): Map<string, number> {
+  let pool = buildings;
+  while (pool.length > 1) {
+    const byStart = [...pool].sort((a, b) => a.busyHours - b.busyHours);
+    let speed = 0;
+    let offset = 0;
+    let end = Infinity;
+    for (const building of byStart) {
+      if (building.busyHours >= end) break;
+      speed += building.perHour;
+      offset += building.perHour * building.busyHours;
+      end = (quantity + offset) / speed;
+    }
+    const shares = pool.map((b) => ({
+      key: b.key,
+      share: Math.max(0, end - b.busyHours) * b.perHour,
+    }));
+    const smallest = shares.reduce((a, b) => (b.share < a.share ? b : a));
+    if (smallest.share >= WORK_ORDER_MIN_QTY) {
+      const out = new Map<string, number>();
+      let left = quantity;
+      shares.forEach(({ key, share }, i) => {
+        const part = i === shares.length - 1 ? roundQty(left) : roundQty(share);
+        out.set(key, part);
+        left -= part;
+      });
+      return out;
+    }
+    // Nothing can be split off: the one that is done with all of it first.
+    if (quantity < 2 * WORK_ORDER_MIN_QTY) break;
+    pool = pool.filter((b) => b.key !== smallest.key);
+  }
+  const doneAt = (b: (typeof buildings)[number]) =>
+    b.busyHours + quantity / b.perHour;
+  const first = pool.reduce((a, b) => (doneAt(b) < doneAt(a) ? b : a));
+  return new Map([[first.key, quantity]]);
 }
 
 export class UpgradePlanError extends Error {}
@@ -322,12 +439,6 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
 
   // ── Who makes each item, and its recipe ──────────────────────────────────
   const ppOverrides = input.ppOverrides ?? {};
-  const withOverride = <P extends { key: string; ppPerHour: number }>(
-    producer: P
-  ): P =>
-    producer.key in ppOverrides
-      ? { ...producer, ppPerHour: ppOverrides[producer.key] }
-      : producer;
   function stepProducer(
     producer: Omit<StepProducer, "basePpPerHour" | "ppOverridden">
   ): StepProducer {
@@ -340,30 +451,52 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
       ppOverridden: overridden,
     };
   }
-  const producerOf = new Map<string, StepProducer>();
-  const recipeOf = new Map<string, Recipe>();
+  const mode = input.assignment?.mode ?? "single";
+  const picks = input.assignment?.picks ?? {};
+  /** Per item: the buildings it may be made on, and the player's to pick from. */
+  interface ItemProducers {
+    used: StepProducer[];
+    options: StepOption[];
+    pick: string | null;
+  }
+  const producersOf = new Map<string, ItemProducers>();
   const missing = new Map<string, MissingProducer>();
-  function choose(name: string, item: ProductionItem) {
-    if (producerOf.has(name)) return;
-    const fits = input.producers.filter(
-      (producer) =>
-        producer.building === item.building &&
-        producer.level >= item.unlocksAt &&
-        (producer.specializations.length === 0 ||
-          producer.specializations.includes(name))
-    );
-    const best = fits.sort(
-      (a, b) => speedOf(withOverride(b)) - speedOf(withOverride(a))
-    )[0];
-    if (best) {
-      const { specializations: _unused, ...owned } = best;
-      void _unused;
-      producerOf.set(
-        name,
-        stepProducer({ ...owned, kind: "owned", rentPercent: 0, waitHours: 0 })
-      );
-      recipeOf.set(name, item.recipes[best.affinity]);
-      return;
+  function choose(name: string, item: ProductionItem): ItemProducers {
+    const options = input.producers
+      .filter(
+        (producer) =>
+          producer.building === item.building &&
+          producer.level >= item.unlocksAt &&
+          (producer.specializations.length === 0 ||
+            producer.specializations.includes(name))
+      )
+      .map(({ specializations: _unused, ...owned }) => {
+        void _unused;
+        return stepProducer({
+          ...owned,
+          kind: "owned",
+          rentPercent: 0,
+          waitHours: 0,
+        });
+      })
+      .sort((a, b) => speedOf(b) - speedOf(a));
+    if (options.length > 0) {
+      const picked = options.find((option) => option.key === picks[name]);
+      // A building without PP can't take a share.
+      const working = options.filter((option) => option.ppPerHour > 0);
+      const used = picked
+        ? [picked]
+        : mode === "split" && working.length > 0
+          ? working
+          : [options[0]];
+      return {
+        used,
+        options: options.map((option) => ({
+          ...option,
+          needs: buildingNeeds(item.recipes[option.affinity]),
+        })),
+        pick: picked?.key ?? null,
+      };
     }
     const building = findCatalogBuilding(catalog, item.building);
     const stats = building.levels.find(
@@ -381,30 +514,26 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
     entry.items.push(name);
     missing.set(key, entry);
     const market = input.marketProducers?.[name];
-    if (market && market.building === item.building) {
-      producerOf.set(name, stepProducer({ ...market, kind: "market" }));
-      recipeOf.set(name, item.recipes[market.affinity]);
-      return;
-    }
-    producerOf.set(
-      name,
-      stepProducer({
-        // One rented building per type: its orders run one after another.
-        key: `default:${item.building}`,
-        label: `${building.name} level ${entry.minimumLevel} (rented, default PP)`,
-        building: item.building,
-        level: entry.minimumLevel,
-        // Construction food and stone follow the upgraded building's affinity;
-        // a rented building's is unknown, so the same affinity is assumed.
-        affinity: input.affinity,
-        ppPerHour: defaultPp ?? 0,
-        ppDiscount: stats?.ppDiscount ?? 0,
-        kind: "default",
-        rentPercent: 0,
-        waitHours: 0,
-      })
-    );
-    recipeOf.set(name, item.recipes[input.affinity]);
+    const rented =
+      market && market.building === item.building
+        ? stepProducer({ ...market, kind: "market" })
+        : stepProducer({
+            // One rented building per type: its orders run one after another.
+            key: `default:${item.building}`,
+            label: `${building.name} level ${entry.minimumLevel} (rented, default PP)`,
+            building: item.building,
+            level: entry.minimumLevel,
+            // Construction food and stone follow the upgraded building's
+            // affinity; a rented building's is unknown, so the same is assumed.
+            affinity: input.affinity,
+            ppPerHour: defaultPp ?? 0,
+            ppDiscount: stats?.ppDiscount ?? 0,
+            foodDiscount: 0,
+            kind: "default",
+            rentPercent: 0,
+            waitHours: 0,
+          });
+    return { used: [rented], options: [], pick: null };
   }
 
   // ── Depth of each item (longest path from the construction) ──────────────
@@ -419,38 +548,32 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
     depth.set(name, level);
     const item = findItem(catalog, name);
     if (!item) return;
-    choose(name, item);
-    const recipe = recipeOf.get(name)!;
-    for (const input of [recipe.food.name, ...Object.keys(recipe.inputs)]) {
-      visit(input, level + 1, [...path, name]);
+    let producers = producersOf.get(name);
+    if (!producers) {
+      producers = choose(name, item);
+      producersOf.set(name, producers);
+    }
+    // Each building's affinity has its own recipe.
+    const ingredients = new Set(
+      producers.used.flatMap(({ affinity }) => {
+        const recipe = item.recipes[affinity];
+        return [recipe.food.name, ...Object.keys(recipe.inputs)];
+      })
+    );
+    for (const ingredient of ingredients) {
+      visit(ingredient, level + 1, [...path, name]);
     }
   }
   for (const name of Object.keys(gross)) visit(name, 0, []);
 
   // ── Net requirements, construction first so shared inputs add up ─────────
-  const steps: CraftStep[] = [];
-  const crafted: CraftedLine[] = [];
   const order = [...depth.entries()].sort((a, b) => a[1] - b[1]);
-  for (const [name, itemDepth] of order) {
-    const recipe = recipeOf.get(name);
-    if (!recipe) continue;
-    const required = gross[name] ?? 0;
-    const held = Math.max(0, inventory[name] ?? 0);
-    const quantity = Math.max(0, required - held);
-    const item = findItem(catalog, name)!;
-    const isBlueprint = catalog.blueprints.some((entry) => entry.name === name);
-    if (required > 0) {
-      crafted.push({
-        name,
-        building: item.building,
-        isBlueprint,
-        required,
-        inventory: held,
-        remaining: quantity,
-      });
-    }
-    if (quantity <= 0) continue;
-    const producer = producerOf.get(name)!;
+  function makePart(
+    item: ProductionItem,
+    producer: StepProducer,
+    quantity: number
+  ): CraftPart {
+    const recipe = item.recipes[producer.affinity];
     // Every order pays the kingdom tax, a rented building's owner also keeps
     // the rent, both out of the output: order enough to be left with
     // `quantity` (the transport fee is left out: the output region is
@@ -466,38 +589,124 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
       add(
         inputs,
         recipe.food.name,
-        workOrderInput(recipe.food.amount, orderQuantity)
+        roundQty(
+          workOrderInput(recipe.food.amount, orderQuantity) *
+            (1 + producer.foodDiscount)
+        )
       );
     }
     for (const [resource, perUnit] of Object.entries(recipe.inputs)) {
       add(inputs, resource, workOrderInput(perUnit, orderQuantity));
     }
-    for (const [resource, amount] of Object.entries(inputs)) {
-      add(gross, resource, amount);
-    }
     const pp = recipe.pp * orderQuantity * (1 - producer.ppDiscount);
-    steps.push({
-      item: name,
-      building: item.building,
-      isBlueprint,
-      required,
-      inventory: held,
+    return {
+      producer,
       quantity,
       orderQuantity,
       inputs,
       orders: Math.ceil(orderQuantity / WORK_ORDER_MAX_QTY),
-      producer,
       pp,
       hours: producer.ppPerHour > 0 ? pp / producer.ppPerHour : null,
-      depth: itemDepth,
-    });
+    };
   }
+
+  /**
+   * Every step with its needs. `previous` is the last round's steps: a split
+   * also counts what those put on a building for items not yet reached here.
+   */
+  function makeSteps(previous: CraftStep[]) {
+    const required = { ...gross };
+    const steps: CraftStep[] = [];
+    const crafted: CraftedLine[] = [];
+    for (const [name, itemDepth] of order) {
+      const producers = producersOf.get(name);
+      if (!producers) continue;
+      const needed = required[name] ?? 0;
+      const held = Math.max(0, inventory[name] ?? 0);
+      const quantity = Math.max(0, needed - held);
+      const item = findItem(catalog, name)!;
+      const isBlueprint = catalog.blueprints.some(
+        (entry) => entry.name === name
+      );
+      if (needed > 0) {
+        crafted.push({
+          name,
+          building: item.building,
+          isBlueprint,
+          required: needed,
+          inventory: held,
+          remaining: quantity,
+        });
+      }
+      if (quantity <= 0) continue;
+      const { used, options, pick } = producers;
+      let shares = new Map([[used[0].key, quantity]]);
+      if (used.length > 1) {
+        const made = new Set(steps.map((step) => step.item));
+        const others = [
+          ...steps,
+          ...previous.filter(
+            (step) => step.item !== name && !made.has(step.item)
+          ),
+        ].flatMap((step) => step.parts);
+        shares = splitQuantity(
+          quantity,
+          used.map((producer) => ({
+            key: producer.key,
+            busyHours: others
+              .filter((part) => part.producer.key === producer.key)
+              .reduce((sum, part) => sum + (part.hours ?? 0), 0),
+            perHour:
+              (speedOf(producer) * (1 - TAX_RATE)) /
+              item.recipes[producer.affinity].pp,
+          }))
+        );
+      }
+      const parts = used
+        .filter((producer) => shares.has(producer.key))
+        .map((producer) => makePart(item, producer, shares.get(producer.key)!));
+      const inputs: ResourceAmounts = {};
+      for (const part of parts) {
+        for (const [resource, amount] of Object.entries(part.inputs)) {
+          add(inputs, resource, amount);
+          add(required, resource, amount);
+        }
+      }
+      steps.push({
+        item: name,
+        building: item.building,
+        isBlueprint,
+        required: needed,
+        inventory: held,
+        quantity,
+        orderQuantity: parts.reduce((sum, part) => sum + part.orderQuantity, 0),
+        inputs,
+        parts,
+        options,
+        pick,
+        hours: sumHours(parts.map((part) => part.hours)),
+        depth: itemDepth,
+      });
+    }
+    return { steps, crafted, required };
+  }
+
+  const busiest = (steps: CraftStep[]) => producerLoadsOf(steps)[0]?.hours ?? 0;
+  let made = makeSteps([]);
+  if (made.steps.some((step) => step.parts.length > 1)) {
+    let round = made;
+    for (let i = 1; i < BALANCE_ROUNDS; i++) {
+      round = makeSteps(round.steps);
+      if (busiest(round.steps) < busiest(made.steps)) made = round;
+    }
+  }
+  const { steps, crafted, required: totals } = made;
 
   // ── Worksite resources ────────────────────────────────────────────────────
   const base: BaseResourceLine[] = order
-    .filter(([name]) => !recipeOf.has(name) && (gross[name] ?? 0) > 0)
+    .filter(([name]) => !producersOf.has(name) && (totals[name] ?? 0) > 0)
     .map(([name]) => {
-      const required = gross[name];
+      const required = totals[name];
       const held = Math.max(0, inventory[name] ?? 0);
       const remaining = Math.max(0, required - held);
       const measured = input.ratesPerHour
@@ -541,6 +750,21 @@ function sumHours(values: (number | null)[]): number | null {
   return values.some((value) => value === null)
     ? null
     : values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+}
+
+/** Hours per building over every step, busiest first. */
+function producerLoadsOf(steps: CraftStep[]): ProducerLoad[] {
+  const loads = new Map<string, ProducerLoad>();
+  for (const { producer, hours } of steps.flatMap((step) => step.parts)) {
+    const load = loads.get(producer.key) ?? {
+      key: producer.key,
+      label: producer.label,
+      hours: producer.waitHours,
+    };
+    load.hours += hours ?? 0;
+    loads.set(producer.key, load);
+  }
+  return [...loads.values()].sort((a, b) => b.hours - a.hours);
 }
 
 function planTimes(
@@ -595,17 +819,7 @@ function planTimes(
   const blueprintHours = sumHours(
     steps.filter((step) => step.isBlueprint).map((step) => step.hours)
   );
-  const loads = new Map<string, ProducerLoad>();
-  for (const step of steps) {
-    const load = loads.get(step.producer.key) ?? {
-      key: step.producer.key,
-      label: step.producer.label,
-      hours: step.producer.waitHours,
-    };
-    load.hours += step.hours ?? 0;
-    loads.set(step.producer.key, load);
-  }
-  const producerLoads = [...loads.values()].sort((a, b) => b.hours - a.hours);
+  const producerLoads = producerLoadsOf(steps);
   const craftingHours =
     noRate.length > 0 ? null : (producerLoads[0]?.hours ?? 0);
 
@@ -675,14 +889,19 @@ export function upgradeChecklist(
       })),
     ...[...plan.steps]
       .sort((a, b) => b.depth - a.depth)
-      .map((step) => ({
-        id: `make:${step.item}`,
-        label: `${step.isBlueprint ? "Craft" : "Produce"} ${fmt(step.quantity)} ${step.item}: order ${fmt(step.orderQuantity)} (tax${
-          step.producer.rentPercent > 0
-            ? ` + ${fmt(step.producer.rentPercent * 100)}% rent`
-            : ""
-        }) on ${step.producer.label}`,
-      })),
+      .flatMap((step) =>
+        step.parts.map((part) => ({
+          id:
+            step.parts.length > 1
+              ? `make:${step.item}:${part.producer.key}`
+              : `make:${step.item}`,
+          label: `${step.isBlueprint ? "Craft" : "Produce"} ${fmt(part.quantity)} ${step.item}: order ${fmt(part.orderQuantity)} (tax${
+            part.producer.rentPercent > 0
+              ? ` + ${fmt(part.producer.rentPercent * 100)}% rent`
+              : ""
+          }) on ${part.producer.label}`,
+        }))
+      ),
     ...plan.levels.map((level) => ({
       id: `level:${level.to}`,
       label: `Upgrade ${buildingName} to level ${level.to}`,

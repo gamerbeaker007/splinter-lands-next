@@ -582,6 +582,20 @@ export const BuildingWithFiftyWorkers: Story = {
     const deed: DeedComplete = {
       ...completeDeedFixture1,
       building_type: "mill",
+      worksiteDetail: null,
+      buildingDetail: {
+        id: 1,
+        deed_uid: completeDeedFixture1.deed_uid,
+        building_type: "mill",
+        project_type: "building_mill_3",
+        is_construction: false,
+        building_dec_staked: 45000,
+        is_building_active: true,
+        building_level: 3,
+        specializations: [],
+        construction_specialization: null,
+        has_work_orders: false,
+      },
       stakedAssets: {
         ...assets,
         cards: Array.from({ length: 50 }, (_, index) => ({

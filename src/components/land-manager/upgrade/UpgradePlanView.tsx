@@ -4,7 +4,10 @@ import { formatHours, formatNumber } from "@/lib/formatters";
 import { buildingDefinitions } from "@/lib/shared/buildings/building-data";
 import {
   upgradeChecklist,
+  type AssignmentMode,
   type CraftStep,
+  type ProducerAssignment,
+  type StepProducer,
   type UpgradePlan,
 } from "@/lib/shared/buildings/upgrade-plan";
 import { ExpandMore } from "@mui/icons-material";
@@ -20,6 +23,7 @@ import {
   Chip,
   FormControlLabel,
   LinearProgress,
+  MenuItem,
   Paper,
   Stack,
   Table,
@@ -27,12 +31,16 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography,
 } from "@mui/material";
 import { useState, type ReactNode } from "react";
 import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
 import OverrideField from "./OverrideField";
+import ResourceIcon from "./ResourceIcon";
 import ResourceName from "./ResourceName";
 
 interface Props {
@@ -45,6 +53,9 @@ interface Props {
   haveRates: boolean;
   /** The market search, drawn above the resources to collect. */
   market?: ReactNode;
+  /** Which of the player's own buildings make each item. */
+  assignment: ProducerAssignment;
+  onAssignment: (assignment: ProducerAssignment) => void;
   /** Simulate another PP per hour for a producer (null restores it). */
   onPpOverride: (producerKey: string, value: number | null) => void;
   /** Simulate another net per hour for a resource (null restores it). */
@@ -110,8 +121,8 @@ function Progress({ held, required }: { held: number; required: number }) {
   );
 }
 
-function EstimateChip({ step }: { step: CraftStep }) {
-  if (step.producer.kind === "owned") {
+function EstimateChip({ producer }: { producer: StepProducer }) {
+  if (producer.kind === "owned") {
     return (
       <Chip
         size="small"
@@ -121,13 +132,13 @@ function EstimateChip({ step }: { step: CraftStep }) {
       />
     );
   }
-  if (step.producer.kind === "market") {
+  if (producer.kind === "market") {
     return (
       <Chip
         size="small"
         color="info"
         variant="outlined"
-        label={`Market · ${formatNumber(step.producer.rentPercent * 100, { maximumFractionDigits: 1 })}% rent`}
+        label={`Market · ${formatNumber(producer.rentPercent * 100, { maximumFractionDigits: 1 })}% rent`}
       />
     );
   }
@@ -136,11 +147,62 @@ function EstimateChip({ step }: { step: CraftStep }) {
   );
 }
 
+const pp = (value: number) => formatNumber(value, { maximumFractionDigits: 0 });
+
+/** Which of the player's buildings makes one item: the overall choice, or one. */
+function BuildingPicker({
+  step,
+  mode,
+  onPick,
+}: {
+  step: CraftStep;
+  mode: AssignmentMode;
+  onPick: (producerKey: string | null) => void;
+}) {
+  return (
+    <TextField
+      select
+      size="small"
+      value={step.pick ?? ""}
+      onChange={(event) => onPick(event.target.value || null)}
+      color={step.pick ? "warning" : undefined}
+      focused={step.pick ? true : undefined}
+      slotProps={{
+        select: { displayEmpty: true },
+        htmlInput: { "aria-label": `Building for ${step.item}` },
+      }}
+      sx={{ mt: 0.5, minWidth: 220 }}
+    >
+      <MenuItem value="">
+        {mode === "split"
+          ? `Split (${step.options.length} buildings can make it)`
+          : `One building (strongest of ${step.options.length})`}
+      </MenuItem>
+      {step.options.map((option) => (
+        <MenuItem key={option.key} value={option.key}>
+          <Stack direction="row" alignItems="center" spacing={0.5}>
+            <span>
+              Only {option.label} · {pp(option.ppPerHour)} PP/h
+            </span>
+            {option.needs.map((name) => (
+              <ResourceIcon key={name} name={name} size={20} />
+            ))}
+          </Stack>
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+}
+
 function StepsTable({
   steps,
+  mode,
+  onPick,
   onPpOverride,
 }: {
   steps: CraftStep[];
+  mode: AssignmentMode;
+  onPick: (item: string, producerKey: string | null) => void;
   onPpOverride: Props["onPpOverride"];
 }) {
   return (
@@ -157,69 +219,110 @@ function StepsTable({
         </TableRow>
       </TableHead>
       <TableBody>
-        {steps.map((step) => (
-          <TableRow key={step.item}>
-            <TableCell>
-              <ResourceName name={step.item} />
-              <Typography variant="caption" color="text.secondary">
-                {formatNumber(step.quantity)} of {formatNumber(step.required)}{" "}
-                needed
-                {step.orderQuantity !== step.quantity &&
-                  ` · order ${formatNumber(step.orderQuantity)} (${step.producer.rentPercent > 0 ? "tax + rent" : "10% tax"})`}
-              </Typography>
-            </TableCell>
-            <TableCell>
-              {Object.entries(step.inputs).map(([name, amount]) => (
-                <Typography key={name} variant="body2" noWrap>
-                  {formatNumber(amount)} {name}
-                </Typography>
-              ))}
-            </TableCell>
-            <TableCell>
-              <Typography variant="body2">{step.producer.label}</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {formatNumber(step.pp, { maximumFractionDigits: 0 })} PP
-                {step.producer.ppDiscount > 0
-                  ? ` (after ${formatNumber(step.producer.ppDiscount * 100)}% level discount)`
-                  : ""}
-              </Typography>
-            </TableCell>
-            <TableCell align="right">
-              <OverrideField
-                value={
-                  step.producer.ppPerHour > 0 ? step.producer.ppPerHour : null
-                }
-                original={
-                  step.producer.basePpPerHour > 0
-                    ? step.producer.basePpPerHour
-                    : null
-                }
-                overridden={step.producer.ppOverridden}
-                onChange={(value) => onPpOverride(step.producer.key, value)}
-                unit="PP/h"
-                min={1}
-                ariaLabel={`PP per hour of ${step.producer.label}`}
-              />
-            </TableCell>
-            <TableCell align="right">{step.orders}</TableCell>
-            <TableCell align="right">
-              {hours(step.hours)}
-              {step.producer.waitHours > 0 && (
+        {steps.flatMap((step) =>
+          step.parts.map(({ producer, ...part }, i) => (
+            <TableRow key={`${step.item}:${producer.key}`}>
+              {i === 0 && (
+                <>
+                  <TableCell
+                    rowSpan={step.parts.length}
+                    sx={{ verticalAlign: "top" }}
+                  >
+                    <ResourceName name={step.item} />
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      display="block"
+                    >
+                      {formatNumber(step.quantity)} of{" "}
+                      {formatNumber(step.required)} needed
+                    </Typography>
+                    {step.options.length > 1 && (
+                      <BuildingPicker
+                        step={step}
+                        mode={mode}
+                        onPick={(key) => onPick(step.item, key)}
+                      />
+                    )}
+                  </TableCell>
+                </>
+              )}
+              <TableCell sx={{ verticalAlign: "top" }}>
+                <Box
+                  display="grid"
+                  gridTemplateColumns="repeat(2, max-content)"
+                  columnGap={2}
+                  rowGap={0.5}
+                >
+                  {Object.entries(part.inputs).map(([name, amount]) => (
+                    <Stack
+                      key={name}
+                      direction="row"
+                      alignItems="center"
+                      spacing={0.5}
+                    >
+                      <ResourceIcon name={name} />
+                      <Typography variant="body2" noWrap>
+                        {formatNumber(amount)}
+                      </Typography>
+                    </Stack>
+                  ))}
+                </Box>
+              </TableCell>
+              <TableCell>
+                <Typography variant="body2">{producer.label}</Typography>
                 <Typography
                   variant="caption"
                   color="text.secondary"
                   display="block"
-                  noWrap
                 >
-                  + {formatHours(step.producer.waitHours)} queue
+                  {step.parts.length > 1 &&
+                    `makes ${formatNumber(part.quantity)} · `}
+                  order {formatNumber(part.orderQuantity)} (
+                  {producer.rentPercent > 0 ? "tax + rent" : "10% tax"})
                 </Typography>
-              )}
-            </TableCell>
-            <TableCell>
-              <EstimateChip step={step} />
-            </TableCell>
-          </TableRow>
-        ))}
+                <Typography variant="caption" color="text.secondary">
+                  {pp(part.pp)} PP
+                  {producer.ppDiscount > 0
+                    ? ` (after ${formatNumber(producer.ppDiscount * 100)}% level discount)`
+                    : ""}
+                  {producer.foodDiscount !== 0 &&
+                    ` · ${formatNumber(Math.abs(producer.foodDiscount) * 100)}% ${producer.foodDiscount < 0 ? "less" : "more"} food`}
+                </Typography>
+              </TableCell>
+              <TableCell align="right">
+                <OverrideField
+                  value={producer.ppPerHour > 0 ? producer.ppPerHour : null}
+                  original={
+                    producer.basePpPerHour > 0 ? producer.basePpPerHour : null
+                  }
+                  overridden={producer.ppOverridden}
+                  onChange={(value) => onPpOverride(producer.key, value)}
+                  unit="PP/h"
+                  min={1}
+                  ariaLabel={`PP per hour of ${producer.label}`}
+                />
+              </TableCell>
+              <TableCell align="right">{part.orders}</TableCell>
+              <TableCell align="right">
+                {hours(part.hours)}
+                {producer.waitHours > 0 && (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    display="block"
+                    noWrap
+                  >
+                    + {formatHours(producer.waitHours)} queue
+                  </Typography>
+                )}
+              </TableCell>
+              <TableCell>
+                <EstimateChip producer={producer} />
+              </TableCell>
+            </TableRow>
+          ))
+        )}
       </TableBody>
     </Table>
   );
@@ -233,6 +336,8 @@ export default function UpgradePlanView({
   targetLevel,
   haveRates,
   market,
+  assignment,
+  onAssignment,
   onPpOverride,
   onRateOverride,
   overrideCount,
@@ -248,6 +353,15 @@ export default function UpgradePlanView({
   const totalRequired = lines.length;
   const covered = lines.filter((line) => line.remaining <= 0).length;
   const checklist = upgradeChecklist(plan, name);
+  const doneCount = checklist.filter((item) => done.has(item.id)).length;
+  const choices = plan.steps.filter((step) => step.options.length > 1);
+  const pickCount = choices.filter((step) => step.pick !== null).length;
+  const pick = (item: string, producerKey: string | null) => {
+    const picks = { ...assignment.picks };
+    if (producerKey === null) delete picks[item];
+    else picks[item] = producerKey;
+    onAssignment({ ...assignment, picks });
+  };
 
   return (
     <Stack spacing={2}>
@@ -304,7 +418,8 @@ export default function UpgradePlanView({
               const onMarket = missing.items.filter((item) =>
                 plan.steps.some(
                   (step) =>
-                    step.item === item && step.producer.kind === "market"
+                    step.item === item &&
+                    step.parts.some((part) => part.producer.kind === "market")
                 )
               );
               const fallback = missing.items.filter(
@@ -342,6 +457,53 @@ export default function UpgradePlanView({
             })}
           </Box>
         </Alert>
+      )}
+
+      {choices.length > 0 && (
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={2}
+            useFlexGap
+            flexWrap="wrap"
+          >
+            <Typography fontWeight="bold">Your buildings</Typography>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={assignment.mode}
+              onChange={(_event, mode: AssignmentMode | null) => {
+                if (mode) onAssignment({ ...assignment, mode });
+              }}
+              aria-label="Divide work orders over your buildings"
+            >
+              <ToggleButton value="split">Split over all capable</ToggleButton>
+              <ToggleButton value="single">One building per item</ToggleButton>
+            </ToggleButtonGroup>
+            {pickCount > 0 && (
+              <Button
+                size="small"
+                color="warning"
+                onClick={() => onAssignment({ ...assignment, picks: {} })}
+              >
+                Clear {pickCount} picked building{pickCount === 1 ? "" : "s"}
+              </Button>
+            )}
+          </Stack>
+          <Typography variant="body2" color="text.secondary" mt={1}>
+            {choices.map((step) => step.item).join(", ")} can be made in more
+            than one of your buildings.{" "}
+            {assignment.mode === "split"
+              ? "The work is divided so they finish at about the same time."
+              : "Each item is made in one building, the one with the most PP/h. This usually takes longer than a split."}{" "}
+            Pick one building for an item in the tables below to overrule this;{" "}
+            {assignment.mode === "split"
+              ? "the other items are divided again around it, and "
+              : ""}
+            each building needs the food of its own affinity.
+          </Typography>
+        </Paper>
       )}
 
       {market}
@@ -430,12 +592,17 @@ export default function UpgradePlanView({
         {processing.length === 0 ? (
           <Typography variant="body2">Everything is held already.</Typography>
         ) : (
-          <StepsTable steps={processing} onPpOverride={onPpOverride} />
+          <StepsTable
+            steps={processing}
+            mode={assignment.mode}
+            onPick={pick}
+            onPpOverride={onPpOverride}
+          />
         )}
         <Typography variant="caption" color="text.secondary">
-          Inputs first (top to bottom). Each item uses your fastest building
-          that can make it. Change a PP/h to simulate a stronger building; it
-          applies to every order on that building.
+          Inputs first (top to bottom). The times of a split item run at the
+          same time; the total adds them up. Change a PP/h to simulate a
+          stronger building; it applies to every order on that building.
         </Typography>
       </Section>
 
@@ -467,7 +634,12 @@ export default function UpgradePlanView({
             </Stack>
           ))}
         {blueprints.length > 0 && (
-          <StepsTable steps={blueprints} onPpOverride={onPpOverride} />
+          <StepsTable
+            steps={blueprints}
+            mode={assignment.mode}
+            onPick={pick}
+            onPpOverride={onPpOverride}
+          />
         )}
       </Section>
 
@@ -580,6 +752,7 @@ export default function UpgradePlanView({
               rented one). The last batch made from the last resources to come
               in is not added, so the real time is a bit longer.
             </li>
+            <li>Work already queued on your own buildings is not counted.</li>
             <li>
               Resources are summed over all your regions; moving them costs the
               5% transport fee, which is not added.
@@ -603,7 +776,7 @@ export default function UpgradePlanView({
       {/* G. Checklist */}
       <Section
         title="Checklist"
-        subtitle={`${done.size} of ${checklist.length} done`}
+        subtitle={`${doneCount} of ${checklist.length} done`}
       >
         <Stack>
           {checklist.map((item) => (

@@ -11,6 +11,7 @@ import {
   type UpgradeProducer,
 } from "@/lib/shared/buildings/upgrade-plan";
 import buildingsStatic from "@/lib/shared/fixtures/buildingsStatic.json";
+import fixture from "@/lib/shared/fixtures/upgradeCalculatorPlayer.json";
 import type { SplBuildingsStaticResponse } from "@/types/spl/buildingsStatic";
 
 const catalog = mapBuildingCatalog(
@@ -39,6 +40,7 @@ const producer = (over: Partial<UpgradeProducer>): UpgradeProducer => ({
   affinity: "life",
   ppPerHour: 10_000,
   ppDiscount: 0,
+  foodDiscount: 0,
   specializations: [],
   ...over,
 });
@@ -134,8 +136,11 @@ describe("planBuildingUpgrade", () => {
       })
     );
     const planks = step(plan, "Planks")!;
-    expect(planks.producer).toMatchObject({ key: "discounted", kind: "owned" });
-    expect(planks.hours).toBeCloseTo(planks.pp / 19_000);
+    expect(planks.parts[0].producer).toMatchObject({
+      key: "discounted",
+      kind: "owned",
+    });
+    expect(planks.hours).toBeCloseTo(planks.parts[0].pp / 19_000);
     expect(
       plan.missingProducers.some((entry) => entry.building === "sawmill")
     ).toBe(false);
@@ -149,7 +154,7 @@ describe("planBuildingUpgrade", () => {
         ],
       })
     );
-    expect(step(plan, "Planks")!.producer.kind).toBe("default");
+    expect(step(plan, "Planks")!.parts[0].producer.kind).toBe("default");
     expect(
       plan.missingProducers.find((entry) => entry.building === "sawmill")
     ).toMatchObject({ ownedButUnfit: true, items: ["Planks"] });
@@ -159,7 +164,7 @@ describe("planBuildingUpgrade", () => {
     const plan = planBuildingUpgrade(input());
     const sawmill = findCatalogBuilding(catalog, "sawmill");
     const planks = step(plan, "Planks")!;
-    expect(planks.producer).toMatchObject({
+    expect(planks.parts[0].producer).toMatchObject({
       kind: "default",
       level: 1,
       ppPerHour: sawmill.levels[0].basePpCap,
@@ -230,15 +235,15 @@ describe("planBuildingUpgrade", () => {
     const plan = planBuildingUpgrade(input());
     const perBuilding: Record<string, number> = {};
     for (const entry of plan.steps) {
-      perBuilding[entry.producer.key] =
-        (perBuilding[entry.producer.key] ?? 0) + entry.hours!;
+      perBuilding[entry.parts[0].producer.key] =
+        (perBuilding[entry.parts[0].producer.key] ?? 0) + entry.hours!;
     }
     const busiest = Math.max(...Object.values(perBuilding));
     expect(plan.times.craftingHours).toBeCloseTo(busiest);
     expect(plan.times.producerLoads[0].hours).toBeCloseTo(busiest);
     // Iron and Tin Bars both need a foundry: one rented foundry, in turn.
-    expect(step(plan, "Iron Bars")!.producer.key).toBe(
-      step(plan, "Tin Bars")!.producer.key
+    expect(step(plan, "Iron Bars")!.parts[0].producer.key).toBe(
+      step(plan, "Tin Bars")!.parts[0].producer.key
     );
     expect(plan.times.craftingHours!).toBeLessThan(
       plan.steps.reduce((sum, entry) => sum + entry.hours!, 0)
@@ -281,6 +286,7 @@ describe("planBuildingUpgrade", () => {
             affinity: "life",
             ppPerHour: 20_000,
             ppDiscount: 0,
+            foodDiscount: 0,
             rentPercent: 0.2,
             waitHours: 5,
           },
@@ -288,7 +294,7 @@ describe("planBuildingUpgrade", () => {
       })
     );
     const planks = step(plan, "Planks")!;
-    expect(planks.producer).toMatchObject({
+    expect(planks.parts[0].producer).toMatchObject({
       kind: "market",
       key: "market:99",
       rentPercent: 0.2,
@@ -310,7 +316,7 @@ describe("planBuildingUpgrade", () => {
       input({ producers: [producer({ building: "sawmill" })] })
     );
     const planks = step(plan, "Planks")!;
-    expect(planks.producer.kind).toBe("owned");
+    expect(planks.parts[0].producer.kind).toBe("owned");
     expect(planks.orderQuantity).toBeCloseTo(planks.quantity / 0.9, 2);
     expect(planks.orderQuantity * 0.9).toBeGreaterThanOrEqual(
       planks.quantity - 0.001
@@ -322,7 +328,7 @@ describe("planBuildingUpgrade", () => {
 
   it("simulates PP and net rate overrides", () => {
     const plain = planBuildingUpgrade(input({ ratesPerHour: { Wood: 10 } }));
-    const key = step(plain, "Planks")!.producer.key;
+    const key = step(plain, "Planks")!.parts[0].producer.key;
     const plan = planBuildingUpgrade(
       input({
         ratesPerHour: { Wood: 10 },
@@ -331,9 +337,9 @@ describe("planBuildingUpgrade", () => {
       })
     );
     const planks = step(plan, "Planks")!;
-    expect(planks.producer).toMatchObject({
+    expect(planks.parts[0].producer).toMatchObject({
       ppPerHour: 1_000_000,
-      basePpPerHour: step(plain, "Planks")!.producer.ppPerHour,
+      basePpPerHour: step(plain, "Planks")!.parts[0].producer.ppPerHour,
       ppOverridden: true,
     });
     expect(planks.hours!).toBeLessThan(step(plain, "Planks")!.hours!);
@@ -395,5 +401,163 @@ describe("planBuildingUpgrade", () => {
       ids.indexOf("make:Planks")
     );
     expect(ids[0]).toMatch(/^collect:/);
+  });
+});
+
+describe("dividing work over the player's buildings", () => {
+  // A player's Arcane Dispensary 2 → 3, with 3 furnaces that make Limestone.
+  const producers = fixture.producers as UpgradeProducer[];
+  const dispensary = producers.find((p) => p.key === String(fixture.plotId))!;
+  const planWith = (over: Partial<UpgradePlanInput> = {}) =>
+    planBuildingUpgrade(
+      input({
+        building: dispensary.building,
+        affinity: dispensary.affinity,
+        currentLevel: dispensary.level,
+        targetLevel: dispensary.level + 1,
+        constructionPpPerHour: dispensary.ppPerHour,
+        inventory: fixture.inventory,
+        ratesPerHour: fixture.ratesPerHour,
+        producers,
+        ...over,
+      })
+    );
+  const split = (picks: Record<string, string> = {}) =>
+    planWith({ assignment: { mode: "split", picks } });
+
+  it("lists every capable building, also when only the fastest is used", () => {
+    const limestone = step(planWith(), "Limestone")!;
+    expect(limestone.parts).toHaveLength(1);
+    expect(limestone.options.map((option) => option.key)).toEqual([
+      "941",
+      "60942",
+      "75922",
+    ]);
+    expect(limestone.pick).toBeNull();
+  });
+
+  it("lists the food, stone and magic resource each building needs", () => {
+    const needs = (plan: ReturnType<typeof planWith>, item: string) =>
+      Object.fromEntries(
+        step(plan, item)!.options.map((option) => [option.key, option.needs])
+      );
+    const plan = planWith();
+    expect(needs(plan, "Limestone")).toEqual({
+      "941": ["Lathemeal", "Ulana Seeds"],
+      "60942": ["Karn Mix", "Ulana Seeds"],
+      "75922": ["Froxmash", "Ulana Seeds"],
+    });
+    expect(needs(plan, "Iron Bars")).toEqual({
+      "936": ["Elana Bread"],
+      "135914": ["Froxmash"],
+    });
+  });
+
+  it("splits an item so its buildings finish together, with nothing lost", () => {
+    const plan = split();
+    const limestone = step(plan, "Limestone")!;
+    expect(limestone.parts).toHaveLength(3);
+    const [first, ...rest] = limestone.parts;
+    for (const part of rest) expect(part.hours).toBeCloseTo(first.hours!, 1);
+    for (const entry of plan.steps) {
+      expect(
+        entry.parts.reduce((sum, part) => sum + part.quantity, 0)
+      ).toBeCloseTo(entry.quantity, 3);
+    }
+    expect(plan.times.craftingHours!).toBeLessThan(
+      planWith().times.craftingHours! / 2
+    );
+  });
+
+  it("gives each building the food of its own affinity", () => {
+    const limestone = step(split(), "Limestone")!;
+    const foods = limestone.parts.map((part) => Object.keys(part.inputs)[0]);
+    expect(new Set(foods).size).toBeGreaterThan(1);
+    for (const food of foods) expect(limestone.inputs[food]).toBeGreaterThan(0);
+  });
+
+  it("follows a pick in the food, all the way down", () => {
+    const plan = split({ "Iron Bars": "936", "Tin Bars": "936" });
+    // Foundry 936 is on earth: Elana Bread only, no Froxmash from 135914.
+    for (const item of ["Iron Bars", "Tin Bars"]) {
+      expect(step(plan, item)!.inputs["Elana Bread"]).toBeGreaterThan(0);
+      expect(step(plan, item)!.inputs.Froxmash).toBeUndefined();
+    }
+    for (const food of ["Elana Bread", "Froxmash", "Karn Mix", "Lathemeal"]) {
+      const eaten = plan.steps.reduce(
+        (sum, entry) => sum + (entry.inputs[food] ?? 0),
+        plan.levels[0].materials[food] ?? 0
+      );
+      expect(step(plan, food)!.required).toBeCloseTo(eaten, 3);
+    }
+  });
+
+  it("applies the building's food discount to the food only", () => {
+    const withDiscount = (foodDiscount: number) =>
+      step(
+        planWith({
+          producers: producers.map((p) =>
+            p.key === "936" ? { ...p, foodDiscount } : p
+          ),
+        }),
+        "Iron Bars"
+      )!.inputs;
+    const full = withDiscount(0);
+    const less = withDiscount(-0.2);
+    expect(less["Elana Bread"]).toBeCloseTo(full["Elana Bread"] * 0.8, 2);
+    expect(less["Iron Ore"]).toBe(full["Iron Ore"]);
+  });
+
+  it("makes all of a picked item on that building and splits the rest", () => {
+    const plan = split({ Limestone: "75922" });
+    const limestone = step(plan, "Limestone")!;
+    expect(limestone.pick).toBe("75922");
+    expect(limestone.parts.map((part) => part.producer.key)).toEqual(["75922"]);
+    expect(limestone.parts[0].quantity).toBe(limestone.quantity);
+    expect(limestone.options).toHaveLength(3);
+    expect(step(plan, "Planks")!.parts).toHaveLength(2);
+  });
+
+  it("ignores a pick that can't make the item", () => {
+    const limestone = step(split({ Limestone: "936" }), "Limestone")!;
+    expect(limestone.pick).toBeNull();
+    expect(limestone.parts).toHaveLength(3);
+  });
+
+  it("moves split work away from a building busy with a picked item", () => {
+    const share = (plan: ReturnType<typeof split>) =>
+      step(plan, "Tin Bars")!.parts.find((p) => p.producer.key === "936")
+        ?.quantity ?? 0;
+    expect(share(split({ "Iron Bars": "936" }))).toBeLessThan(
+      share(split({ "Iron Bars": "135914" }))
+    );
+  });
+
+  it("never splits a single blueprint, and skips buildings without PP", () => {
+    const plan = planWith({
+      inventory: {},
+      producers: producers.map((p) =>
+        p.key === "60942"
+          ? { ...p, ppPerHour: 0 }
+          : // The level 3 blueprint needs a level 3 tower.
+            p.building === "runology-tower"
+            ? { ...p, level: 3 }
+            : p
+      ),
+      assignment: { mode: "split", picks: {} },
+    });
+    const blueprint = plan.steps.find((entry) => entry.isBlueprint)!;
+    expect(blueprint.options).toHaveLength(2);
+    expect(blueprint.parts).toHaveLength(1);
+    expect(
+      step(plan, "Limestone")!.parts.map((part) => part.producer.key)
+    ).not.toContain("60942");
+  });
+
+  it("lists a checklist entry per building", () => {
+    const list = upgradeChecklist(split(), "Arcane Dispensary");
+    expect(
+      list.filter((entry) => entry.id.startsWith("make:Limestone:"))
+    ).toHaveLength(3);
   });
 });
