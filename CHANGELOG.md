@@ -14,6 +14,20 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v2.4.0] - 2026-12-21
+
+### Added
+
+- Land Manager – Upgrade Calculator: Select a building and target level to create a complete upgrade plan.
+- Calculates construction costs, blueprints, work orders and worksite resources, accounting for your existing balances across regions, wallet and unlocked liquidity pool positions.
+- Automatically selects your fastest eligible buildings or finds rental alternatives on the market, factoring in PP, rent, queue times and recipe requirements.
+- Accounts for the 10% kingdom tax and rental fees when calculating work orders.
+- Estimates total upgrade time, accounting for overlapping resource collection and crafting, highlights the bottleneck and provides a dependency-ordered checklist.
+- Supports editable balances, PP/h and net resource production to simulate different scenarios. Overrides are highlighted and can be reset.
+- Buildings – Items Card: Displays your item balances, including blueprints, wagon kits and potions. Click to explore all craftable items, where they are made and what they are used for.
+
+---
+
 ## [v2.3.2] - 2026-12-21
 
 ### Fixed

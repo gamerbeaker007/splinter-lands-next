@@ -356,6 +356,25 @@ export async function getFindBuildingsData(
   };
 }
 
+/**
+ * The candidate list alone (no plot reads): buildings, own and rentable, that
+ * can make `quantity` × `itemSymbol`, with SPL's queue estimate. Shares the
+ * memo with {@link getFindBuildingsData}.
+ */
+export async function getBuildingCandidates(
+  query: { itemSymbol: string; quantity: number },
+  fresh = false
+): Promise<SplBuildingCandidate[]> {
+  const player = sessionPlayer();
+  if (!player) throw new Error("Not authenticated");
+  const key = `${player}:building-candidates|${query.itemSymbol}|${query.quantity}|`;
+  if (fresh) candidatesCache.invalidate(key);
+  const result = await candidatesCache(key, () =>
+    splBrowser.fetchBuildingCandidates({ player, ...query })
+  );
+  return result.buildings;
+}
+
 /** One building's settings and queue, read live (right before placing). */
 export async function getLiveBuildingPlot(
   plotId: number

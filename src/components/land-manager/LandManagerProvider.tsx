@@ -1,5 +1,6 @@
 "use client";
 
+import LandManagerPageSkeleton from "@/app/land-manager/loading";
 import LoginComponent from "@/components/auth/LoginComponent";
 import AlertsTabLabel from "@/components/land-manager/alerts/AlertsTabLabel";
 import { LandManagerAlertsProvider } from "@/components/land-manager/alerts/LandManagerAlertsProvider";
@@ -14,7 +15,6 @@ import {
   landManagerCounterpart,
   prefetchLandManagerPage,
 } from "@/lib/frontend/land-manager-prefetch";
-import LandManagerPageSkeleton from "@/app/land-manager/loading";
 import { LandManagerConfig } from "@/types/landManager";
 import {
   Settings as SettingsIcon,
@@ -47,6 +47,7 @@ const NAV_TABS: { label: ReactNode; href: string }[] = [
   { label: "Harvest", href: "/land-manager/harvest" },
   { label: "Production", href: "/land-manager/production" },
   { label: "Buildings", href: "/land-manager/buildings" },
+  { label: "Building (Calc)", href: "/land-manager/upgrade" },
   { label: "Worksite", href: "/land-manager/worksite" },
   { label: "Rental Overview", href: "/land-manager/rental" },
   { label: <AlertsTabLabel />, href: "/land-manager/alerts" },
