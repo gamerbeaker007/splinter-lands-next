@@ -45,12 +45,17 @@ export interface UpgradeCalculatorData {
 const message = (reason: unknown, fallback: string) =>
   reason instanceof Error ? reason.message : fallback;
 
-/** Net production per hour of every resource the deeds make or use. */
+/**
+ * Net production per hour of the worksites: what they produce after tax,
+ * less what they use, as the region overview counts it. Castles and Keeps are
+ * left out: their captured tax and grain fee come per tax collection, not per
+ * hour (a bonus on top of this).
+ */
 export function netRatesPerHour(deeds: DeedComplete[]): Record<string, number> {
   const rates: Record<string, number> = {};
   for (const deed of deeds) {
     const info = deed.productionInfo;
-    if (!info) continue;
+    if (!info || info.resource === "TAX") continue;
     for (const row of info.produce) {
       rates[row.resource] = (rates[row.resource] ?? 0) + row.amount;
     }

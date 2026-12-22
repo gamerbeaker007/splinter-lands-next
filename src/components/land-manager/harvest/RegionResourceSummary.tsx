@@ -36,7 +36,7 @@ import {
 } from "@mui/material";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 interface Props {
   regions: LandManagerOwnedRegion[];
@@ -44,6 +44,8 @@ interface Props {
   refreshKey?: number;
   /** Always every region, no region chips or toggle (Buildings page). */
   fixedAll?: boolean;
+  /** Extra cards after the wallet balances (Buildings page: PB items). */
+  children?: ReactNode;
 }
 
 // SPS is produced but never held as a regional balance, so it has nothing to
@@ -127,6 +129,7 @@ export default function RegionResourceSummary({
   enabledRegions,
   refreshKey = 0,
   fixedAll = false,
+  children,
 }: Props) {
   const { auth, config, setConfig, triggerRefresh } = useLandManagerContext();
   const router = useRouter();
@@ -405,6 +408,7 @@ export default function RegionResourceSummary({
                 symbol={VOUCHER_SYMBOL}
                 total={voucher ?? 0}
               />
+              {children}
             </>
           )}
         </Stack>

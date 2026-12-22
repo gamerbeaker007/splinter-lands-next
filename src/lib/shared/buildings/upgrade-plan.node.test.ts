@@ -228,17 +228,14 @@ describe("planBuildingUpgrade", () => {
 
   it("runs work orders on different buildings in parallel, on one building in turn", () => {
     const plan = planBuildingUpgrade(input());
-    const expected = [...new Set(plan.steps.map((entry) => entry.depth))]
-      .map((depth) => {
-        const perBuilding: Record<string, number> = {};
-        for (const entry of plan.steps.filter((s) => s.depth === depth)) {
-          perBuilding[entry.producer.key] =
-            (perBuilding[entry.producer.key] ?? 0) + entry.hours!;
-        }
-        return Math.max(...Object.values(perBuilding));
-      })
-      .reduce((sum, hours) => sum + hours, 0);
-    expect(plan.times.craftingHours).toBeCloseTo(expected);
+    const perBuilding: Record<string, number> = {};
+    for (const entry of plan.steps) {
+      perBuilding[entry.producer.key] =
+        (perBuilding[entry.producer.key] ?? 0) + entry.hours!;
+    }
+    const busiest = Math.max(...Object.values(perBuilding));
+    expect(plan.times.craftingHours).toBeCloseTo(busiest);
+    expect(plan.times.producerLoads[0].hours).toBeCloseTo(busiest);
     // Iron and Tin Bars both need a foundry: one rented foundry, in turn.
     expect(step(plan, "Iron Bars")!.producer.key).toBe(
       step(plan, "Tin Bars")!.producer.key
@@ -246,6 +243,108 @@ describe("planBuildingUpgrade", () => {
     expect(plan.times.craftingHours!).toBeLessThan(
       plan.steps.reduce((sum, entry) => sum + entry.hours!, 0)
     );
+  });
+
+  it("overlaps collection and work orders: the slower one, then construction", () => {
+    const rates = (perHour: number) =>
+      Object.fromEntries(
+        planBuildingUpgrade(input()).base.map((line) => [line.name, perHour])
+      );
+    const slowHarvest = planBuildingUpgrade(input({ ratesPerHour: rates(1) }));
+    const t = slowHarvest.times;
+    expect(t.harvestHours!).toBeGreaterThan(t.craftingHours!);
+    expect(t.totalHours).toBeCloseTo(t.harvestHours! + t.constructionHours!);
+    expect(t.bottleneck?.kind).toBe("harvest");
+
+    const fastHarvest = planBuildingUpgrade(
+      input({ ratesPerHour: rates(1e9) })
+    );
+    const f = fastHarvest.times;
+    expect(f.craftingHours!).toBeGreaterThan(f.harvestHours!);
+    expect(f.totalHours).toBeCloseTo(f.craftingHours! + f.constructionHours!);
+    expect(f.bottleneck).toMatchObject({
+      kind: "crafting",
+      producer: f.producerLoads[0].label,
+    });
+  });
+
+  it("uses a market building before the default PP, with its rent and queue wait", () => {
+    const plain = step(planBuildingUpgrade(input()), "Planks")!;
+    const plan = planBuildingUpgrade(
+      input({
+        marketProducers: {
+          Planks: {
+            key: "market:99",
+            building: "sawmill",
+            label: "Sawmill L3 · #1-2-3 (bob)",
+            level: 3,
+            affinity: "life",
+            ppPerHour: 20_000,
+            ppDiscount: 0,
+            rentPercent: 0.2,
+            waitHours: 5,
+          },
+        },
+      })
+    );
+    const planks = step(plan, "Planks")!;
+    expect(planks.producer).toMatchObject({
+      kind: "market",
+      key: "market:99",
+      rentPercent: 0.2,
+    });
+    expect(planks.quantity).toBe(plain.quantity);
+    // 10% kingdom tax + 20% rent come out of the output.
+    expect(planks.orderQuantity).toBeCloseTo(plain.quantity / 0.7, 2);
+    expect(planks.inputs.Wood).toBeGreaterThan(plain.inputs.Wood);
+    const load = plan.times.producerLoads.find((l) => l.key === "market:99")!;
+    expect(load.hours).toBeCloseTo(5 + planks.hours!);
+    // Still reported as a building the player lacks.
+    expect(
+      plan.missingProducers.some((entry) => entry.building === "sawmill")
+    ).toBe(true);
+  });
+
+  it("orders enough to cover the kingdom tax on every work order", () => {
+    const plan = planBuildingUpgrade(
+      input({ producers: [producer({ building: "sawmill" })] })
+    );
+    const planks = step(plan, "Planks")!;
+    expect(planks.producer.kind).toBe("owned");
+    expect(planks.orderQuantity).toBeCloseTo(planks.quantity / 0.9, 2);
+    expect(planks.orderQuantity * 0.9).toBeGreaterThanOrEqual(
+      planks.quantity - 0.001
+    );
+    const blueprint = plan.steps.find((entry) => entry.isBlueprint)!;
+    expect(blueprint.quantity).toBe(1);
+    expect(blueprint.orderQuantity).toBeCloseTo(1.112, 3);
+  });
+
+  it("simulates PP and net rate overrides", () => {
+    const plain = planBuildingUpgrade(input({ ratesPerHour: { Wood: 10 } }));
+    const key = step(plain, "Planks")!.producer.key;
+    const plan = planBuildingUpgrade(
+      input({
+        ratesPerHour: { Wood: 10 },
+        ppOverrides: { [key]: 1_000_000 },
+        rateOverrides: { Wood: 1_000 },
+      })
+    );
+    const planks = step(plan, "Planks")!;
+    expect(planks.producer).toMatchObject({
+      ppPerHour: 1_000_000,
+      basePpPerHour: step(plain, "Planks")!.producer.ppPerHour,
+      ppOverridden: true,
+    });
+    expect(planks.hours!).toBeLessThan(step(plain, "Planks")!.hours!);
+    const wood = base(plan, "Wood")!;
+    expect(wood).toMatchObject({
+      ratePerHour: 1_000,
+      baseRatePerHour: 10,
+      rateOverridden: true,
+    });
+    expect(wood.hours).toBeCloseTo(wood.remaining / 1_000);
+    expect(base(plan, "Grain")!.rateOverridden).toBe(false);
   });
 
   it("reports what it can't time instead of guessing", () => {

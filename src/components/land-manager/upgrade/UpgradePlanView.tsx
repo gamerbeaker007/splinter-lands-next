@@ -13,7 +13,9 @@ import {
   AccordionDetails,
   AccordionSummary,
   Alert,
+  AlertTitle,
   Box,
+  Button,
   Checkbox,
   Chip,
   FormControlLabel,
@@ -30,6 +32,7 @@ import {
 } from "@mui/material";
 import { useState, type ReactNode } from "react";
 import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
+import OverrideField from "./OverrideField";
 import ResourceName from "./ResourceName";
 
 interface Props {
@@ -40,6 +43,14 @@ interface Props {
   currentLevel: number;
   targetLevel: number;
   haveRates: boolean;
+  /** The market search, drawn above the resources to collect. */
+  market?: ReactNode;
+  /** Simulate another PP per hour for a producer (null restores it). */
+  onPpOverride: (producerKey: string, value: number | null) => void;
+  /** Simulate another net per hour for a resource (null restores it). */
+  onRateOverride: (resource: string, value: number | null) => void;
+  overrideCount: number;
+  onResetOverrides: () => void;
 }
 
 const buildingName = (id: string) =>
@@ -47,6 +58,13 @@ const buildingName = (id: string) =>
 
 const hours = (value: number | null, unknown = "unknown") =>
   value === null ? unknown : formatHours(value);
+
+function bottleneckText(bottleneck: UpgradePlan["times"]["bottleneck"]) {
+  if (!bottleneck) return "Collecting and work orders overlap.";
+  return bottleneck.kind === "harvest"
+    ? `Slowest part: collecting ${bottleneck.resource} (${formatHours(bottleneck.hours)}); the work orders run in between.`
+    : `Slowest part: the work orders on ${bottleneck.producer} (${formatHours(bottleneck.hours)}); collecting runs in between.`;
+}
 
 function Section({
   title,
@@ -93,19 +111,38 @@ function Progress({ held, required }: { held: number; required: number }) {
 }
 
 function EstimateChip({ step }: { step: CraftStep }) {
-  return step.producer.kind === "owned" ? (
-    <Chip
-      size="small"
-      color="success"
-      variant="outlined"
-      label="Your building"
-    />
-  ) : (
+  if (step.producer.kind === "owned") {
+    return (
+      <Chip
+        size="small"
+        color="success"
+        variant="outlined"
+        label="Your building"
+      />
+    );
+  }
+  if (step.producer.kind === "market") {
+    return (
+      <Chip
+        size="small"
+        color="info"
+        variant="outlined"
+        label={`Market · ${formatNumber(step.producer.rentPercent * 100, { maximumFractionDigits: 1 })}% rent`}
+      />
+    );
+  }
+  return (
     <Chip size="small" color="warning" variant="outlined" label="Default PP" />
   );
 }
 
-function StepsTable({ steps }: { steps: CraftStep[] }) {
+function StepsTable({
+  steps,
+  onPpOverride,
+}: {
+  steps: CraftStep[];
+  onPpOverride: Props["onPpOverride"];
+}) {
   return (
     <Table size="small">
       <TableHead>
@@ -127,6 +164,8 @@ function StepsTable({ steps }: { steps: CraftStep[] }) {
               <Typography variant="caption" color="text.secondary">
                 {formatNumber(step.quantity)} of {formatNumber(step.required)}{" "}
                 needed
+                {step.orderQuantity !== step.quantity &&
+                  ` · order ${formatNumber(step.orderQuantity)} (${step.producer.rentPercent > 0 ? "tax + rent" : "10% tax"})`}
               </Typography>
             </TableCell>
             <TableCell>
@@ -146,14 +185,36 @@ function StepsTable({ steps }: { steps: CraftStep[] }) {
               </Typography>
             </TableCell>
             <TableCell align="right">
-              {step.producer.ppPerHour > 0
-                ? formatNumber(step.producer.ppPerHour, {
-                    maximumFractionDigits: 0,
-                  })
-                : "—"}
+              <OverrideField
+                value={
+                  step.producer.ppPerHour > 0 ? step.producer.ppPerHour : null
+                }
+                original={
+                  step.producer.basePpPerHour > 0
+                    ? step.producer.basePpPerHour
+                    : null
+                }
+                overridden={step.producer.ppOverridden}
+                onChange={(value) => onPpOverride(step.producer.key, value)}
+                unit="PP/h"
+                min={1}
+                ariaLabel={`PP per hour of ${step.producer.label}`}
+              />
             </TableCell>
             <TableCell align="right">{step.orders}</TableCell>
-            <TableCell align="right">{hours(step.hours)}</TableCell>
+            <TableCell align="right">
+              {hours(step.hours)}
+              {step.producer.waitHours > 0 && (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  display="block"
+                  noWrap
+                >
+                  + {formatHours(step.producer.waitHours)} queue
+                </Typography>
+              )}
+            </TableCell>
             <TableCell>
               <EstimateChip step={step} />
             </TableCell>
@@ -171,6 +232,11 @@ export default function UpgradePlanView({
   currentLevel,
   targetLevel,
   haveRates,
+  market,
+  onPpOverride,
+  onRateOverride,
+  overrideCount,
+  onResetOverrides,
 }: Props) {
   const [done, setDone] = useState<Set<string>>(new Set());
   const { times } = plan;
@@ -208,31 +274,77 @@ export default function UpgradePlanView({
                 : `Overall time: about ${formatHours(times.totalHours)}`}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Collection, then work orders, then construction (estimate; see the
+              {bottleneckText(times.bottleneck)} Then the construction (see the
               time breakdown).
             </Typography>
           </Stack>
         </Stack>
       </Paper>
 
-      {plan.missingProducers.map((missing) => (
+      {overrideCount > 0 && (
         <Alert
-          key={`${missing.building}:${missing.minimumLevel}`}
           severity="warning"
+          action={
+            <Button color="inherit" size="small" onClick={onResetOverrides}>
+              Reset all
+            </Button>
+          }
         >
-          {missing.ownedButUnfit
-            ? `None of your ${buildingName(missing.building)} buildings can make `
-            : `You don't own a ${buildingName(missing.building)} to make `}
-          {missing.items.join(", ")}
-          {missing.minimumLevel > 1
-            ? ` (needs level ${missing.minimumLevel}+)`
-            : ""}
-          .{" "}
-          {missing.defaultPpPerHour === null
-            ? "No default PP is known for it, so these steps can't be timed."
-            : `The time assumes a rented one at the default PP of ${formatNumber(missing.defaultPpPerHour, { maximumFractionDigits: 0 })} PP/h (the level's base PP cap); its construction is not included.`}
+          Simulation: {overrideCount} PP/h or net /h value
+          {overrideCount === 1 ? " is" : "s are"} overridden (orange). The times
+          below use them, not your real numbers.
         </Alert>
-      ))}
+      )}
+
+      {plan.missingProducers.length > 0 && (
+        <Alert severity="warning">
+          <AlertTitle>Buildings you don&apos;t have</AlertTitle>
+          <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+            {plan.missingProducers.map((missing) => {
+              const onMarket = missing.items.filter((item) =>
+                plan.steps.some(
+                  (step) =>
+                    step.item === item && step.producer.kind === "market"
+                )
+              );
+              const fallback = missing.items.filter(
+                (item) => !onMarket.includes(item)
+              );
+              const fallbackText =
+                missing.defaultPpPerHour === null
+                  ? "no default PP is known, so it can't be timed"
+                  : `timed at the default PP of ${formatNumber(missing.defaultPpPerHour, { maximumFractionDigits: 0 })} PP/h (the level's base PP cap)`;
+              const which = (items: string[]) =>
+                items.length === missing.items.length
+                  ? ""
+                  : `${items.join(", ")}: `;
+              return (
+                <li key={`${missing.building}:${missing.minimumLevel}`}>
+                  <strong>{missing.items.join(", ")}</strong> needs a{" "}
+                  {buildingName(missing.building)}
+                  {missing.minimumLevel > 1
+                    ? ` level ${missing.minimumLevel}+`
+                    : ""}
+                  {missing.ownedButUnfit
+                    ? " (none of yours can make it)"
+                    : " (you don't own one)"}
+                  {" — "}
+                  {[
+                    onMarket.length > 0 &&
+                      `${which(onMarket)}rented from the market (below)`,
+                    fallback.length > 0 && `${which(fallback)}${fallbackText}`,
+                  ]
+                    .filter(Boolean)
+                    .join("; ")}
+                  .
+                </li>
+              );
+            })}
+          </Box>
+        </Alert>
+      )}
+
+      {market}
 
       {/* B. Worksite resources */}
       <Section
@@ -272,9 +384,18 @@ export default function UpgradePlanView({
                   {formatNumber(line.remaining)}
                 </TableCell>
                 <TableCell align="right">
-                  {line.ratePerHour === null
-                    ? "—"
-                    : formatNumber(line.ratePerHour)}
+                  {line.name === "DEC" ? (
+                    "—"
+                  ) : (
+                    <OverrideField
+                      value={line.ratePerHour}
+                      original={line.baseRatePerHour}
+                      overridden={line.rateOverridden}
+                      onChange={(value) => onRateOverride(line.name, value)}
+                      unit="net /h"
+                      ariaLabel={`Net per hour of ${line.name}`}
+                    />
+                  )}
                 </TableCell>
                 <TableCell align="right">
                   {line.remaining <= 0
@@ -293,9 +414,11 @@ export default function UpgradePlanView({
         </Table>
         <Typography variant="caption" color="text.secondary">
           Net /h is what your worksites produce after tax, less what they
-          consume (the Production page&apos;s numbers), ores split at the
-          minimum-case estimate. Worksites produce at the same time, so the
-          longest one sets the collection time.
+          consume (as the player overview&apos;s region net), ores split at the
+          minimum-case estimate. Tax your Castles and Keeps collect is not per
+          hour, so it isn&apos;t counted: a bonus on top. Worksites produce at
+          the same time, so the longest one sets the collection time. Change a
+          Net /h to simulate upgraded worksites.
         </Typography>
       </Section>
 
@@ -307,11 +430,12 @@ export default function UpgradePlanView({
         {processing.length === 0 ? (
           <Typography variant="body2">Everything is held already.</Typography>
         ) : (
-          <StepsTable steps={processing} />
+          <StepsTable steps={processing} onPpOverride={onPpOverride} />
         )}
         <Typography variant="caption" color="text.secondary">
           Inputs first (top to bottom). Each item uses your fastest building
-          that can make it.
+          that can make it. Change a PP/h to simulate a stronger building; it
+          applies to every order on that building.
         </Typography>
       </Section>
 
@@ -342,7 +466,9 @@ export default function UpgradePlanView({
               />
             </Stack>
           ))}
-        {blueprints.length > 0 && <StepsTable steps={blueprints} />}
+        {blueprints.length > 0 && (
+          <StepsTable steps={blueprints} onPpOverride={onPpOverride} />
+        )}
       </Section>
 
       {/* E. Construction */}
@@ -398,9 +524,16 @@ export default function UpgradePlanView({
                 ["Collect resources (longest worksite)", times.harvestHours],
                 ["Processing work orders (sum)", times.processingHours],
                 ["Blueprint work orders (sum)", times.blueprintHours],
+                ...times.producerLoads.map(
+                  (load) =>
+                    [`· ${load.label}`, load.hours] as [string, number | null]
+                ),
+                ["Work orders: the busiest building", times.craftingHours],
                 [
-                  "All work orders, run in parallel where possible",
-                  times.craftingHours,
+                  "Before construction: the slower of collecting and work orders",
+                  times.harvestHours === null || times.craftingHours === null
+                    ? null
+                    : Math.max(times.harvestHours, times.craftingHours),
                 ],
                 ["Building upgrade", times.constructionHours],
               ] as [string, number | null][]
@@ -436,19 +569,31 @@ export default function UpgradePlanView({
           Assumptions:
           <ul style={{ margin: 0 }}>
             <li>
-              Overall = collection + work orders + construction, one after
-              another. Work orders can start on resources you already hold, so
-              the real time is usually shorter.
+              Overall = the slower of collecting and the work orders, then the
+              construction. Work orders start on what you hold and what comes
+              in, and refined items are made while the rest is still being
+              collected, so the two overlap.
             </li>
             <li>
-              Work orders: an item&apos;s inputs are made first; at each step
-              different buildings run at the same time, one building runs its
-              orders in turn. Queue waits for other players&apos; orders and
-              renting are not included.
+              Work orders: different buildings run at the same time, one
+              building runs its orders in turn (its queue wait first, for a
+              rented one). The last batch made from the last resources to come
+              in is not added, so the real time is a bit longer.
             </li>
             <li>
               Resources are summed over all your regions; moving them costs the
               5% transport fee, which is not added.
+            </li>
+            <li>
+              Every order is sized to cover the 10% kingdom tax (and the rent on
+              a rented building), so its inputs are for the larger order. The 5%
+              transport fee for output sent to another region is not added.
+            </li>
+            <li>
+              Tax your Castles and Keeps collect is not counted as income: it is
+              only paid when the other players in the region or tract harvest,
+              and when (or if) they do is unknown. Net /h is your worksites
+              only; collected tax is a bonus on top.
             </li>
             <li>No Time Crystals are used.</li>
           </ul>

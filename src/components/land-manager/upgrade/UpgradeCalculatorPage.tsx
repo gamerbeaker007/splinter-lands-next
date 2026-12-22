@@ -3,6 +3,7 @@
 import BuildingImageLabel from "@/components/buildings/BuildingImageLabel";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
+import { getBuildingCandidates } from "@/lib/frontend/land-buildings-data";
 import { getUpgradeCalculatorData } from "@/lib/frontend/upgrade-calculator-data";
 import { formatNumber } from "@/lib/formatters";
 import {
@@ -12,6 +13,8 @@ import {
 import {
   affinityOfTerrain,
   buildingDefinitions,
+  type AffinityId,
+  type BuildingId,
   buildingImageSrc,
 } from "@/lib/shared/buildings/building-data";
 import {
@@ -21,8 +24,21 @@ import {
   UpgradePlanError,
   type UpgradePlan,
   type UpgradePlanInput,
+  type MarketProducer,
   type UpgradeProducer,
 } from "@/lib/shared/buildings/upgrade-plan";
+import {
+  marketProducerOf,
+  rankMarketCandidates,
+  type MarketPreference,
+} from "@/lib/shared/buildings/upgrade-market";
+import {
+  WORK_ORDER_MAX_QTY,
+  WORK_ORDER_MIN_QTY,
+  workOrderQtyForNet,
+} from "@/lib/shared/buildings/work-order-estimate";
+import { TAX_RATE } from "@/lib/shared/statics";
+import type { SplBuildingCandidate } from "@/types/spl/buildingWorkOrders";
 import { Refresh as RefreshIcon } from "@mui/icons-material";
 import {
   Alert,
@@ -40,6 +56,7 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { toBuildingRow, type BuildingRow } from "../buildings/buildingRows";
 import InventoryEditor from "./InventoryEditor";
+import MarketSection, { type MarketItem } from "./MarketSection";
 import UpgradePlanView from "./UpgradePlanView";
 
 /** Wallet (player balance) items construction takes; the rest are region resources. */
@@ -71,6 +88,151 @@ function toProducer(
     ppDiscount: row.ppDiscount,
     specializations: row.specializations.map((s) => names[s] ?? s),
   };
+}
+
+/** What SPL lists for one item: ranked later, per preference. */
+interface MarketSearch {
+  building: BuildingId;
+  candidates: SplBuildingCandidate[];
+  error: string | null;
+}
+
+/**
+ * Order size to search candidates with: one order of what's needed (capped
+ * at SPL's maximum), after tax, as the Buildings page's "All buildings" search
+ * does, so no building is listed that would refuse it.
+ */
+function searchQuantity(quantity: number): number {
+  return Math.max(
+    WORK_ORDER_MIN_QTY,
+    workOrderQtyForNet({
+      taxRate: TAX_RATE,
+      rentRate: 0,
+      differentRegion: false,
+      net: Math.min(quantity, WORK_ORDER_MAX_QTY),
+    })
+  );
+}
+
+/** Candidates for each item, each read failing on its own. */
+async function searchMarket(
+  items: {
+    name: string;
+    building: BuildingId;
+    symbol: string;
+    quantity: number;
+  }[],
+  fresh: boolean
+): Promise<Record<string, MarketSearch>> {
+  const results = await Promise.allSettled(
+    items.map((item) =>
+      getBuildingCandidates(
+        { itemSymbol: item.symbol, quantity: item.quantity },
+        fresh
+      )
+    )
+  );
+  return Object.fromEntries(
+    items.map((item, i): [string, MarketSearch] => {
+      const r = results[i];
+      return [
+        item.name,
+        r.status === "fulfilled"
+          ? { building: item.building, candidates: r.value, error: null }
+          : {
+              building: item.building,
+              candidates: [],
+              error:
+                r.reason instanceof Error
+                  ? r.reason.message
+                  : "Could not search the market.",
+            },
+      ];
+    })
+  );
+}
+
+/** The candidate used per item (the player's pick, else the ranked first). */
+function chooseMarket(
+  byItem: Record<string, MarketSearch>,
+  preference: MarketPreference,
+  picks: Record<string, number>,
+  player: string,
+  fallbackAffinity: AffinityId,
+  nowMs: number
+): { items: MarketItem[]; producers: Record<string, MarketProducer> } {
+  const items: MarketItem[] = [];
+  const producers: Record<string, MarketProducer> = {};
+  for (const [name, search] of Object.entries(byItem)) {
+    const candidates = rankMarketCandidates(
+      search.candidates,
+      preference,
+      player
+    );
+    const chosen =
+      candidates.find((c) => c.plot_id === picks[name]) ?? candidates[0];
+    items.push({
+      name,
+      buildingName:
+        buildingDefinitions.find((d) => d.id === search.building)?.name ??
+        search.building,
+      candidates,
+      chosenPlotId: chosen?.plot_id ?? null,
+      error: search.error,
+    });
+    const producer =
+      chosen && marketProducerOf(chosen, player, fallbackAffinity, nowMs);
+    if (producer) producers[name] = producer;
+  }
+  return { items, producers };
+}
+
+/** Rounds of searching: a rented building's recipe can need more (its affinity's food). */
+const MAX_MARKET_ROUNDS = 5;
+
+/**
+ * Searches the market for every item none of the player's buildings can make,
+ * then plans with the chosen buildings and searches again for what their
+ * recipes add (a rented building's affinity decides its food, which may need
+ * another rented building), until nothing new is needed.
+ */
+async function searchMarketRounds(
+  planInput: UpgradePlanInput,
+  symbolOf: Map<string, string>,
+  preference: MarketPreference,
+  picks: Record<string, number>,
+  player: string,
+  fresh: boolean
+): Promise<{ readAt: number; byItem: Record<string, MarketSearch> }> {
+  const byItem: Record<string, MarketSearch> = {};
+  for (let round = 0; round < MAX_MARKET_ROUNDS; round++) {
+    const { producers } = chooseMarket(
+      byItem,
+      preference,
+      picks,
+      player,
+      planInput.affinity,
+      Date.now()
+    );
+    const result = tryPlan({ ...planInput, marketProducers: producers });
+    if ("error" in result) break;
+    const next = result.plan.steps
+      .filter(
+        (step) =>
+          step.producer.kind === "default" &&
+          symbolOf.has(step.item) &&
+          !(step.item in byItem)
+      )
+      .map((step) => ({
+        name: step.item,
+        building: step.building,
+        symbol: symbolOf.get(step.item)!,
+        quantity: searchQuantity(step.quantity),
+      }));
+    if (next.length === 0) break;
+    Object.assign(byItem, await searchMarket(next, fresh));
+  }
+  return { readAt: Date.now(), byItem };
 }
 
 /** The plan, or why the selection can't be planned (bad level, missing data). */
@@ -140,6 +302,18 @@ export default function UpgradeCalculatorPage({
   const [plotId, setPlotId] = useState<number | null>(null);
   const [targetLevel, setTargetLevel] = useState<number | null>(null);
   const [overrides, setOverrides] = useState<Record<string, number>>({});
+  const [ppOverrides, setPpOverrides] = useState<Record<string, number>>({});
+  const [rateOverrides, setRateOverrides] = useState<Record<string, number>>(
+    {}
+  );
+  const [preference, setPreference] = useState<MarketPreference>("cheapest");
+  /** Item → plot the player picked instead of the ranked first. */
+  const [marketPicks, setMarketPicks] = useState<Record<string, number>>({});
+  const symbolOf = useMemo(
+    () =>
+      new Map(Object.entries(names).map(([symbol, name]) => [name, symbol])),
+    [names]
+  );
 
   const selected = rows.find((row) => row.plotId === plotId) ?? null;
   const selectedProducer = producers.find((p) => p.key === String(plotId));
@@ -183,9 +357,9 @@ export default function UpgradeCalculatorPage({
     [data, names]
   );
 
-  const result =
+  const planInput: UpgradePlanInput | null =
     selected && selectedProducer && target !== null
-      ? tryPlan({
+      ? {
           catalog,
           building: selectedProducer.building,
           affinity: selectedProducer.affinity,
@@ -196,8 +370,76 @@ export default function UpgradeCalculatorPage({
           inventory,
           producers,
           ratesPerHour,
-        })
+        }
       : null;
+  // Without market buildings first: is anything to rent at all?
+  const basePlan = planInput ? tryPlan(planInput) : null;
+  const needsMarket =
+    !!basePlan &&
+    "plan" in basePlan &&
+    basePlan.plan.steps.some((step) => step.producer.kind === "default");
+  const picksKey = Object.entries(marketPicks)
+    .map(([item, plot]) => `${item}=${plot}`)
+    .join(",");
+  const marketFreshRef = useRef(false);
+  const market = useAsyncData(
+    username && planInput && needsMarket
+      ? `upgrade-market|${username}|${plotId}|${target}|${data?.readAt}|${JSON.stringify(overrides)}|${preference}|${picksKey}|${refreshKey}`
+      : null,
+    async () => {
+      const fresh = marketFreshRef.current;
+      marketFreshRef.current = false;
+      return searchMarketRounds(
+        planInput!,
+        symbolOf,
+        preference,
+        marketPicks,
+        username!,
+        fresh
+      );
+    },
+    { errorMessage: "Failed to search the market", keepPreviousData: true }
+  );
+
+  const marketNow = market.data?.readAt ?? 0;
+  const chosenMarket =
+    username && planInput && needsMarket && market.data
+      ? chooseMarket(
+          market.data.byItem,
+          preference,
+          marketPicks,
+          username,
+          planInput.affinity,
+          marketNow
+        )
+      : { items: [], producers: {} };
+  const marketProducers = chosenMarket.producers;
+
+  const result = planInput
+    ? tryPlan({ ...planInput, marketProducers, ppOverrides, rateOverrides })
+    : null;
+  // Only the searched items the plan still rents (a pick can make one moot).
+  const rented = new Set(
+    result && "plan" in result
+      ? result.plan.steps
+          .filter((step) => step.producer.kind !== "owned")
+          .map((step) => step.item)
+      : []
+  );
+  const marketItems = chosenMarket.items.filter((item) =>
+    rented.has(item.name)
+  );
+
+  const overrideCount =
+    Object.keys(ppOverrides).length + Object.keys(rateOverrides).length;
+  const setOverride =
+    (set: typeof setPpOverrides) => (key: string, value: number | null) =>
+      set((prev) => {
+        const next = { ...prev };
+        if (value === null) delete next[key];
+        else next[key] = value;
+        return next;
+      });
 
   const upgradable = rows.filter(
     (row) =>
@@ -232,7 +474,9 @@ export default function UpgradeCalculatorPage({
           disabled={loading || !username}
           onClick={() => {
             freshRef.current = true;
+            marketFreshRef.current = true;
             void refetch();
+            void market.refetch();
           }}
         >
           Refresh
@@ -386,6 +630,44 @@ export default function UpgradeCalculatorPage({
             currentLevel={selected.level}
             targetLevel={target!}
             haveRates={ratesPerHour !== null}
+            market={
+              username && (
+                <>
+                  {market.error && (
+                    <Alert severity="warning">
+                      Market search: {market.error} Rented buildings are timed
+                      at the default PP.
+                    </Alert>
+                  )}
+                  <MarketSection
+                    items={marketItems}
+                    player={username}
+                    nowMs={marketNow}
+                    loading={market.loading}
+                    preference={preference}
+                    onPreference={(next) => {
+                      setPreference(next);
+                      setMarketPicks({});
+                    }}
+                    onPick={(item, plotId) =>
+                      setMarketPicks((prev) => {
+                        const next = { ...prev };
+                        if (plotId === null) delete next[item];
+                        else next[item] = plotId;
+                        return next;
+                      })
+                    }
+                  />
+                </>
+              )
+            }
+            onPpOverride={setOverride(setPpOverrides)}
+            onRateOverride={setOverride(setRateOverrides)}
+            overrideCount={overrideCount}
+            onResetOverrides={() => {
+              setPpOverrides({});
+              setRateOverrides({});
+            }}
           />
         </>
       )}

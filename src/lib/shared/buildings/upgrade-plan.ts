@@ -14,7 +14,9 @@ import { getFlowSource } from "@/lib/shared/buildings/production-flow";
 import {
   WORK_ORDER_MAX_QTY,
   workOrderInput,
+  workOrderQtyForNet,
 } from "@/lib/shared/buildings/work-order-estimate";
+import { TAX_RATE } from "@/lib/shared/statics";
 
 /**
  * Upgrade plan for one building: every level from the current one to the
@@ -45,6 +47,25 @@ export interface UpgradeProducer {
   specializations: string[];
 }
 
+/**
+ * Another player's building (or one of yours the player's own reads missed)
+ * found on the market for an item none of the player's buildings can make.
+ */
+export interface MarketProducer {
+  /** Unique per building (`market:<plot id>`). */
+  key: string;
+  building: BuildingId;
+  label: string;
+  level: number;
+  affinity: AffinityId;
+  ppPerHour: number;
+  ppDiscount: number;
+  /** Fraction of the output the owner keeps (0.05 = 5%); 0 on your own. */
+  rentPercent: number;
+  /** Hours until its queue reaches a new order (SPL's expected start). */
+  waitHours: number;
+}
+
 export interface UpgradePlanInput {
   catalog: BuildingCatalog;
   building: BuildingId;
@@ -66,6 +87,15 @@ export interface UpgradePlanInput {
    * the worksites consume); null when the deed data could not be read.
    */
   ratesPerHour: Record<string, number> | null;
+  /**
+   * Market buildings by item (display name): used for an item none of the
+   * player's buildings can make, before the default-PP fallback.
+   */
+  marketProducers?: Record<string, MarketProducer>;
+  /** Simulated PP per hour by producer key (`StepProducer.key`). */
+  ppOverrides?: Record<string, number>;
+  /** Simulated net production per hour by resource (display name). */
+  rateOverrides?: Record<string, number>;
 }
 
 export interface UpgradeLevelStage {
@@ -86,14 +116,22 @@ export interface StepProducer {
   building: BuildingId;
   level: number;
   affinity: AffinityId;
+  /** The PP per hour used: the override when there is one. */
   ppPerHour: number;
+  /** The building's own (or default) PP per hour, before any override. */
+  basePpPerHour: number;
+  ppOverridden: boolean;
   ppDiscount: number;
   /**
-   * `owned`: the player's own building. `default`: none of theirs can make
-   * it, so a rented one is assumed at the default PP (`basePpCap` of the
-   * lowest level that makes it).
+   * `owned`: the player's own building. `market`: a building found on the
+   * market (rented). `default`: none found, so a rented one is assumed at the
+   * default PP (`basePpCap` of the lowest level that makes it).
    */
-  kind: "owned" | "default";
+  kind: "owned" | "market" | "default";
+  /** Output share kept as rent (market only; 0 otherwise). */
+  rentPercent: number;
+  /** Queue wait before its first order starts (market only; 0 otherwise). */
+  waitHours: number;
 }
 
 export interface CraftStep {
@@ -105,7 +143,12 @@ export interface CraftStep {
   inventory: number;
   /** What has to be made: max(0, required − inventory). */
   quantity: number;
-  /** Inputs for `quantity`, food included. */
+  /**
+   * What to order so `quantity` is left after the kingdom tax and, on a
+   * rented building, the rent.
+   */
+  orderQuantity: number;
+  /** Inputs for `orderQuantity`, food included. */
   inputs: ResourceAmounts;
   /** Work orders needed (SPL takes at most `WORK_ORDER_MAX_QTY` per order). */
   orders: number;
@@ -128,8 +171,11 @@ export interface BaseResourceLine {
   required: number;
   inventory: number;
   remaining: number;
-  /** Net production per hour; null when the deed data is missing. */
+  /** Net production per hour used (the override when there is one); null when unknown. */
   ratePerHour: number | null;
+  /** The measured net per hour, before any override; null when unknown. */
+  baseRatePerHour: number | null;
+  rateOverridden: boolean;
   /** Null when there is nothing to wait for (remaining 0) or no production. */
   hours: number | null;
 }
@@ -155,6 +201,19 @@ export interface MissingProducer {
   defaultPpPerHour: number | null;
 }
 
+/** Work order hours of one building: its queue wait plus its orders in turn. */
+export interface ProducerLoad {
+  key: string;
+  label: string;
+  hours: number;
+}
+
+/** What sets the time before construction can start. */
+export type UpgradeBottleneck =
+  | { kind: "harvest"; resource: string; hours: number }
+  | { kind: "crafting"; producer: string; hours: number }
+  | null;
+
 export interface UpgradeTimes {
   /** Longest single resource: worksites produce in parallel. */
   harvestHours: number | null;
@@ -162,15 +221,21 @@ export interface UpgradeTimes {
   processingHours: number | null;
   /** Sum of all blueprint work order hours. */
   blueprintHours: number | null;
+  /** Per building: its queue wait plus all its orders, busiest first. */
+  producerLoads: ProducerLoad[];
   /**
-   * Work orders by depth: per depth, each building runs its orders one after
-   * another and different buildings run at the same time; depths follow each
-   * other (inputs first).
+   * The busiest building's load: different buildings work at the same time,
+   * one building runs its orders in turn.
    */
   craftingHours: number | null;
   constructionHours: number | null;
-  /** Harvest, then crafting, then the construction of every level. */
+  /**
+   * Collection and work orders overlap (orders start on the first resources
+   * and refined items, and keep going while the rest comes in), so the
+   * slower of the two, then the construction of every level.
+   */
   totalHours: number | null;
+  bottleneck: UpgradeBottleneck;
   /** Why a time is missing. */
   incomplete: string[];
 }
@@ -256,6 +321,25 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
   }
 
   // ── Who makes each item, and its recipe ──────────────────────────────────
+  const ppOverrides = input.ppOverrides ?? {};
+  const withOverride = <P extends { key: string; ppPerHour: number }>(
+    producer: P
+  ): P =>
+    producer.key in ppOverrides
+      ? { ...producer, ppPerHour: ppOverrides[producer.key] }
+      : producer;
+  function stepProducer(
+    producer: Omit<StepProducer, "basePpPerHour" | "ppOverridden">
+  ): StepProducer {
+    const override = ppOverrides[producer.key];
+    const overridden = override !== undefined;
+    return {
+      ...producer,
+      basePpPerHour: producer.ppPerHour,
+      ppPerHour: overridden ? override : producer.ppPerHour,
+      ppOverridden: overridden,
+    };
+  }
   const producerOf = new Map<string, StepProducer>();
   const recipeOf = new Map<string, Recipe>();
   const missing = new Map<string, MissingProducer>();
@@ -268,9 +352,16 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
         (producer.specializations.length === 0 ||
           producer.specializations.includes(name))
     );
-    const best = fits.sort((a, b) => speedOf(b) - speedOf(a))[0];
+    const best = fits.sort(
+      (a, b) => speedOf(withOverride(b)) - speedOf(withOverride(a))
+    )[0];
     if (best) {
-      producerOf.set(name, { ...best, kind: "owned" });
+      const { specializations: _unused, ...owned } = best;
+      void _unused;
+      producerOf.set(
+        name,
+        stepProducer({ ...owned, kind: "owned", rentPercent: 0, waitHours: 0 })
+      );
       recipeOf.set(name, item.recipes[best.affinity]);
       return;
     }
@@ -289,19 +380,30 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
     };
     entry.items.push(name);
     missing.set(key, entry);
-    producerOf.set(name, {
-      // One rented building per type: its orders run one after another.
-      key: `default:${item.building}`,
-      label: `${building.name} level ${entry.minimumLevel} (rented, default PP)`,
-      building: item.building,
-      level: entry.minimumLevel,
-      // Construction food and stone follow the upgraded building's affinity;
-      // a rented building's is unknown, so the same affinity is assumed.
-      affinity: input.affinity,
-      ppPerHour: defaultPp ?? 0,
-      ppDiscount: stats?.ppDiscount ?? 0,
-      kind: "default",
-    });
+    const market = input.marketProducers?.[name];
+    if (market && market.building === item.building) {
+      producerOf.set(name, stepProducer({ ...market, kind: "market" }));
+      recipeOf.set(name, item.recipes[market.affinity]);
+      return;
+    }
+    producerOf.set(
+      name,
+      stepProducer({
+        // One rented building per type: its orders run one after another.
+        key: `default:${item.building}`,
+        label: `${building.name} level ${entry.minimumLevel} (rented, default PP)`,
+        building: item.building,
+        level: entry.minimumLevel,
+        // Construction food and stone follow the upgraded building's affinity;
+        // a rented building's is unknown, so the same affinity is assumed.
+        affinity: input.affinity,
+        ppPerHour: defaultPp ?? 0,
+        ppDiscount: stats?.ppDiscount ?? 0,
+        kind: "default",
+        rentPercent: 0,
+        waitHours: 0,
+      })
+    );
     recipeOf.set(name, item.recipes[input.affinity]);
   }
 
@@ -349,21 +451,31 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
     }
     if (quantity <= 0) continue;
     const producer = producerOf.get(name)!;
+    // Every order pays the kingdom tax, a rented building's owner also keeps
+    // the rent, both out of the output: order enough to be left with
+    // `quantity` (the transport fee is left out: the output region is
+    // unknown).
+    const orderQuantity = workOrderQtyForNet({
+      taxRate: TAX_RATE,
+      rentRate: producer.rentPercent,
+      differentRegion: false,
+      net: quantity,
+    });
     const inputs: ResourceAmounts = {};
     if (recipe.food.amount > 0) {
       add(
         inputs,
         recipe.food.name,
-        workOrderInput(recipe.food.amount, quantity)
+        workOrderInput(recipe.food.amount, orderQuantity)
       );
     }
     for (const [resource, perUnit] of Object.entries(recipe.inputs)) {
-      add(inputs, resource, workOrderInput(perUnit, quantity));
+      add(inputs, resource, workOrderInput(perUnit, orderQuantity));
     }
     for (const [resource, amount] of Object.entries(inputs)) {
       add(gross, resource, amount);
     }
-    const pp = recipe.pp * quantity * (1 - producer.ppDiscount);
+    const pp = recipe.pp * orderQuantity * (1 - producer.ppDiscount);
     steps.push({
       item: name,
       building: item.building,
@@ -371,8 +483,9 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
       required,
       inventory: held,
       quantity,
+      orderQuantity,
       inputs,
-      orders: Math.ceil(quantity / WORK_ORDER_MAX_QTY),
+      orders: Math.ceil(orderQuantity / WORK_ORDER_MAX_QTY),
       producer,
       pp,
       hours: producer.ppPerHour > 0 ? pp / producer.ppPerHour : null,
@@ -387,7 +500,11 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
       const required = gross[name];
       const held = Math.max(0, inventory[name] ?? 0);
       const remaining = Math.max(0, required - held);
-      const rate = input.ratesPerHour ? (input.ratesPerHour[name] ?? 0) : null;
+      const measured = input.ratesPerHour
+        ? (input.ratesPerHour[name] ?? 0)
+        : null;
+      const override = input.rateOverrides?.[name];
+      const rate = override ?? measured;
       return {
         name,
         source: name === "DEC" ? "Wallet" : getFlowSource(name),
@@ -395,6 +512,8 @@ export function planBuildingUpgrade(input: UpgradePlanInput): UpgradePlan {
         inventory: held,
         remaining,
         ratePerHour: rate,
+        baseRatePerHour: measured,
+        rateOverridden: override !== undefined,
         hours:
           remaining > 0 && rate !== null && rate > 0 ? remaining / rate : null,
       };
@@ -458,6 +577,11 @@ function planTimes(
     unproduced.length > 0 || (!haveRates && short.length > 0)
       ? null
       : Math.max(0, ...short.map((line) => line.hours ?? 0));
+  const slowestResource = short.reduce<BaseResourceLine | null>(
+    (slowest, line) =>
+      (line.hours ?? 0) > (slowest?.hours ?? 0) ? line : slowest,
+    null
+  );
 
   const noRate = steps.filter((step) => step.hours === null);
   if (noRate.length > 0) {
@@ -471,17 +595,19 @@ function planTimes(
   const blueprintHours = sumHours(
     steps.filter((step) => step.isBlueprint).map((step) => step.hours)
   );
-  let craftingHours: number | null = noRate.length > 0 ? null : 0;
-  if (craftingHours !== null) {
-    const depths = [...new Set(steps.map((step) => step.depth))];
-    for (const depth of depths) {
-      const perBuilding: Record<string, number> = {};
-      for (const step of steps.filter((entry) => entry.depth === depth)) {
-        add(perBuilding, step.producer.key, step.hours ?? 0);
-      }
-      craftingHours += Math.max(0, ...Object.values(perBuilding));
-    }
+  const loads = new Map<string, ProducerLoad>();
+  for (const step of steps) {
+    const load = loads.get(step.producer.key) ?? {
+      key: step.producer.key,
+      label: step.producer.label,
+      hours: step.producer.waitHours,
+    };
+    load.hours += step.hours ?? 0;
+    loads.set(step.producer.key, load);
   }
+  const producerLoads = [...loads.values()].sort((a, b) => b.hours - a.hours);
+  const craftingHours =
+    noRate.length > 0 ? null : (producerLoads[0]?.hours ?? 0);
 
   const constructionHours = sumHours(levels.map((level) => level.hours));
   if (constructionHours === null) {
@@ -490,10 +616,28 @@ function planTimes(
     );
   }
 
+  let bottleneck: UpgradeBottleneck = null;
+  if (harvestHours !== null && craftingHours !== null) {
+    if (harvestHours >= craftingHours && slowestResource && harvestHours > 0) {
+      bottleneck = {
+        kind: "harvest",
+        resource: slowestResource.name,
+        hours: harvestHours,
+      };
+    } else if (craftingHours > 0 && producerLoads[0]) {
+      bottleneck = {
+        kind: "crafting",
+        producer: producerLoads[0].label,
+        hours: craftingHours,
+      };
+    }
+  }
+
   return {
     harvestHours,
     processingHours,
     blueprintHours,
+    producerLoads,
     craftingHours,
     constructionHours,
     totalHours:
@@ -501,7 +645,8 @@ function planTimes(
       craftingHours === null ||
       constructionHours === null
         ? null
-        : harvestHours + craftingHours + constructionHours,
+        : Math.max(harvestHours, craftingHours) + constructionHours,
+    bottleneck,
     incomplete,
   };
 }
@@ -532,7 +677,11 @@ export function upgradeChecklist(
       .sort((a, b) => b.depth - a.depth)
       .map((step) => ({
         id: `make:${step.item}`,
-        label: `${step.isBlueprint ? "Craft" : "Produce"} ${fmt(step.quantity)} ${step.item} (${step.producer.label})`,
+        label: `${step.isBlueprint ? "Craft" : "Produce"} ${fmt(step.quantity)} ${step.item}: order ${fmt(step.orderQuantity)} (tax${
+          step.producer.rentPercent > 0
+            ? ` + ${fmt(step.producer.rentPercent * 100)}% rent`
+            : ""
+        }) on ${step.producer.label}`,
       })),
     ...plan.levels.map((level) => ({
       id: `level:${level.to}`,

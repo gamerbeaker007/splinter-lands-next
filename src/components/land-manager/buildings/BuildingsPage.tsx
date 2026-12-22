@@ -61,6 +61,7 @@ import BuildingTable, { type BuildingAction } from "./BuildingTable";
 import BulkSettingsDialog from "./BulkSettingsDialog";
 import ClaimWorkOrdersDialog from "./ClaimWorkOrdersDialog";
 import ItemPicker from "./ItemPicker";
+import PlayerBalanceItems from "./PlayerBalanceItems";
 import PlaceWorkOrderLive from "./PlaceWorkOrderLive";
 import RegionPicker from "./RegionPicker";
 import SpeedUpWorkOrderDialog from "./SpeedUpWorkOrderDialog";
@@ -446,7 +447,15 @@ export default function BuildingsPage({
         regions={allRegions}
         enabledRegions={config.enabled_regions}
         refreshKey={refreshKey}
-      />
+      >
+        {username && (
+          <PlayerBalanceItems
+            catalog={catalog}
+            username={username}
+            refreshKey={refreshKey}
+          />
+        )}
+      </RegionResourceSummary>
       <Stack direction="row" gap={1.5} flexWrap="wrap" alignItems="center">
         <ToggleButtonGroup
           exclusive
