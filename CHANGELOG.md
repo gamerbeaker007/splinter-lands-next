@@ -12,6 +12,14 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.4.2] - 2026-12-24
+
+### Added
+
+- Land Manager – Buildings: "All buildings" can be filtered on affinity. Only the affinities among the found buildings are listed, with the number of buildings each. Not shown for food, as mills use Grain on every terrain.
+
+---
+
 ## [v2.4.1] - 2026-12-21
 
 ### Added

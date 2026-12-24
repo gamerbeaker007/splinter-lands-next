@@ -1,4 +1,6 @@
 import {
+  type AffinityId,
+  affinityOfTerrain,
   buildingDefinitions,
   buildingImageSrc,
 } from "@/lib/shared/buildings/building-data";
@@ -386,6 +388,30 @@ export function filterBuildingRows(
   return selected.size === 0
     ? rows
     : rows.filter((row) => selected.has(row.shorthand));
+}
+
+/** Rows whose terrain has one of the selected affinities; none means all. */
+export function filterAffinityRows(
+  rows: BuildingRow[],
+  selected: readonly AffinityId[]
+): BuildingRow[] {
+  if (selected.length === 0) return rows;
+  return rows.filter((row) => {
+    const affinity = affinityOfTerrain(row.biome);
+    return affinity !== null && selected.includes(affinity.id);
+  });
+}
+
+/** Number of rows per affinity; affinities without rows are absent. */
+export function countAffinities(
+  rows: BuildingRow[]
+): Partial<Record<AffinityId, number>> {
+  const counts: Partial<Record<AffinityId, number>> = {};
+  for (const row of rows) {
+    const id = affinityOfTerrain(row.biome)?.id;
+    if (id) counts[id] = (counts[id] ?? 0) + 1;
+  }
+  return counts;
 }
 
 /** Regions containing at least one of the player's buildings or constructions. */

@@ -57,6 +57,13 @@ export function isRecipeSpecialized(
   return !applies || specializations.includes(recipe.symbol);
 }
 
+/** Whether a mill makes the item (food), on any biome or level. */
+export function isMillItem(catalog: WorkOrderCatalog, symbol: string): boolean {
+  return Object.values(catalog.mill?.recipesByBiome ?? {}).some((recipes) =>
+    recipes.some((recipe) => recipe.symbol === symbol)
+  );
+}
+
 export function levelInfo(
   building: WorkOrderBuilding | undefined,
   level: number

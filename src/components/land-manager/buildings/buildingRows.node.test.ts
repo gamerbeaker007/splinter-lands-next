@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 import {
   type BuildingRow,
   claimLines,
+  countAffinities,
+  filterAffinityRows,
   filterBuildingRegions,
   rowFromCandidate,
   rowFromDeed,
@@ -432,5 +434,28 @@ describe("claimLines", () => {
     expect(
       claimLines([], others, "envy2823", now).filter((l) => l.kind === "rent")
     ).toEqual([]);
+  });
+});
+
+describe("affinity filter", () => {
+  const rows = ["River", "Lake", "Plains", "Unknown"].map((biome, i) =>
+    rowFromCandidate({ ...candidate, plot_id: i, biome }, null, {
+      player: "me",
+      nowMs: 0,
+      timeCrystalPp: 0,
+    })
+  );
+
+  it("counts only the affinities in the rows", () => {
+    expect(countAffinities(rows)).toEqual({ water: 2, life: 1 });
+  });
+
+  it("keeps the rows of the selected affinities, all when none", () => {
+    const plots = (selected: Parameters<typeof filterAffinityRows>[1]) =>
+      filterAffinityRows(rows, selected).map((row) => row.plotId);
+    expect(plots([])).toEqual([0, 1, 2, 3]);
+    expect(plots(["water"])).toEqual([0, 1]);
+    expect(plots(["water", "life"])).toEqual([0, 1, 2]);
+    expect(plots(["fire"])).toEqual([]);
   });
 });

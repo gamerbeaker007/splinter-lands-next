@@ -25,6 +25,10 @@ import {
   UNREAD_COUNT_PAGE,
   type WorkOrderSeenMark,
 } from "@/lib/shared/buildings/work-order-history";
+import {
+  affinities,
+  type AffinityId,
+} from "@/lib/shared/buildings/building-data";
 import { minAllowedWorkOrderPp } from "@/lib/shared/buildings/building-staking-rules";
 import { buildUpdateWorksiteOp } from "@/lib/shared/operations/opBuilders";
 import {
@@ -34,6 +38,7 @@ import {
 import { TAX_RATE } from "@/lib/shared/statics";
 import { useDerivedState } from "@/hooks/useSyncedState";
 import {
+  isMillItem,
   levelInfo,
   type WorkOrderCatalog,
 } from "@/lib/shared/buildings/work-order-catalog";
@@ -56,6 +61,7 @@ import {
 } from "@mui/material";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import AffinityFilterToggle from "./AffinityFilterToggle";
 import BuildingFilterToggle from "./BuildingFilterToggle";
 import BuildingTable, { type BuildingAction } from "./BuildingTable";
 import BulkSettingsDialog from "./BulkSettingsDialog";
@@ -73,6 +79,8 @@ import {
   type BuildingSort,
   type BuildingSortKey,
   claimLines,
+  countAffinities,
+  filterAffinityRows,
   filterBuildingRegions,
   filterBuildingRows,
   type RowContext,
@@ -101,6 +109,8 @@ interface ViewState {
   item: string | null;
   qty: number;
   region: RegionOption | null;
+  /** Affinity filter on the found buildings (`all`); empty shows all. */
+  affinity: AffinityId[];
   sort: BuildingSort | null;
 }
 
@@ -117,6 +127,12 @@ const SORT_KEYS: BuildingSortKey[] = [
   "pp",
 ];
 
+/** Known affinity ids from a comma-separated list. */
+function parseAffinity(value: string | null): AffinityId[] {
+  const ids = value?.split(",") ?? [];
+  return affinities.map((a) => a.id).filter((id) => ids.includes(id));
+}
+
 /** A wanted quantity: fractional with 3 decimals, 1 when empty or invalid. */
 function parseQty(value: string | null): number {
   const qty = roundQty(Number(value));
@@ -132,6 +148,7 @@ function readView(params: URLSearchParams, regions: RegionOption[]): ViewState {
     item: params.get("item"),
     qty: parseQty(params.get("qty")),
     region: findRegionOption(regions, params.get("region")),
+    affinity: parseAffinity(params.get("affinity")),
     sort:
       sortKey && SORT_KEYS.includes(sortKey)
         ? { key: sortKey, dir: params.get("dir") === "asc" ? "asc" : "desc" }
@@ -145,6 +162,7 @@ function writeView(view: ViewState): string {
   if (view.item) params.set("item", view.item);
   if (view.item || view.qty !== 1) params.set("qty", String(view.qty));
   if (view.region) params.set("region", String(view.region.number));
+  if (view.affinity.length > 0) params.set("affinity", view.affinity.join(","));
   if (view.sort) {
     params.set("sort", view.sort.key);
     params.set("dir", view.sort.dir);
@@ -395,7 +413,14 @@ export default function BuildingsPage({
   }, [allRows]);
   const sortKey = view.sort?.key;
   const sortDir = view.sort?.dir;
-  // The building type filter belongs to "My buildings" only.
+  // Mills use Grain on every terrain, so affinity says nothing about food.
+  const showAffinity =
+    findMode && !!view.item && !isMillItem(catalog, view.item);
+  const affinityCounts = useMemo(() => countAffinities(allRows), [allRows]);
+  // As a string: `view` is rebuilt every render.
+  const affinityKey = showAffinity ? view.affinity.join(",") : "";
+  // The building type filter belongs to "My buildings" only, the affinity
+  // filter to "All buildings".
   const mineTab = view.tab === "mine";
   const regionOptions =
     mineTab && data?.kind === "own"
@@ -406,10 +431,13 @@ export default function BuildingsPage({
   const rows = useMemo(
     () =>
       sortBuildingRows(
-        filterBuildingRows(allRows, new Set(mineTab ? selected : [])),
+        filterAffinityRows(
+          filterBuildingRows(allRows, new Set(mineTab ? selected : [])),
+          parseAffinity(affinityKey)
+        ),
         sortKey && sortDir ? { key: sortKey, dir: sortDir } : null
       ),
-    [allRows, mineTab, selected, sortKey, sortDir]
+    [allRows, mineTab, selected, affinityKey, sortKey, sortDir]
   );
   // Settings change the player's own buildings in the region filter (on
   // "My buildings" also the type filter: exactly the rows shown).
@@ -531,11 +559,6 @@ export default function BuildingsPage({
               size="small"
               type="number"
               label="You want"
-              helperText={
-                view.item && orderQty !== view.qty
-                  ? `Order ≥ ${orderQty} (after tax)`
-                  : undefined
-              }
               value={qtyDraft}
               onChange={(e) => setQtyDraft(e.target.value)}
               onBlur={commitQty}
@@ -543,6 +566,15 @@ export default function BuildingsPage({
               slotProps={{ htmlInput: { min: 0.001, step: 0.001 } }}
               sx={{ width: 120 }}
             />
+            {view.item && orderQty !== view.qty && (
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ alignSelf: "center" }}
+              >
+                Order ≥ {orderQty} (after tax)
+              </Typography>
+            )}
           </>
         )}
         {!historyMode && (
@@ -558,6 +590,13 @@ export default function BuildingsPage({
           value={selected}
           counts={counts}
           onChange={setSelected}
+        />
+      )}
+      {showAffinity && data && (
+        <AffinityFilterToggle
+          value={view.affinity}
+          counts={affinityCounts}
+          onChange={(affinity) => setView({ affinity })}
         />
       )}
       {actions.error && (
@@ -590,11 +629,13 @@ export default function BuildingsPage({
         <CircularProgress />
       ) : rows.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
-          {findMode
-            ? `No building can make ${view.qty} × ${view.item}${view.region ? ` in ${view.region.uid}` : ""} right now.`
-            : view.tab === "queue"
-              ? "You have no work orders."
-              : "No buildings."}
+          {findMode && allRows.length > 0
+            ? "No buildings with the selected affinity."
+            : findMode
+              ? `No building can make ${view.qty} × ${view.item}${view.region ? ` in ${view.region.uid}` : ""} right now.`
+              : view.tab === "queue"
+                ? "You have no work orders."
+                : "No buildings."}
         </Typography>
       ) : (
         <BuildingTable
