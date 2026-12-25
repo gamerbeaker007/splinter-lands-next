@@ -89,7 +89,7 @@ describe("marketProducerOf", () => {
     expect(marketProducerOf(candidate({}), "me", "fire", NOW)).toEqual({
       key: "market:1",
       building: "sawmill",
-      label: "Sawmill L2 · #1-2-3 (bob)",
+      label: "Sawmill L2 · T-001-02-003 (bob)",
       level: 2,
       affinity: "earth",
       ppPerHour: 5_000,

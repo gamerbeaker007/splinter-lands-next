@@ -69,7 +69,7 @@ const definitionByShorthand = new Map<
 >(buildingDefinitions.map((definition) => [definition.shorthand, definition]));
 
 function plotLabel(row: BuildingRow): string {
-  return `${row.name} L${row.level} · #${row.regionNumber}-${row.tractNumber}-${row.plotNumber}`;
+  return `${row.name} L${row.level} · ${row.plotLabel}`;
 }
 
 function toProducer(

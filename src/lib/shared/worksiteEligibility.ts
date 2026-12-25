@@ -1,3 +1,4 @@
+import { formatPlotLabel } from "@/lib/shared/plotLabel";
 import { formatInt } from "@/lib/formatters";
 import { buildingRulesApply } from "@/lib/shared/buildings/building-staking-rules";
 import { DeedComplete } from "@/types/deed";
@@ -140,7 +141,7 @@ export function getWorksitePlotState(
 }
 
 export function plotLabelOf(deed: DeedComplete): string {
-  return `P-${deed.region_number}-${deed.tract_number}-${deed.plot_number}`;
+  return formatPlotLabel(deed);
 }
 
 // ── Static (plot-type) compatibility ─────────────────────────────────────────

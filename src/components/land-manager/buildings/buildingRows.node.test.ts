@@ -207,6 +207,7 @@ describe("rows from a deed (running orders)", () => {
         region_number: 1,
         tract_number: 3,
         plot_number: 2,
+        territory: "Pristine Northwest",
         deed_type: "River",
         building_type: null,
       },

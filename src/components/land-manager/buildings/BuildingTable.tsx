@@ -12,11 +12,15 @@ import {
   MS_PER_HOUR,
 } from "@/lib/shared/buildings/work-order-estimate";
 import { resourceIconUrl } from "@/lib/shared/resourceIcons";
-import { getLandManagerProductionLink } from "@/lib/utils/deedUtil";
+import {
+  getLandManagerProductionLink,
+  getManageLinkPlot,
+} from "@/lib/utils/deedUtil";
 import {
   Add as AddIcon,
   FastForward as FastForwardIcon,
   MoreVert as MoreVertIcon,
+  OpenInNew as OpenInNewIcon,
   Settings as SettingsIcon,
   Tune as TuneIcon,
 } from "@mui/icons-material";
@@ -361,7 +365,7 @@ export default function BuildingTable({
                     />
                   </TableCell>
                   <TableCell>{foodDiscountLabel(row.foodDiscount)}</TableCell>
-                  <TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
                     {row.isOwn ? (
                       <MuiLink
                         component={Link}
@@ -371,10 +375,10 @@ export default function BuildingTable({
                           row.plotNumber
                         )}
                       >
-                        {row.regionUid} · {row.plotId}
+                        {row.plotLabel}
                       </MuiLink>
                     ) : (
-                      `${row.regionUid} · ${row.plotId}`
+                      row.plotLabel
                     )}
                   </TableCell>
                   {showOwnership && <TableCell>{row.owner}</TableCell>}
@@ -579,6 +583,20 @@ export default function BuildingTable({
         open={Boolean(menu)}
         onClose={closeMenu}
       >
+        {menuRow && (
+          <MenuItem
+            component="a"
+            href={getManageLinkPlot(menuRow.regionNumber, menuRow.plotId)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={closeMenu}
+          >
+            <ListItemIcon>
+              <OpenInNewIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Open in Splinterlands</ListItemText>
+          </MenuItem>
+        )}
         {menuRow && (
           <MenuItem
             disabled={busy || !canPlaceWorkOrder(menuRow)}

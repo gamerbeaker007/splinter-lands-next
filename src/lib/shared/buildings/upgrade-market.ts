@@ -1,3 +1,4 @@
+import { formatPlotLabel } from "@/lib/shared/plotLabel";
 import {
   affinityOfTerrain,
   buildingDefinitions,
@@ -76,7 +77,7 @@ export function marketProducerOf(
   return {
     key: `market:${candidate.plot_id}`,
     building: definition.id,
-    label: `${definition.name} L${candidate.building_level} · #${candidate.region_number}-${candidate.tract_number}-${candidate.plot_number} (${own ? "yours" : candidate.building_owner})`,
+    label: `${definition.name} L${candidate.building_level} · ${formatPlotLabel(candidate)} (${own ? "yours" : candidate.building_owner})`,
     level: candidate.building_level,
     affinity: affinityOfTerrain(candidate.biome)?.id ?? fallbackAffinity,
     ppPerHour: candidate.building_work_order_pp,

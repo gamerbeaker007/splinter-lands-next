@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPlotLabel } from "@/lib/shared/plotLabel";
 import { formatHours, formatNumber } from "@/lib/formatters";
 import {
   candidateRent,
@@ -53,7 +54,7 @@ const pct = (fraction: number) =>
 
 function candidateLabel(c: SplBuildingCandidate, player: string): string {
   const owner = c.building_owner === player ? "yours" : c.building_owner;
-  return `L${c.building_level} #${c.region_number}-${c.tract_number}-${c.plot_number} · ${owner} · ${pct(candidateRent(c, player))} rent`;
+  return `L${c.building_level} ${formatPlotLabel(c)} · ${owner} · ${pct(candidateRent(c, player))} rent`;
 }
 
 /**

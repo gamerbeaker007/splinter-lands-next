@@ -1,3 +1,4 @@
+import { formatPlotLabel } from "@/lib/shared/plotLabel";
 import { getWorksitePlotState } from "@/lib/shared/worksiteEligibility";
 import { getDeedWorksiteType } from "@/lib/filters";
 import {
@@ -25,7 +26,7 @@ export interface ProductionRow {
   plotId: number;
   /** Building type ("mill", "assembly", …) on a building plot; null otherwise. */
   buildingShorthand: string | null;
-  /** P-{region}-{tract}-{plot}. */
+  /** "W-095-07-100" (`formatPlotLabel`). */
   label: string;
   /** Worksite type or, on a building plot, the building's name; "" when undeveloped. */
   worksiteType: string;
@@ -158,7 +159,7 @@ export function toProductionRow(
     plotNumber: deed.plot_number,
     plotId: deed.plot_id,
     buildingShorthand: deed.buildingDetail?.building_type ?? null,
-    label: `P-${deed.region_number}-${deed.tract_number}-${deed.plot_number}`,
+    label: formatPlotLabel(deed),
     biomeModifiers: getBiomeModifiersFromStakingDetail(deed.stakingDetail),
     // A building plot has no worksite record: show the building instead.
     worksiteType: buildingName(deed) ?? getDeedWorksiteType(deed) ?? "",

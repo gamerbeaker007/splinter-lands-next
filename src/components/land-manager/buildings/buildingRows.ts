@@ -1,3 +1,4 @@
+import { formatPlotLabel } from "@/lib/shared/plotLabel";
 import {
   type AffinityId,
   affinityOfTerrain,
@@ -49,6 +50,8 @@ export interface BuildingRow {
   regionNumber: number;
   tractNumber: number;
   plotNumber: number;
+  /** "W-095-07-100" (`formatPlotLabel`). */
+  plotLabel: string;
   taxRate: number;
   /** PP per hour the building works its queue with. */
   ppPerHour: number;
@@ -101,6 +104,8 @@ interface RowIdentity {
   regionNumber: number;
   tractNumber: number;
   plotNumber: number;
+  /** "W-095-07-100" (`formatPlotLabel`). */
+  plotLabel: string;
   taxRate: number;
   ppPerHour: number;
   /** Fraction off an order's PP at this level (0.1 = 10%). */
@@ -212,6 +217,7 @@ export function toBuildingRow(
       regionNumber: deed.region_number,
       tractNumber: deed.tract_number,
       plotNumber: deed.plot_number,
+      plotLabel: formatPlotLabel(deed),
       // Work orders pay the flat kingdom tax (SPL's screen: qty × 0.1).
       taxRate: TAX_RATE,
       ppPerHour: staking?.total_work_per_hour ?? 0,
@@ -250,6 +256,7 @@ export function rowFromCandidate(
       regionNumber: candidate.region_number,
       tractNumber: candidate.tract_number,
       plotNumber: candidate.plot_number,
+      plotLabel: formatPlotLabel(candidate),
       // Work orders pay the flat kingdom tax (SPL's screen: qty × 0.1).
       taxRate: TAX_RATE,
       ppPerHour: candidate.building_work_order_pp,
@@ -281,6 +288,7 @@ export function rowFromDeed(
     | "region_number"
     | "tract_number"
     | "plot_number"
+    | "territory"
   >,
   settings: SplCurrentBuilding | null,
   context: RowContext
@@ -297,6 +305,7 @@ export function rowFromDeed(
       regionNumber: deed.region_number,
       tractNumber: deed.tract_number,
       plotNumber: deed.plot_number,
+      plotLabel: formatPlotLabel(deed),
       taxRate: TAX_RATE,
       ppPerHour: 0,
       ppDiscount: 0,

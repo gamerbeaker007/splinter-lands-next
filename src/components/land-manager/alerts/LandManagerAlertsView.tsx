@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPlotLabel } from "@/lib/shared/plotLabel";
 import { AssignedWorkersAlerts } from "@/components/player-overview/player-dashboard/alerts/AssingedWorkersAlerts";
 import { BloodlineReleaseNote } from "@/components/player-overview/player-dashboard/alerts/BloodlineReleaseNote";
 import { DeedAlertSection } from "@/components/player-overview/player-dashboard/alerts/DeedAlertSection";
@@ -552,8 +553,7 @@ export default function LandManagerAlertsView({
           details: (
             <PlotChips
               labels={plots.map(
-                (p) =>
-                  `R${p.region_number}-${p.tract_number}-${p.plot_number} (${p.empty_slots} empty)`
+                (p) => `${formatPlotLabel(p)} (${p.empty_slots} empty)`
               )}
             />
           ),

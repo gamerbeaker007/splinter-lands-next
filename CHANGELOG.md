@@ -12,6 +12,18 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.4.4] - 2026-12-25
+
+### Added
+
+- Land Manager – Buildings: the actions menu of a building has "Open in Splinterlands", like the Production page.
+
+### Changed
+
+- Land Manager: plots on the Buildings, Production, Worksites and Upgrade Calculator pages (and in the alerts and dialogs that name a plot) are shown as territory letter, region, tract and plot with fixed digits, e.g. "W-095-07-100".
+
+---
+
 ## [v2.4.3] - 2026-12-25
 
 ### Added
