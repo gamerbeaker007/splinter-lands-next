@@ -12,6 +12,22 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.4.3] - 2026-12-25
+
+### Added
+
+- Land Manager – Buildings: the work order dialog has a "Max" button next to the amount you want to receive. It fills in the most you can get from the resources in the chosen input region, after tax, transport and rent, and also respects your Cinder balance, the chosen Time Crystals and the building owner's limits.
+
+### Changed
+
+- Land Manager – Buildings: the work order dialog is wider, so all foods of a Mill fit in one row.
+
+### Fixed
+
+- Land Manager – Buildings: Refresh now also updates the resource and item balances at the top of the page, as does placing or claiming a work order.
+
+---
+
 ## [v2.4.2] - 2026-12-24
 
 ### Added

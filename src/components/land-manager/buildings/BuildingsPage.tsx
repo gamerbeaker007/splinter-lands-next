@@ -333,7 +333,16 @@ export default function BuildingsPage({
 
   const [selected, setSelected] = useState<string[]>([]);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
-  const { auth, allRegions, config, refreshKey } = useLandManagerContext();
+  const {
+    auth,
+    allRegions,
+    config,
+    refreshKey: shellRefreshKey,
+  } = useLandManagerContext();
+  // Refresh and actions here re-read the resource and item cards only; the
+  // shell's `triggerRefresh` would also re-read the slow production overview.
+  const [resourceRefresh, setResourceRefresh] = useState(0);
+  const refreshKey = shellRefreshKey + resourceRefresh;
 
   // History badge: claimed orders newer than the player's seen mark (DB),
   // counted on the first history page. Read on every view.
@@ -462,6 +471,7 @@ export default function BuildingsPage({
     if (!historyMode) void refetch({ silent });
     if (ownAlongside) void ownSource.refetch({ silent });
     void unread.refetch({ silent: true });
+    setResourceRefresh((n) => n + 1);
     if (historyMode) setHistoryRefresh((n) => n + 1);
   };
   const reload = () => readLive(true);

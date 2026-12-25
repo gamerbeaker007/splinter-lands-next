@@ -2,6 +2,7 @@ import {
   estimateWorkOrderTime,
   maxEndDateFor,
   maxUsefulTimeCrystals,
+  maxWorkOrderQty,
   queueWaitHours,
   remainingOrderPp,
   ceilQty,
@@ -289,6 +290,25 @@ describe("work order estimate", () => {
       );
     }
     expect(workOrderQtyForNet({ ...rented, net: 80 })).toBe(100);
+  });
+
+  it("finds the largest order the resources cover, to 0.001", () => {
+    // 4 per item from 10,000.001 in the region.
+    expect(maxWorkOrderQty((q) => workOrderInput(4, q) <= 10_000.001)).toBe(
+      2500
+    );
+    expect(maxWorkOrderQty((q) => workOrderInput(3, q) <= 100)).toBe(33.333);
+    expect(maxWorkOrderQty(() => true)).toBe(100_000);
+    expect(maxWorkOrderQty(() => true, 250)).toBe(250);
+    expect(maxWorkOrderQty(() => false)).toBe(0);
+  });
+
+  it("never sizes the max's net back to more than the max order", () => {
+    const fees = { taxRate: 0.1, rentRate: 0.045, differentRegion: true };
+    for (const max of [1, 33.333, 2500, 99_999.999]) {
+      const { net } = workOrderOutput({ ...fees, qty: max });
+      expect(workOrderQtyForNet({ ...fees, net })).toBeLessThanOrEqual(max);
+    }
   });
 
   it("scales inputs, PP and food by fractional quantities, rounded up", () => {

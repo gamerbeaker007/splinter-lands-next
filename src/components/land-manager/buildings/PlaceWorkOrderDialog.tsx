@@ -20,8 +20,10 @@ import {
   estimateWorkOrderTime,
   maxEndDateFor,
   maxUsefulTimeCrystals,
+  maxWorkOrderQty,
   queueWaitHours,
   workOrderFood,
+  WORK_ORDER_MIN_QTY,
   WORK_ORDER_TRANSPORT_FEE,
   workOrderFitIssue,
   workOrderInput,
@@ -295,26 +297,51 @@ export default function PlaceWorkOrderDialog({
   // rounded up to 0.001), the player keeps at least what they asked for.
   const wantedNet = roundQty(Math.max(0, wanted || 0));
   const orderQty = recipe ? workOrderQtyForNet({ ...fees, net: wantedNet }) : 0;
-  const ppRequired = recipe
-    ? workOrderPp(recipe, orderQty, level?.ppDiscount ?? 0)
-    : 0;
-  const usefulCrystals = maxUsefulTimeCrystals(
-    ppRequired,
-    target.timeCrystalPp
-  );
-  const usedCrystals = Math.min(
-    Math.max(0, Math.floor(crystals) || 0),
-    usefulCrystals
-  );
-  const estimate = recipe
-    ? estimateWorkOrderTime({
-        ppRequired,
-        ppPerHour: target.ppPerHour,
-        timeCrystals: usedCrystals,
-        timeCrystalPp: target.timeCrystalPp,
-        waitHours: queueWaitHours(target.queue, now),
-      })
-    : null;
+  const waitHours = queueWaitHours(target.queue, now);
+  /** Crystals, time, food and resources for an order of `qty`. */
+  const planOrder = (r: WorkOrderRecipe, qty: number) => {
+    const ppRequired = workOrderPp(r, qty, level?.ppDiscount ?? 0);
+    const usefulCrystals = maxUsefulTimeCrystals(
+      ppRequired,
+      target.timeCrystalPp
+    );
+    const usedCrystals = Math.min(
+      Math.max(0, Math.floor(crystals) || 0),
+      usefulCrystals
+    );
+    const estimate = estimateWorkOrderTime({
+      ppRequired,
+      ppPerHour: target.ppPerHour,
+      timeCrystals: usedCrystals,
+      timeCrystalPp: target.timeCrystalPp,
+      waitHours,
+    });
+    const foodAmount = estimate
+      ? workOrderFood(r.foodPerUnit, qty, estimate, target.foodDiscount ?? 0)
+      : null;
+    return {
+      usefulCrystals,
+      usedCrystals,
+      estimate,
+      foodAmount,
+      needs: foodAmount !== null ? needsOf(r, qty, foodAmount) : [],
+    };
+  };
+  const {
+    usefulCrystals,
+    usedCrystals,
+    estimate,
+    foodAmount,
+    needs,
+  }: ReturnType<typeof planOrder> = recipe
+    ? planOrder(recipe, orderQty)
+    : {
+        usefulCrystals: 0,
+        usedCrystals: 0,
+        estimate: null,
+        foodAmount: null,
+        needs: [],
+      };
 
   const taxRate = target.taxRate;
   const output = workOrderOutput({ ...fees, qty: orderQty });
@@ -326,15 +353,6 @@ export default function PlaceWorkOrderDialog({
       ? "Enter how much you want to receive"
       : workOrderFitIssue(orderQty, estimate?.runHours ?? 0, target.limits);
 
-  const foodAmount =
-    recipe && estimate
-      ? workOrderFood(
-          recipe.foodPerUnit,
-          orderQty,
-          estimate,
-          target.foodDiscount ?? 0
-        )
-      : null;
   const foodWithoutDiscount =
     recipe && estimate
       ? workOrderFood(recipe.foodPerUnit, orderQty, estimate)
@@ -343,13 +361,15 @@ export default function PlaceWorkOrderDialog({
     foodAmount !== null && foodWithoutDiscount !== null
       ? roundQty(foodWithoutDiscount - foodAmount)
       : null;
-  const needs =
-    recipe && foodAmount !== null ? needsOf(recipe, orderQty, foodAmount) : [];
   const cinderNeed = needs.find(
     (need) => !need.region && need.symbol === "CINDER"
   );
+  // By recipe, not by amount: Max needs the balance at any quantity.
+  const usesCinder = !!recipe?.inputs.some(
+    (i) => i.type !== "LR" && i.symbol === "CINDER"
+  );
   const cinderBalance = useAsyncData(
-    cinderNeed ? `cinder-balance|${player}|${symbol}` : null,
+    usesCinder ? `cinder-balance|${player}|${symbol}` : null,
     () => getCinderBalance(player),
     {
       errorMessage: "Failed to load Cinder balance",
@@ -388,12 +408,38 @@ export default function PlaceWorkOrderDialog({
     cinderBalance.data !== undefined &&
     cinderBalance.data < cinderNeed.amount;
   const cinderBalanceUnknown =
-    !!cinderNeed &&
+    usesCinder &&
     (cinderBalance.data === undefined ||
       cinderBalance.loading ||
       cinderBalance.error !== null);
   const balancesUnknown =
     !regionBalance || owned.loading || cinderBalanceUnknown;
+  // The largest order the input region (and Cinder balance) pays for with the
+  // chosen crystals, within the owner's limits; null while balances load.
+  const maxOrderQty = (() => {
+    if (!recipe || balancesUnknown) return null;
+    const { limits } = target;
+    const qty = maxWorkOrderQty((q) => {
+      const plan = planOrder(recipe, q);
+      if (!plan.estimate) return false;
+      if (limits && plan.estimate.runHours > limits.maxHours) return false;
+      return plan.needs.every(
+        (need) => (have(need) ?? Infinity) >= need.amount
+      );
+    }, limits?.maxItems);
+    return qty >= Math.max(WORK_ORDER_MIN_QTY, limits?.minItems ?? 0) ? qty : 0;
+  })();
+  // The field holds what the player receives, so Max fills in the net.
+  const maxNet =
+    maxOrderQty === null
+      ? null
+      : workOrderOutput({ ...fees, qty: maxOrderQty }).net;
+  const maxHint =
+    maxNet === null
+      ? "Your balances are not loaded"
+      : maxNet > 0
+        ? `Receive ${fmt(maxNet)} (order ${fmt(maxOrderQty ?? 0)}): the most your input region's resources and the building's limits allow`
+        : "No order possible with the input region's resources and the building's limits";
   const sourceNote = (uid: string) => {
     const missing = shortIn(uid);
     if (!missing) return "";
@@ -435,8 +481,10 @@ export default function PlaceWorkOrderDialog({
     <Dialog
       open
       onClose={tx.busy ? undefined : onClose}
-      maxWidth="sm"
+      maxWidth={false}
       fullWidth
+      // Wide enough for the Mill's 7 foods in one row.
+      slotProps={{ paper: { sx: { maxWidth: 780 } } }}
     >
       <DialogTitle>
         Work order — {target.name} L{target.level} (plot {target.plotId})
@@ -529,19 +577,49 @@ export default function PlaceWorkOrderDialog({
             )}
           </Stack>
           <Stack direction="row" spacing={2}>
-            <TextField
-              size="small"
-              type="number"
-              label={`You want to receive${symbol ? ` (${symbol})` : ""}`}
-              value={wanted}
-              disabled={tx.busy}
-              onChange={(e) => setWanted(Number(e.target.value))}
-              helperText={
-                recipe && wantedNet > 0 ? `Order: ${fmt(orderQty)}` : " "
-              }
-              slotProps={{ htmlInput: { min: 0.001, step: 0.001 } }}
-              fullWidth
-            />
+            <Stack
+              direction="row"
+              alignItems="flex-start"
+              sx={{ width: "100%" }}
+            >
+              <TextField
+                size="small"
+                type="number"
+                label={`You want to receive${symbol ? ` (${symbol})` : ""}`}
+                value={wanted}
+                disabled={tx.busy}
+                onChange={(e) => setWanted(Number(e.target.value))}
+                helperText={
+                  recipe && wantedNet > 0 ? `Order: ${fmt(orderQty)}` : " "
+                }
+                slotProps={{ htmlInput: { min: 0.001, step: 0.001 } }}
+                fullWidth
+                sx={{
+                  "& .MuiOutlinedInput-root": {
+                    borderTopRightRadius: 0,
+                    borderBottomRightRadius: 0,
+                  },
+                }}
+              />
+              <Tooltip title={maxHint}>
+                {/* A disabled button fires no hover events; the span does. */}
+                <span>
+                  <Button
+                    variant="outlined"
+                    disabled={tx.busy || !maxNet}
+                    onClick={() => maxNet && setWanted(maxNet)}
+                    sx={{
+                      height: 40,
+                      ml: "-1px",
+                      borderTopLeftRadius: 0,
+                      borderBottomLeftRadius: 0,
+                    }}
+                  >
+                    Max
+                  </Button>
+                </span>
+              </Tooltip>
+            </Stack>
             <TextField
               size="small"
               type="number"

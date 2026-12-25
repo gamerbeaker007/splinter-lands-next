@@ -103,12 +103,13 @@ async function loadEnabledRegionData(
 /**
  * Every region holding anything, plots or not. The production overview only
  * lists regions with a plot, so balances come from `/land/resources/owned`
- * (one all-resources read, memoised).
+ * (one all-resources read, memoised unless `fresh`).
  */
 async function loadAllRegionData(
-  withPlots: RegionOption[]
+  withPlots: RegionOption[],
+  fresh: boolean
 ): Promise<RegionData> {
-  const owned = await getOwnedResources();
+  const owned = await getOwnedResources(undefined, fresh);
   const regions = new Map<string, RegionOption>(
     [...withPlots, ...owned.regions].map((r) => [r.uid, r])
   );
@@ -164,7 +165,7 @@ export default function RegionResourceSummary({
     async () => {
       const [regionData, walletBalances] = await Promise.all([
         showAll
-          ? loadAllRegionData(regions.map(toRegionOption))
+          ? loadAllRegionData(regions.map(toRegionOption), refreshKey > 0)
           : loadEnabledRegionData(enabledOptions),
         username
           ? getWalletTokenBalances(username, ["DEC", "CINDER", "VOUCHER"])

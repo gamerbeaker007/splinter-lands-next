@@ -266,6 +266,27 @@ export function workOrderQtyForNet(
   return qty;
 }
 
+/**
+ * The largest order quantity (3 decimals, up to `maxQty`) for which `fits`
+ * holds; 0 when none does. `fits` must stay false once it turns false: costs
+ * and run time only grow with the quantity.
+ */
+export function maxWorkOrderQty(
+  fits: (qty: number) => boolean,
+  maxQty: number = WORK_ORDER_MAX_QTY
+): number {
+  // Searched in whole steps of 0.001, so no float drift.
+  const steps = 10 ** WORK_ORDER_QTY_DECIMALS;
+  let low = 0;
+  let high = Math.floor(roundQty(Math.min(maxQty, WORK_ORDER_MAX_QTY) * steps));
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (fits(mid / steps)) low = mid;
+    else high = mid - 1;
+  }
+  return low / steps;
+}
+
 /** A building owner's limits on the orders others place (`sm_set_building_props`). */
 export interface WorkOrderLimits {
   minItems: number;
