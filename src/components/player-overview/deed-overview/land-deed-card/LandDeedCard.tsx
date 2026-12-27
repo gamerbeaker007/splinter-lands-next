@@ -27,6 +27,7 @@ import { WorksiteInfo } from "./info-sections/WorksiteInfo";
 import { DeedHistoryLink } from "./link-components/DeedHistoryLink";
 import { HarvestLink } from "./link-components/HarvestLink";
 import { ManageLink } from "./link-components/ManageLink";
+import { WorkOrdersLink } from "./link-components/WorkOrdersLink";
 
 export type LandDeedCardProps = {
   deed: DeedComplete;
@@ -111,6 +112,7 @@ export const LandDeedCard: React.FC<LandDeedCardProps> = ({
         }}
       >
         <DeedHistoryLink deedUid={deed.deed_uid!} />
+        {isBuilding && <WorkOrdersLink player={deed.player} plotId={plotId} />}
         <ManageLink
           regionNumber={regionNumber}
           plotId={plotId}

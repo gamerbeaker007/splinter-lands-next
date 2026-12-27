@@ -16,7 +16,7 @@ import { RegionOption } from "@/lib/shared/regions/regionOptions";
 import { saveLandManagerConfig } from "@/lib/backend/actions/land-manager/config-actions";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
 import { formatCompactNumber } from "@/lib/formatters";
-import { resourceRank } from "@/lib/shared/resourceGroups";
+import { groupResources } from "@/lib/shared/resourceGroups";
 import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { LandManagerOwnedRegion } from "@/types/landManager";
 import {
@@ -58,8 +58,7 @@ const VOUCHER_SYMBOL = "VOUCHER";
 
 /**
  * Every resource to sum: the produced ones always (0 included), plus anything
- * else a selected region holds (bars, planks, foods, stones, AURA, …), in
- * the supply page's group order.
+ * else a selected region holds (bars, planks, foods, stones, AURA, …).
  */
 function summaryResources(
   balances: Record<string, Record<string, number>>
@@ -69,9 +68,9 @@ function summaryResources(
       .filter(([, amount]) => amount > 0)
       .map(([symbol]) => symbol)
   );
-  return [...new Set([...REGIONAL_RESOURCES, "RESEARCH", ...held])]
-    .filter((symbol) => !NOT_SUMMED.has(symbol))
-    .sort((a, b) => resourceRank(a) - resourceRank(b));
+  return [...new Set([...REGIONAL_RESOURCES, "RESEARCH", ...held])].filter(
+    (symbol) => !NOT_SUMMED.has(symbol)
+  );
 }
 
 /** Slow enough that the Save / Reset buttons visibly ease in. */
@@ -185,7 +184,7 @@ export default function RegionResourceSummary({
   const dec = data?.dec ?? null;
   const cinder = data?.cinder ?? null;
   const voucher = data?.voucher ?? null;
-  const summarySymbols = summaryResources(balances);
+  const resourceGroups = groupResources(summaryResources(balances));
 
   const breakdownFor = (symbol: string): RegionAmount[] =>
     visibleRegions.map((region) => ({
@@ -390,26 +389,35 @@ export default function RegionResourceSummary({
         <Stack direction="row" gap={1} flexWrap="wrap" inert={loading}>
           {data && (
             <>
-              {summarySymbols.map((symbol) => (
-                <ResourceSummaryCard
-                  key={symbol}
-                  symbol={symbol}
-                  total={totalFor(symbol)}
-                  breakdown={breakdownFor(symbol)}
-                  onClick={
-                    symbol === "RESEARCH"
-                      ? undefined
-                      : () => setActionSymbol(symbol)
-                  }
-                />
+              {resourceGroups.map((group) => (
+                <CardGroup key={group.id} label={group.label}>
+                  {group.symbols.map((symbol) => (
+                    <ResourceSummaryCard
+                      key={symbol}
+                      symbol={symbol}
+                      total={totalFor(symbol)}
+                      breakdown={breakdownFor(symbol)}
+                      onClick={
+                        symbol === "RESEARCH"
+                          ? undefined
+                          : () => setActionSymbol(symbol)
+                      }
+                    />
+                  ))}
+                </CardGroup>
               ))}
-              <ResourceSummaryCard symbol={DEC_SYMBOL} total={dec ?? 0} />
-              <ResourceSummaryCard symbol={CINDER_SYMBOL} total={cinder ?? 0} />
-              <ResourceSummaryCard
-                symbol={VOUCHER_SYMBOL}
-                total={voucher ?? 0}
-              />
-              {children}
+              <CardGroup label="Player balance">
+                <ResourceSummaryCard symbol={DEC_SYMBOL} total={dec ?? 0} />
+                <ResourceSummaryCard
+                  symbol={CINDER_SYMBOL}
+                  total={cinder ?? 0}
+                />
+                <ResourceSummaryCard
+                  symbol={VOUCHER_SYMBOL}
+                  total={voucher ?? 0}
+                />
+                {children}
+              </CardGroup>
             </>
           )}
         </Stack>
@@ -446,6 +454,43 @@ export default function RegionResourceSummary({
         />
       )}
     </Paper>
+  );
+}
+
+/** A border around a group's cards, with its name in the border. */
+function CardGroup({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <Box
+      component="fieldset"
+      sx={{
+        m: 0,
+        px: 1,
+        pt: 0.25,
+        pb: 1,
+        minWidth: 0,
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+      }}
+    >
+      <Typography
+        component="legend"
+        variant="caption"
+        color="text.secondary"
+        sx={{ px: 0.5 }}
+      >
+        {label}
+      </Typography>
+      <Stack direction="row" gap={1} flexWrap="wrap">
+        {children}
+      </Stack>
+    </Box>
   );
 }
 

@@ -62,7 +62,7 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AffinityFilterToggle from "./AffinityFilterToggle";
-import BuildingFilterToggle from "./BuildingFilterToggle";
+import BuildingFilterToggle from "@/components/land/BuildingFilterToggle";
 import BuildingTable, { type BuildingAction } from "./BuildingTable";
 import BulkSettingsDialog from "./BulkSettingsDialog";
 import ClaimWorkOrdersDialog from "./ClaimWorkOrdersDialog";

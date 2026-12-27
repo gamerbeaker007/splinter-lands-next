@@ -35,6 +35,11 @@ const pages = [
     path: "/player-overview/deed-history",
   },
   {
+    key: "work-orders",
+    label: "Work Order History",
+    path: "/player-overview/work-orders",
+  },
+  {
     key: "land-card",
     label: "Land Cards",
     path: "/player-overview/land-card",

@@ -252,6 +252,26 @@ describe("player deed worksite and building filters", () => {
     ).toEqual({ Construction: 1 });
   });
 
+  it("counts buildings per level, without a level as 0", () => {
+    const building = (building_type: string, building_level?: number) =>
+      deed(
+        {},
+        {
+          building_type,
+          worksiteDetail: null,
+          buildingDetail: { building_type, building_level },
+        }
+      );
+    expect(
+      summarizeDeedsData([
+        building("mill", 1),
+        building("mill", 1),
+        building("mill", 2),
+        building("tower"),
+      ]).buildingLevels
+    ).toEqual({ mill: { 1: 2, 2: 1 }, tower: { 0: 1 } });
+  });
+
   it("uses the detail worksite in summaries and production rows", () => {
     const updated = deed({ worksite_type: "Ore Mine" });
     const detailOnly = deed({ worksite_type: "Logging Camp" });

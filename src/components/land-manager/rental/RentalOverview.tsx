@@ -106,7 +106,7 @@ export default function RentalOverview({
   const allCards = useMemo(() => data?.cards ?? [], [data?.cards]);
 
   const [rentedPage, setRentedPage] = useState(0);
-  const [rentedRowsPerPage, setRentedRowsPerPage] = useState(10);
+  const [rentedRowsPerPage, setRentedRowsPerPage] = useState(100);
 
   const [fCardUid, setFCardUid] = useState("");
   const [fOwner, setFOwner] = useState("");
@@ -671,7 +671,7 @@ export default function RentalOverview({
               setRentedRowsPerPage(parseInt(e.target.value, 10));
               setRentedPage(0);
             }}
-            rowsPerPageOptions={[5, 10, 25, 50]}
+            rowsPerPageOptions={[5, 10, 25, 50, 100]}
           />
         </CardContent>
       </Card>

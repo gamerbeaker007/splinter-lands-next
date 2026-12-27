@@ -127,10 +127,16 @@ const unreadError = (plotIds: number[], plots: BuildingPlots) => {
 };
 
 /** Settings and queue of each plot, a few reads at a time; null when unreadable. */
-async function getBuildingPlots(
+export async function getBuildingPlots(
   player: string,
-  plotIds: number[]
+  plotIds: number[],
+  fresh = false
 ): Promise<BuildingPlots> {
+  if (fresh) {
+    for (const plotId of plotIds) {
+      buildingPlotCache.invalidate(`${player}:building-plot|${plotId}`);
+    }
+  }
   return Object.fromEntries(
     await Promise.all(
       plotIds.map((plotId) =>

@@ -12,6 +12,21 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.5.0] - 2026-12-27
+
+### Added
+
+- Player Overview – Work Order History: a new page with the work orders on a player's buildings, or on one plot. It shows rental fees (claimed, pending and unclaimed), the top 10 renters and top 10 buildings, the rent earned per item, rental charts, the player's own production and every order, with filters for building, plot and period (last 30 days by default). Rent is paid in the produced item, so DEC amounts are estimates at current Trade Hub prices.
+- Player Overview – Deed: plots with a building link to their Work Order History.
+
+### Changed
+
+- Region Overview – Summary: Building Types lists every building with its number of plots per level (L1 to L5).
+- Land Manager – Harvest and Buildings: the resource balances are grouped (base, magical, food, stone, refined, other and player balance), each group in its own named border.
+- Land Manager – Rental Overview: shows 100 cards per page by default.
+
+---
+
 ## [v2.4.4] - 2026-12-25
 
 ### Added

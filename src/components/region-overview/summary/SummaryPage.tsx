@@ -10,7 +10,7 @@ import { getRegionSummary } from "@/lib/backend/actions/region/summary-actions";
 import { useFilters } from "@/lib/frontend/context/FilterContext";
 import { Box, Stack, Typography } from "@mui/material";
 import BoostTile from "./BoostTile";
-import BuildingTypeTile from "./BuildingTypeTile";
+import BuildingLevelTile from "./BuildingLevelTile";
 import DeedRarityTile from "./DeedRarityTile";
 import DeedStatusTile from "./DeedStatusTile";
 import DeedTypeTile from "./DeedTypeTile";
@@ -57,7 +57,7 @@ export default function SummaryPage() {
               incompatiblePlotDefinitions={summary.incompatiblePlotDefinitions}
               incompatibleLand2Plots={summary.incompatibleLand2Plots}
             />
-            <BuildingTypeTile data={summary.buildings} />
+            <BuildingLevelTile data={summary.buildingLevels} />
             <DeedTypeTile data={summary.deedTypes ?? {}} />
             <DeedRarityTile data={summary.rarities ?? {}} />
             <DeedStatusTile data={summary.plotStatuses ?? {}} />

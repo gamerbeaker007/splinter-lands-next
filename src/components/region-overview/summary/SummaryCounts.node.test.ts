@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { land_under_construction_icon_url } from "@/lib/shared/statics_icon_urls";
 import { MAGICAL_WORKSITES, worksiteIconMap } from "@/types/planner/primitives";
+import BuildingLevelTile from "./BuildingLevelTile";
 import BuildingTypeTile from "./BuildingTypeTile";
 import WorksiteTypeTile from "./WorksiteTypeTile";
 
@@ -47,5 +48,18 @@ describe("summary counts", () => {
     expect(markup).toContain("newtype");
     expect(markup).toContain("(2)");
     expect(markup).toContain("(1)");
+  });
+
+  it("shows every building with its levels, and keeps plots without one", () => {
+    const markup = renderToStaticMarkup(
+      createElement(BuildingLevelTile, {
+        data: { mill: { 1: 6, 2: 5 }, tower: { 0: 3 }, newtype: { 1: 1 } },
+      })
+    );
+    for (const text of ["Mill", "Aura Lab", "newtype", "L1: 6", "L2: 5"]) {
+      expect(markup).toContain(text);
+    }
+    expect(markup.match(/L5: 0/g)).toHaveLength(9);
+    expect(markup.match(/No level: 3/g)).toHaveLength(1);
   });
 });

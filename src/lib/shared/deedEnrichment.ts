@@ -44,6 +44,7 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   // Initialize all count buckets
   const worksiteCounts: Record<string, number> = {};
   const buildingCounts: Record<string, number> = {};
+  const buildingLevels: Record<string, Record<number, number>> = {};
   const playerCounts: Record<string, number> = {};
   const rarityCounts: Record<string, number> = {};
   const deedTypeCounts: Record<string, number> = {};
@@ -126,6 +127,9 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
     if (isBuildingPlot) {
       const building = buildingType || "Unknown";
       buildingCounts[building] = (buildingCounts[building] ?? 0) + 1;
+      const level = deed.buildingDetail?.building_level ?? 0;
+      const levels = (buildingLevels[building] ??= {});
+      levels[level] = (levels[level] ?? 0) + 1;
     }
 
     playerCounts[player] = (playerCounts[player] ?? 0) + 1;
@@ -242,6 +246,7 @@ export function summarizeDeedsData(deeds: DeedComplete[]): RegionSummary {
   return {
     worksites: worksiteCounts,
     buildings: buildingCounts,
+    buildingLevels,
     incompatiblePlotDefinitions,
     incompatibleLand2Plots,
     players: playerCounts,

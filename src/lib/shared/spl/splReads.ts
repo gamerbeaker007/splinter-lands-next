@@ -506,20 +506,34 @@ export function createSplReads(get: SplGet) {
     };
   }
 
-  /** One page of the player's claimed work orders, last claimed first. */
-  async function fetchBuildingWorkOrderHistory(
-    player: string,
+  async function readWorkOrderHistory(
+    params: { player: string } | { plot_id: number },
     page: { limit: number; offset: number }
   ): Promise<SplWorkOrderHistory> {
     const data = vapiData(
       await get("vapi", SPL_VAPI.LAND_BUILDING_WORK_ORDER_HISTORY, {
-        params: { player, limit: page.limit, offset: page.offset },
+        params: { ...params, limit: page.limit, offset: page.offset },
       })
     ) as Partial<SplWorkOrderHistory> | null | undefined;
     if (!data) throw new Error(INVALID);
     const orders = Array.isArray(data.orders) ? data.orders : [];
     return { total_count: data.total_count ?? orders.length, orders };
   }
+
+  /** One page of the player's claimed work orders, last claimed first. */
+  const fetchBuildingWorkOrderHistory = (
+    player: string,
+    page: { limit: number; offset: number }
+  ) => readWorkOrderHistory({ player }, page);
+
+  /**
+   * One page of the claimed work orders made on a plot, whoever placed them
+   * and whichever building stood there (public, no token).
+   */
+  const fetchPlotWorkOrderHistory = (
+    plotId: number,
+    page: { limit: number; offset: number }
+  ) => readWorkOrderHistory({ plot_id: plotId }, page);
 
   /**
    * One raw SPL deed by plot id. Null when SPL doesn't know the plot.
@@ -1025,6 +1039,7 @@ export function createSplReads(get: SplGet) {
     fetchRegionDataPlayer,
     fetchBuildingWorkOrders,
     fetchBuildingWorkOrderHistory,
+    fetchPlotWorkOrderHistory,
     fetchBuildingPlot,
     fetchBuildingCandidates,
     fetchOwnedDeedRegions,

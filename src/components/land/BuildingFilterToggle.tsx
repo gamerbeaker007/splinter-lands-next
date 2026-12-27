@@ -12,6 +12,8 @@ interface Props {
   /** Plots per building shorthand; types the player has none of are hidden. */
   counts: Record<string, number>;
   onChange: (value: string[]) => void;
+  /** Types offered even without a plot (they only occur in past data). */
+  alwaysShow?: ReadonlySet<string>;
 }
 
 /** Multi-select building type filter: none or all pressed shows everything. */
@@ -19,9 +21,10 @@ export default function BuildingFilterToggle({
   value,
   counts,
   onChange,
+  alwaysShow,
 }: Props) {
   const options = buildingDefinitions.filter(
-    (b) => (counts[b.shorthand] ?? 0) > 0
+    (b) => (counts[b.shorthand] ?? 0) > 0 || alwaysShow?.has(b.shorthand)
   );
   return (
     <ToggleButtonGroup
@@ -44,7 +47,7 @@ export default function BuildingFilterToggle({
             aria-hidden="true"
             sx={{ width: 24, height: 24, objectFit: "contain" }}
           />
-          {building.name} ({counts[building.shorthand]})
+          {building.name} ({counts[building.shorthand] ?? 0})
         </ToggleButton>
       ))}
     </ToggleButtonGroup>

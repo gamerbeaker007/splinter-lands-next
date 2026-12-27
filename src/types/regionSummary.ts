@@ -4,6 +4,8 @@ import { ProductionPoints } from "./productionPoints";
 export type RegionSummary = {
   worksites: Record<string, number>;
   buildings: Record<string, number>;
+  /** Building shorthand → level → plots; level 0 = SPL sent no level. */
+  buildingLevels: Record<string, Record<number, number>>;
   incompatiblePlotDefinitions: number;
   incompatibleLand2Plots: number;
   players: Record<string, number>;
