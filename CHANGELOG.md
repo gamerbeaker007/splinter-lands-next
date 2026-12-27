@@ -12,6 +12,14 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.5.1] - 2026-12-27
+
+### Changed
+
+- Land Manager – Harvest and Buildings: the per-region tooltip on a resource balance only lists regions that hold the resource; regions with 0 are left out.
+
+---
+
 ## [v2.5.0] - 2026-12-27
 
 ### Added

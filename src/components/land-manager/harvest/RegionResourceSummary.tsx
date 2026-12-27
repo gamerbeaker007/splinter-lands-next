@@ -186,12 +186,15 @@ export default function RegionResourceSummary({
   const voucher = data?.voucher ?? null;
   const resourceGroups = groupResources(summaryResources(balances));
 
+  /** Only the regions holding the resource. */
   const breakdownFor = (symbol: string): RegionAmount[] =>
-    visibleRegions.map((region) => ({
-      name: region.name,
-      regionNumber: region.number,
-      amount: balances[region.uid]?.[symbol] ?? 0,
-    }));
+    visibleRegions
+      .map((region) => ({
+        name: region.name,
+        regionNumber: region.number,
+        amount: balances[region.uid]?.[symbol] ?? 0,
+      }))
+      .filter((region) => region.amount > 0);
 
   const totalFor = (symbol: string) =>
     breakdownFor(symbol).reduce((sum, r) => sum + r.amount, 0);
