@@ -1,7 +1,8 @@
 /**
  * Dev-only page for visually testing buildRentalPlan with real API data.
  *
- * No auth, no DB required — only the public Splinterlands market APIs are used.
+ * No DB required. Log in first: Splinterlands only returns card listings to a
+ * logged-in player, without a token the plans stay empty.
  * Returns 404 in production.
  *
  * URL params (all optional):
@@ -25,6 +26,7 @@ import {
 } from "@/types/landManager";
 import { TERRAIN_BONUS } from "@/types/planner/primitives";
 import { Box, Chip, Link, Stack } from "@mui/material";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import WorkerPlanAction from "./WorkerPlanAction";
@@ -119,6 +121,10 @@ interface SearchParams {
   plots?: string;
 }
 
+async function loginToken(): Promise<string | undefined> {
+  return (await cookies()).get("jwt_token")?.value;
+}
+
 function RentalPlanLoading() {
   return <div style={{ padding: 16 }}>Loadin Page...</div>;
 }
@@ -184,14 +190,14 @@ async function RentalPlanDevContent({
         config={rentalConfig}
         execute={async () => {
           "use server";
-          return buildRentalPlan(eligible, rentalConfig);
+          return buildRentalPlan(eligible, rentalConfig, await loginToken());
         }}
       />
       <WorkerPlanAction
         config={buyConfig}
         execute={async () => {
           "use server";
-          return buildBuyPlan(eligible, buyConfig);
+          return buildBuyPlan(eligible, buyConfig, await loginToken());
         }}
       />
     </Stack>

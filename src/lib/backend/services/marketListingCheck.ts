@@ -29,6 +29,11 @@ export function validateListingRefs(refs: unknown): string | null {
     : "Invalid listings.";
 }
 
+/** The logged-in player's SPL token; `runOnBehalf` has just verified it. */
+async function playerToken(): Promise<string | undefined> {
+  return (await cookies()).get("jwt_token")?.value;
+}
+
 /** The ids of `refs` that are on the market now, with the plan's own query. */
 export async function findOpenListings(
   refs: MarketListingRef[],
@@ -40,18 +45,22 @@ export async function findOpenListings(
   if (cards.size > MAX_CARDS_PER_CHECK) {
     throw new Error(`Too many different cards (${cards.size})`);
   }
+  const token = await playerToken();
   const limit = pLimit(READ_CONCURRENCY);
   const pages = await Promise.all(
     [...cards.values()].map((card) =>
       limit(() =>
-        splLiveReads.fetchMarketListingsByCard({
-          cardDetailId: card.card_detail_id,
-          foil: card.foil,
-          edition: card.edition,
-          type,
-          // As in the plans (lib/frontend/land-production-data.ts).
-          ...(type === "rent" ? { rentalType: "season" } : { level: 99 }),
-        })
+        splLiveReads.fetchMarketListingsByCard(
+          {
+            cardDetailId: card.card_detail_id,
+            foil: card.foil,
+            edition: card.edition,
+            type,
+            // As in the plans (lib/frontend/land-production-data.ts).
+            ...(type === "rent" ? { rentalType: "season" } : { level: 99 }),
+          },
+          token
+        )
       )
     )
   );
@@ -60,7 +69,7 @@ export async function findOpenListings(
 
 /** The market ids of the cards `player` currently rents. */
 export async function findCurrentRentals(player: string): Promise<Set<string>> {
-  const token = (await cookies()).get("jwt_token")?.value;
+  const token = await playerToken();
   const cards = await splLiveReads.fetchPlayerCardCollection(player, token);
   return new Set(
     cards.flatMap((card) =>

@@ -11,20 +11,24 @@ import { BuyConfig, BuyPlan, WorkerEligiblePlot } from "@/types/landManager";
  */
 export function buildBuyPlan(
   eligible: WorkerEligiblePlot[],
-  config: BuyConfig
+  config: BuyConfig,
+  token: string | undefined
 ): Promise<BuyPlan> {
   return buildBuyPlanWith(eligible, config, {
     label: "buy",
     loadCandidates: loadBuyPlanCandidates,
     fetchListings: (cardDetailId, foil, edition) =>
-      fetchMarketListingsByCard({
-        cardDetailId,
-        foil,
-        edition,
-        type: "sell",
-        // By-card level: 99 = max (mirrors the grouped max-level selection).
-        level: 99,
-      }),
+      fetchMarketListingsByCard(
+        {
+          cardDetailId,
+          foil,
+          edition,
+          type: "sell",
+          // By-card level: 99 = max (mirrors the grouped max-level selection).
+          level: 99,
+        },
+        token
+      ),
     priceListing: priceBuyListing,
     log: (message) => logger.info(message),
   });

@@ -12,6 +12,16 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+---
+
+## [v2.7.0] - 2026-12-31
+
+### Changed
+
+- Land Manager: card listings for renting and buying are now requested with your Splinterlands login, both when a plan is made and when it is checked before sending. Splinterlands is closing these listings to anonymous requests.
+
+---
+
 ## [v2.6.0] - 2026-12-31
 
 ### Added

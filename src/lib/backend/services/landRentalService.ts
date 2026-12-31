@@ -18,19 +18,23 @@ import {
  */
 export function buildRentalPlan(
   eligible: WorkerEligiblePlot[],
-  config: RentalConfig
+  config: RentalConfig,
+  token: string | undefined
 ): Promise<RentalPlan> {
   return buildRentalPlanWith(eligible, config, {
     label: "rental",
     loadCandidates: loadRentalPlanCandidates,
     fetchListings: (cardDetailId, foil, edition) =>
-      fetchMarketListingsByCard({
-        cardDetailId,
-        foil,
-        edition,
-        type: "rent",
-        rentalType: "season",
-      }),
+      fetchMarketListingsByCard(
+        {
+          cardDetailId,
+          foil,
+          edition,
+          type: "rent",
+          rentalType: "season",
+        },
+        token
+      ),
     priceListing: priceRentalListing,
     log: (message) => logger.info(message),
   });

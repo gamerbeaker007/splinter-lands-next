@@ -691,13 +691,16 @@ export async function getRentalExecutionPlan(
       label: "rental",
       loadCandidates: getRentalPlanCandidates,
       fetchListings: (cardDetailId, foil, edition) =>
-        splBrowser.fetchMarketListingsByCard({
-          cardDetailId,
-          foil,
-          edition,
-          type: "rent",
-          rentalType: "season",
-        }),
+        splBrowser.fetchMarketListingsByCard(
+          {
+            cardDetailId,
+            foil,
+            edition,
+            type: "rent",
+            rentalType: "season",
+          },
+          getSplSession()?.token
+        ),
       priceListing: priceRentalListing,
     },
     plots
@@ -724,14 +727,17 @@ export async function getBuyExecutionPlan(
       label: "buy",
       loadCandidates: getBuyPlanCandidates,
       fetchListings: (cardDetailId, foil, edition) =>
-        splBrowser.fetchMarketListingsByCard({
-          cardDetailId,
-          foil,
-          edition,
-          type: "sell",
-          // By-card level: 99 = max (mirrors the grouped max-level selection).
-          level: 99,
-        }),
+        splBrowser.fetchMarketListingsByCard(
+          {
+            cardDetailId,
+            foil,
+            edition,
+            type: "sell",
+            // By-card level: 99 = max (mirrors the grouped max-level selection).
+            level: 99,
+          },
+          getSplSession()?.token
+        ),
       priceListing: priceBuyListing,
     },
     plots

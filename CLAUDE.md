@@ -17,7 +17,7 @@ The data type decides the path, never the call site. Pick the row for any new SP
 | JWT production overview `/land/resources/production/overview` (up to ~55 s for the largest accounts) | Browser, 10 min memo warmed by the shell (alerts provider); broadcasts / Refresh invalidate it | `useProductionOverview` for display and as a plan's region list; `getProductionOverview({ fresh: true })` only where the overview's own numbers drive a broadcast (DEC power plan) |
 | Owned regions `/land/deeds/owned/:player` (region pickers, `allRegions`) | Browser (60 s memo), loaded by `LandManagerContext` | `getOwnedLandManagerRegions` |
 | Authorities `/players/authorities` (UI status) | Browser (5 min memo) | `getAuthorityStatus` |
-| Card market listings `market_query_by_card` (rental/buy planning) | Browser (live) | `land-production-data.ts` |
+| Card market listings `market_query_by_card` (rental/buy planning; SPL requires a token since 2026-12-31, any player's will do) | Browser (live), token from `splSession` | `land-production-data.ts` |
 | Land pools `/land/liquidity/landpools` (action planning) | Browser (live) | `land-data.ts` `getLandPools` |
 | Deed history (projects / reward actions) | Browser | `loadDeedHistory` |
 | Building work orders `/land/buildings/wo/live` (orders the player *placed*, for claiming; no token) and per building `/land/buildings/plot/:id` (settings + full queue incl. renters' orders; `construction=1` for construction progress instead of queue) | Browser (15 s memo, 5 plot reads at a time) | `getBuildingsPageData` (`lib/frontend/land-buildings-data.ts`) |

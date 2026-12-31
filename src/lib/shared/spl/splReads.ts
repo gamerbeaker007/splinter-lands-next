@@ -369,15 +369,21 @@ export function createSplReads(get: SplGet) {
    * Market listings for a single (card_detail_id, foil, edition) from
    * `market/market_query_by_card`, for either renting or buying. Caller still
    * does season/PP/price filtering. foil mapping: 0 → 0, 1|2 → "gold", 3|4 → "black".
+   *
+   * SPL requires a login for this read (announced 2026-12-31). Any player's
+   * token will do; the argument is required so no caller forgets it.
    */
-  async function fetchMarketListingsByCard({
-    cardDetailId,
-    foil,
-    edition,
-    type,
-    rentalType = "season",
-    level,
-  }: MarketListingQuery): Promise<SplMarketListing[]> {
+  async function fetchMarketListingsByCard(
+    {
+      cardDetailId,
+      foil,
+      edition,
+      type,
+      rentalType = "season",
+      level,
+    }: MarketListingQuery,
+    token: string | undefined
+  ): Promise<SplMarketListing[]> {
     const params: Record<string, string | number> = {
       card_detail_id: cardDetailId,
       foil: foilToApiValue(foil),
@@ -388,7 +394,10 @@ export function createSplReads(get: SplGet) {
     if (type === "rent") params.rental_type = rentalType;
     if (level !== undefined) params.level = level;
 
-    const data = await get("api", SPL_API.MARKET_QUERY_BY_CARD, { params });
+    const data = await get("api", SPL_API.MARKET_QUERY_BY_CARD, {
+      params,
+      token,
+    });
     const items: unknown = Array.isArray(data)
       ? data
       : Array.isArray((data as { data?: unknown[] } | null)?.data)
