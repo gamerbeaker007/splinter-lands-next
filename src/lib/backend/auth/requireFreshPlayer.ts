@@ -16,8 +16,14 @@ import { cookies } from "next/headers";
  * land-service account signs on the player's behalf (buying, renting): a token
  * Splinterlands has revoked must stop spending at once, not up to 30 minutes
  * later. Returns null when not logged in or not verifiable; fails closed.
+ *
+ * `claimed` is the account the calling tab acts for. The session cookie is
+ * shared by all tabs, so after an account switch a tab still showing the
+ * previous account would otherwise spend from the new one.
  */
-export async function requireFreshPlayer(): Promise<string | null> {
+export async function requireFreshPlayer(
+  claimed: string
+): Promise<string | null> {
   const cookieStore = await cookies();
   const jwtToken = cookieStore.get("jwt_token")?.value;
   if (!jwtToken) return null;
@@ -25,6 +31,7 @@ export async function requireFreshPlayer(): Promise<string | null> {
   const decoded = validateSplJwt(jwtToken);
   if (!decoded.valid) return null;
   const player = decoded.username!;
+  if (claimed.toLowerCase() !== player.toLowerCase()) return null;
 
   try {
     const result = await verifySplJwt(player, jwtToken);

@@ -119,7 +119,9 @@ describe("production overview responses", () => {
     describe("owned deed region reads", () => {
       it("reads each owned region and its plot count", async () => {
         const regions = [{ uid: "PR-PNW-4", count: 12 }];
-        const get = vi.fn().mockResolvedValue({ data: regions });
+        const get = vi
+          .fn()
+          .mockResolvedValue({ status: "success", data: regions });
         const reads = createSplReads(get);
 
         await expect(reads.fetchOwnedDeedRegions("player")).resolves.toEqual(
@@ -128,9 +130,28 @@ describe("production overview responses", () => {
         expect(get).toHaveBeenCalledWith("vapi", "/land/deeds/owned/player");
       });
 
+      it("reads a player without land as no regions", async () => {
+        const reads = createSplReads(
+          vi.fn().mockResolvedValue({ status: "success", data: null })
+        );
+
+        await expect(reads.fetchOwnedDeedRegions("player")).resolves.toEqual(
+          []
+        );
+      });
+
+      it("rejects a failed response, also without data", async () => {
+        const reads = createSplReads(
+          vi.fn().mockResolvedValue({ status: "error", data: null })
+        );
+
+        await expect(reads.fetchOwnedDeedRegions("player")).rejects.toThrow();
+      });
+
       it("rejects malformed owned region summaries", async () => {
         const reads = createSplReads(
           vi.fn().mockResolvedValue({
+            status: "success",
             data: [{ uid: "PR-PNW-4", count: "12" }],
           })
         );

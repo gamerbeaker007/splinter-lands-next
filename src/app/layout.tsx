@@ -1,5 +1,6 @@
 // app/layout.tsx
 import FilterPanelHost from "@/components/filter/panel/FilterPanelHost";
+import AccountChangedDialog from "@/components/auth/AccountChangedDialog";
 import NewVersionSnackbar from "@/components/ui/NewVersionSnackbar";
 import SideBar from "@/components/side-bar/SideBar";
 import TestModeChip from "@/components/test-mode/TestModeChip";
@@ -57,6 +58,7 @@ export default function RootLayout({
                   </Box>
                   <TestModeChip />
                   <NewVersionSnackbar />
+                  <AccountChangedDialog />
                 </PlayerProvider>
               </PageTitleProvider>
             </AuthProvider>

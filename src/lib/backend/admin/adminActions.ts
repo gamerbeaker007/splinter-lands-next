@@ -13,15 +13,7 @@ import {
 } from "@/lib/backend/services/dataJobs";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath, unstable_noStore } from "next/cache";
-import { getAuthStatus } from "../actions/auth-actions";
-import { isAdminUser } from "../auth/adminAuth";
-
-async function requireAdmin(): Promise<void> {
-  const auth = await getAuthStatus();
-  if (!auth.authenticated || !auth.username || !isAdminUser(auth.username)) {
-    throw new Error("Unauthorized");
-  }
-}
+import { requireAdmin } from "../auth/requireAdmin";
 
 export async function getMemoryUsage() {
   unstable_noStore();

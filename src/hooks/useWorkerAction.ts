@@ -10,6 +10,7 @@ import {
   getBuyExecutionPlan,
   getRentalExecutionPlan,
 } from "@/lib/frontend/land-production-data";
+import { signOnBehalf } from "@/lib/frontend/signOnBehalf";
 import {
   broadcastOperations,
   waitForTransactions,
@@ -24,6 +25,7 @@ import type {
 } from "@/lib/shared/workerPlan";
 import {
   BuyConfig,
+  MarketListingRef,
   RentalConfig,
   WorkerPlanItem,
   WorkerPlanPick,
@@ -101,6 +103,11 @@ export interface UseWorkerAction<P extends WorkerExecPlan = WorkerExecPlan> {
   execute: (configOverride?: RentalConfig | BuyConfig) => Promise<void>;
 }
 
+function listingRef(pick: WorkerPlanPick): MarketListingRef {
+  const { market_id, card_detail_id, foil, edition } = pick;
+  return { market_id, card_detail_id, foil, edition };
+}
+
 // Per-mode wiring: which plan to fetch, which authority to check, how to
 // broadcast phase 1, and how the run is logged. Everything else (balance
 // check, staking, verification, result bookkeeping) is shared.
@@ -111,9 +118,13 @@ function rentMode(rental: RentalConfig, filteredDeedUids?: string[]) {
     fetchPlan: (fresh = false) =>
       getRentalExecutionPlan(rental, filteredDeedUids, fresh),
     authority: () => getAuthorityStatus("rental"),
-    async broadcast(picks: WorkerPlanPick[]) {
-      const marketIds = picks.map((p) => p.market_id);
-      const res = await rentOnBehalfOf(marketIds);
+    async broadcast(player: string, picks: WorkerPlanPick[]) {
+      const listings = picks.map(listingRef);
+      const res = await rentOnBehalfOf(
+        player,
+        listings,
+        await signOnBehalf(player, "rent", listings)
+      );
       return { ...res, verb: "Rent", pollIds: res.opTxIds ?? res.txIds };
     },
     record: (
@@ -143,12 +154,16 @@ function buyMode(buy: BuyConfig, filteredDeedUids?: string[]) {
     fetchPlan: (fresh = false) =>
       getBuyExecutionPlan(buy, filteredDeedUids, fresh),
     authority: () => getAuthorityStatus("purchase"),
-    async broadcast(picks: WorkerPlanPick[]) {
+    async broadcast(player: string, picks: WorkerPlanPick[]) {
       const items = picks.map((p) => ({
-        market_id: p.market_id,
+        ...listingRef(p),
         price_dec: p.total_dec,
       }));
-      const res = await purchaseOnBehalfOf(items);
+      const res = await purchaseOnBehalfOf(
+        player,
+        items,
+        await signOnBehalf(player, "buy", items)
+      );
       // Every op is polled: the purchase results carry the actual DEC/USD.
       return { ...res, verb: "Buy", pollIds: res.opTxIds ?? res.txIds };
     },
@@ -313,7 +328,7 @@ export function useWorkerAction(params: WorkerActionParams): UseWorkerAction {
       let broadcastAttempted = false;
       let completed = false;
       try {
-        // ── Phase 1: rent/buy (server-signed, no Keychain popup) ──
+        // ── Phase 1: rent/buy (server-signed after one Keychain approval) ──
         const authority = await s.authority();
         if (!authority.serviceConfigured) {
           setError(s.notConfiguredError);
@@ -329,7 +344,7 @@ export function useWorkerAction(params: WorkerActionParams): UseWorkerAction {
         }
 
         broadcastAttempted = true;
-        const actionRes = await s.broadcast(picks);
+        const actionRes = await s.broadcast(username, picks);
         if (!actionRes.success) {
           setError(
             `${actionRes.verb} failed: ${actionRes.error ?? "unknown error"}.${

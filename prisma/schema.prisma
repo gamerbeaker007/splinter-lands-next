@@ -566,6 +566,17 @@ model SupportDonation {
   @@map("support_donation")
 }
 
+// General settings per Hive account; add new settings as columns.
+model AccountSettings {
+  player       String   @id // the main account
+  alt_accounts String[] @default([]) // in the order they were added, each proven by an SPL login
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  @@index([alt_accounts], type: Gin)
+  @@map("account_settings")
+}
+
 // Combined log for both the rental and purchase ("buy") worker flows. Each run
 // of either flow upserts onto the same (date, player) row.
 model LandWorkerLog {

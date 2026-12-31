@@ -48,7 +48,7 @@ describe("requireFreshPlayer (service-signed spending)", () => {
     mockCookieValue.value = token;
     setCachedVerification(token, "beaker007");
 
-    await expect(requireFreshPlayer()).resolves.toBe("beaker007");
+    await expect(requireFreshPlayer("beaker007")).resolves.toBe("beaker007");
     expect(verifySplJwt).toHaveBeenCalledOnce();
   });
 
@@ -58,7 +58,7 @@ describe("requireFreshPlayer (service-signed spending)", () => {
     setCachedVerification(token, "beaker007");
     mockVerifyResult.value = "invalid";
 
-    await expect(requireFreshPlayer()).resolves.toBeNull();
+    await expect(requireFreshPlayer("beaker007")).resolves.toBeNull();
     expect(getCachedVerification(token)).toBeUndefined();
   });
 
@@ -66,13 +66,20 @@ describe("requireFreshPlayer (service-signed spending)", () => {
     mockCookieValue.value = makeToken("beaker007");
     mockVerifyResult.value = "error";
 
-    await expect(requireFreshPlayer()).resolves.toBeNull();
+    await expect(requireFreshPlayer("beaker007")).resolves.toBeNull();
+  });
+
+  it("rejects a tab still acting for another account after a switch", async () => {
+    mockCookieValue.value = makeToken("beaker007");
+
+    await expect(requireFreshPlayer("old-account")).resolves.toBeNull();
+    expect(verifySplJwt).not.toHaveBeenCalled();
   });
 
   it("returns null without a cookie", async () => {
     mockCookieValue.value = undefined;
 
-    await expect(requireFreshPlayer()).resolves.toBeNull();
+    await expect(requireFreshPlayer("beaker007")).resolves.toBeNull();
     expect(verifySplJwt).not.toHaveBeenCalled();
   });
 });

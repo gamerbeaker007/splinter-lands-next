@@ -70,3 +70,26 @@ export async function fetchHiveTransfer(
 
   return { from: transfer.from, to: transfer.to, amount, currency };
 }
+
+export interface PostingAuthority {
+  threshold: number;
+  /** [public key, weight] */
+  keys: [string, number][];
+}
+
+/** The account's own posting keys, live from the chain. Throws when unknown. */
+export async function fetchPostingAuthority(
+  account: string
+): Promise<PostingAuthority> {
+  const [row] = await client.database.getAccounts([account]);
+  if (!row || row.name !== account) {
+    throw new Error(`Hive account @${account} not found`);
+  }
+  return {
+    threshold: row.posting.weight_threshold,
+    keys: row.posting.key_auths.map(([key, weight]) => [
+      key.toString(),
+      weight,
+    ]),
+  };
+}

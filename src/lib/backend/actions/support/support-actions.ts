@@ -1,6 +1,7 @@
 "use server";
 
 import { DONATION_ACCOUNT, type DonationCurrency } from "@/constants/support";
+import { requireAdmin } from "@/lib/backend/auth/requireAdmin";
 import { getAuthStatus } from "@/lib/backend/actions/auth-actions";
 import { fetchHiveTransfer } from "@/lib/backend/api/hive/hive-account-api";
 import { fetchTransactionLookup } from "@/lib/backend/api/spl/spl-base-api";
@@ -63,6 +64,7 @@ export async function getSupportDonationsPage(
   sortBy: SupportDonationSortBy = "created_at",
   sortDirection: SupportDonationSortDirection = "desc"
 ): Promise<SupportDonationPage> {
+  await requireAdmin();
   const safePage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
   const safePageSize =
     Number.isFinite(pageSize) && pageSize > 0

@@ -1,29 +1,35 @@
 "use client";
 
+import { useAsyncData } from "@/hooks/useAsyncData";
+import {
+  addAltAccountAction,
+  getAccountGroupAction,
+  removeAltAccountAction,
+} from "@/lib/backend/actions/account/account-settings-actions";
 import { getSplMaintenanceStatus } from "@/lib/backend/actions/auth-actions";
 import { useAuth } from "@/lib/frontend/context/AuthContext";
-import { Construction, Logout as LogoutIcon } from "@mui/icons-material";
+import { usePlayer } from "@/lib/frontend/context/PlayerContext";
+import { formatError } from "@/lib/frontend/errorFormat";
+import { reloadForAccount } from "@/lib/frontend/reloadForAccount";
 import {
-  Alert,
-  AlertTitle,
-  Avatar,
   Box,
   Button,
+  ButtonBase,
   CircularProgress,
-  Dialog,
-  DialogContent,
-  DialogTitle,
   IconButton,
-  Link,
-  Menu,
-  MenuItem,
-  Stack,
-  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
 import Image from "next/image";
 import { useState } from "react";
+import AccountSettingsDialog from "./AccountSettingsDialog";
+import HiveAvatar from "./HiveAvatar";
+import LoginDialog from "./LoginDialog";
+import SwitchAccountDialog from "./SwitchAccountDialog";
+import UserMenu from "./UserMenu";
+
+const checkMaintenance = async () =>
+  (await getSplMaintenanceStatus()).maintenance;
 
 interface LoginComponentProps {
   compact?: boolean;
@@ -32,442 +38,188 @@ interface LoginComponentProps {
 export default function LoginComponent({
   compact = false,
 }: LoginComponentProps) {
-  const {
-    user,
-    loading: authLoading,
-    error: authError,
-    clearError,
-    login,
-    logout,
-  } = useAuth();
-
-  // Separate loading states
-  const [loginDialogOpen, setLoginDialogOpen] = useState(false);
-  const [username, setUsername] = useState("");
-  const [error, setError] = useState<Error | null>(null);
-  const [isMaintenance, setIsMaintenance] = useState(false);
-  const [signingInProgress, setSigningInProgress] = useState(false);
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-
-  const handleLoginClick = (event: React.MouseEvent<HTMLElement>) => {
-    if (user) {
-      setAnchorEl(event.currentTarget);
-    } else {
-      setLoginDialogOpen(true);
-    }
-  };
-
-  const handleMenuClose = () => {
-    setAnchorEl(null);
-  };
-
-  const handleLogout = async () => {
-    handleMenuClose();
-    await logout();
-  };
-
-  const handleDialogClose = () => {
-    setLoginDialogOpen(false);
-    setUsername("");
-    setError(null);
-    setIsMaintenance(false);
-    clearError();
-    setSigningInProgress(false);
-  };
-
-  const handleLogin = async () => {
-    if (!username.trim()) {
-      setError(new Error("Please enter a username"));
-      return;
-    }
-
-    setError(null);
-    setIsMaintenance(false);
-    setSigningInProgress(true);
-
-    try {
-      await login(username.toLowerCase());
-      if (authError) {
-        throw authError;
-      }
-      // Close dialog on success
-      handleDialogClose();
-    } catch (err) {
-      setError(err as Error);
-      getSplMaintenanceStatus().then(({ maintenance }) =>
-        setIsMaintenance(maintenance)
-      );
-    } finally {
-      setSigningInProgress(false);
-    }
-  };
+  const { user, loading } = useAuth();
 
   // Show loading state from useAuth on initial app load
-  if (authLoading) {
+  if (loading) {
     return (
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          p: 1,
-        }}
-      >
+      <Box sx={{ display: "flex", alignItems: "center", p: 1 }}>
         <CircularProgress size={20} />
       </Box>
     );
   }
 
-  if (compact) {
-    return (
-      <>
-        {user?.username ? (
-          <Tooltip title={user.username}>
-            <Box
-              onClick={handleLoginClick}
-              sx={{
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                p: 0.5,
-                borderRadius: 1,
-                outline: "none",
-                "&:hover": { backgroundColor: "action.hover" },
-                "&:focus": { boxShadow: "none", outline: "none" },
-              }}
-              tabIndex={0}
-            >
-              <Avatar sx={{ width: 32, height: 32 }}>
-                <Image
-                  src={`https://images.hive.blog/u/${user.username}/avatar`}
-                  alt={user.username}
-                  width={32}
-                  height={32}
-                />
-              </Avatar>
-            </Box>
-          </Tooltip>
-        ) : (
-          <Tooltip title="Sign In">
-            <IconButton onClick={handleLoginClick} size="small">
-              <Image
-                src="/images/Splinterlands.avif"
-                alt="Sign In"
-                width={24}
-                height={24}
-              />
-            </IconButton>
-          </Tooltip>
-        )}
+  return user ? (
+    <UserAccount
+      key={user.username}
+      username={user.username.toLowerCase()}
+      compact={compact}
+    />
+  ) : (
+    <SignIn compact={compact} />
+  );
+}
 
-        {/* User Menu (when logged in) */}
-        <Menu
-          anchorEl={anchorEl}
-          open={Boolean(anchorEl)}
-          onClose={handleMenuClose}
-          anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-          transformOrigin={{ vertical: "top", horizontal: "right" }}
-        >
-          <MenuItem onClick={handleLogout}>
-            <LogoutIcon sx={{ mr: 1 }} fontSize="small" />
-            Logout
-          </MenuItem>
-        </Menu>
+function SignIn({ compact }: { compact: boolean }) {
+  const { login, clearError } = useAuth();
+  const [open, setOpen] = useState(false);
 
-        {/* Login Dialog */}
-        <Dialog
-          open={loginDialogOpen}
-          onClose={handleDialogClose}
-          maxWidth="sm"
-          fullWidth
-        >
-          <DialogTitle>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              textAlign="center"
-            >
-              Sign in with your Hive account using Keychain
-            </Typography>
-          </DialogTitle>
-          <DialogContent>
-            <Stack spacing={3} sx={{ mt: 1 }}>
-              <TextField
-                label="Hive Username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value.toLowerCase())}
-                onKeyDown={(e) => e.key === "Enter" && handleLogin()}
-                disabled={signingInProgress}
-                fullWidth
-                autoFocus
-                placeholder="Enter your Hive username"
-              />
-              {(error || isMaintenance) && (
-                <Alert
-                  severity={isMaintenance ? "warning" : "error"}
-                  variant="outlined"
-                  icon={
-                    isMaintenance ? (
-                      <Construction fontSize="inherit" />
-                    ) : undefined
-                  }
-                >
-                  {isMaintenance ? (
-                    <>
-                      <AlertTitle>
-                        Splinterlands is under maintenance
-                      </AlertTitle>
-                      The game API is temporarily unavailable. Please try again
-                      later.
-                    </>
-                  ) : (
-                    error?.message
-                  )}
-                </Alert>
-              )}
-              {signingInProgress && (
-                <Stack
-                  direction="row"
-                  spacing={2}
-                  alignItems="center"
-                  justifyContent="center"
-                >
-                  <CircularProgress size={20} />
-                  <Typography variant="body2" color="text.secondary">
-                    Waiting for Keychain signature...
-                  </Typography>
-                </Stack>
-              )}
-              <Button
-                onClick={handleLogin}
-                variant="contained"
-                size="large"
-                disabled={signingInProgress || !username.trim()}
-                fullWidth
-                sx={{
-                  p: 0,
-                  minHeight: 48,
-                  minWidth: 120,
-                  position: "relative",
-                  overflow: "hidden",
-                }}
-              >
-                <Image
-                  src="/images/HiveKeychainInlogButton.png"
-                  alt="Sign In with Keychain"
-                  fill
-                  sizes="(max-width: 600px) 100vw, 120px"
-                  style={{
-                    objectFit: "contain",
-                    opacity: signingInProgress || !username.trim() ? 0.5 : 1,
-                  }}
-                />
-              </Button>
+  const handleClose = () => {
+    setOpen(false);
+    clearError();
+  };
 
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                textAlign="center"
-              >
-                By continuing, you agree to our{" "}
-                <Link
-                  suppressHydrationWarning
-                  href="https://spl-stats.com/terms"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  variant="caption"
-                >
-                  Terms of Service
-                </Link>
-                .
-              </Typography>
-            </Stack>
-          </DialogContent>
-        </Dialog>
-      </>
-    );
-  }
+  const logo = (size: number, alt: string) => (
+    <Image
+      src="/images/Splinterlands.avif"
+      alt={alt}
+      width={size}
+      height={size}
+    />
+  );
 
   return (
     <>
-      {user?.username ? (
-        <Box
-          onClick={handleLoginClick}
-          sx={{
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: 1,
-            p: 1,
-            borderRadius: 1,
-            outline: "none",
-            "&:hover": {
-              backgroundColor: "action.hover",
-            },
-            "&:focus": {
-              boxShadow: "none",
-              outline: "none",
-            },
-          }}
-          tabIndex={0}
-        >
-          <Avatar sx={{ width: 32, height: 32 }}>
-            <Image
-              src={`https://images.hive.blog/u/${user.username}/avatar`}
-              alt={user.username}
-              width={32}
-              height={32}
-            />
-          </Avatar>
-          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-            {user.username}
-          </Typography>
-        </Box>
+      {compact ? (
+        <Tooltip title="Sign In">
+          <IconButton onClick={() => setOpen(true)} size="small">
+            {logo(24, "Sign In")}
+          </IconButton>
+        </Tooltip>
       ) : (
         <Button
-          onClick={handleLoginClick}
+          onClick={() => setOpen(true)}
           variant="outlined"
-          startIcon={
-            <Image
-              src={"/images/Splinterlands.avif"}
-              alt=""
-              width={20}
-              height={20}
-            />
-          }
+          startIcon={logo(20, "")}
           sx={{ textTransform: "none" }}
         >
           Sign In
         </Button>
       )}
+      <LoginDialog
+        open={open}
+        onClose={handleClose}
+        onLogin={(username) => login(username)}
+        checkMaintenance={checkMaintenance}
+      />
+    </>
+  );
+}
 
-      {/* User Menu (when logged in) */}
-      <Menu
-        anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
-        onClose={handleMenuClose}
-        anchorOrigin={{
-          vertical: "bottom",
-          horizontal: "right",
-        }}
-        transformOrigin={{
-          vertical: "top",
-          horizontal: "right",
-        }}
-      >
-        <MenuItem onClick={handleLogout}>
-          <LogoutIcon sx={{ mr: 1 }} fontSize="small" />
-          Logout
-        </MenuItem>
-      </Menu>
+interface UserAccountProps {
+  username: string;
+  compact: boolean;
+}
 
-      {/* Login Dialog (when not logged in) */}
-      <Dialog
-        open={loginDialogOpen}
-        onClose={handleDialogClose}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogTitle>
-          <Typography variant="body2" color="text.secondary" textAlign="center">
-            Sign in with your Hive account using Keychain
-          </Typography>
-        </DialogTitle>
+function UserAccount({ username, compact }: UserAccountProps) {
+  const { logout, requestSplToken, switchAccount } = useAuth();
+  const { setSelectedPlayer } = usePlayer();
 
-        <DialogContent>
-          <Stack spacing={3} sx={{ mt: 1 }}>
-            <TextField
-              label="Hive Username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value.toLowerCase())}
-              onKeyDown={(e) => e.key === "Enter" && handleLogin()}
-              disabled={signingInProgress}
-              fullWidth
-              autoFocus
-              placeholder="Enter your Hive username"
-            />
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [switchingTo, setSwitchingTo] = useState<string | null>(null);
+  const [switchError, setSwitchError] = useState<string | null>(null);
 
-            {(error || isMaintenance) && (
-              <Alert
-                severity={isMaintenance ? "warning" : "error"}
-                variant="outlined"
-                icon={
-                  isMaintenance ? (
-                    <Construction fontSize="inherit" />
-                  ) : undefined
-                }
-              >
-                {isMaintenance ? (
-                  <>
-                    <AlertTitle>Splinterlands is under maintenance</AlertTitle>
-                    The game API is temporarily unavailable. Please try again
-                    later.
-                  </>
-                ) : (
-                  error?.message
-                )}
-              </Alert>
-            )}
+  // Read on the first opening of the menu, not on every page load.
+  const [wanted, setWanted] = useState(false);
+  const {
+    data: group,
+    error: groupError,
+    refetch,
+  } = useAsyncData(
+    wanted ? username : null,
+    () => getAccountGroupAction(username),
+    { errorMessage: "Could not load your accounts" }
+  );
 
-            {signingInProgress && (
-              <Stack
-                direction="row"
-                spacing={2}
-                alignItems="center"
-                justifyContent="center"
-              >
-                <CircularProgress size={20} />
-                <Typography variant="body2" color="text.secondary">
-                  Waiting for Keychain signature...
-                </Typography>
-              </Stack>
-            )}
+  const handleOpenMenu = (event: React.MouseEvent<HTMLElement>) => {
+    setAnchorEl(event.currentTarget);
+    setWanted(true);
+    if (groupError) void refetch();
+  };
 
-            <Button
-              onClick={handleLogin}
-              variant="contained"
-              size="large"
-              disabled={signingInProgress || !username.trim()}
-              fullWidth
-              sx={{
-                p: 0,
-                minHeight: 48,
-                minWidth: 120,
-                position: "relative",
-                overflow: "hidden",
-              }}
-            >
-              <Image
-                src="/images/HiveKeychainInlogButton.png"
-                alt="Sign In with Keychain"
-                fill
-                sizes="(max-width: 600px) 100vw, 120px"
-                style={{
-                  objectFit: "contain",
-                  opacity: signingInProgress || !username.trim() ? 0.5 : 1,
-                }}
-              />
-            </Button>
+  const handleSwitch = async (account: string) => {
+    setSwitchingTo(account);
+    setSwitchError(null);
+    try {
+      await switchAccount(account);
+      setSelectedPlayer(account);
+      reloadForAccount();
+    } catch (err) {
+      setSwitchError(formatError(err));
+    }
+  };
 
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              textAlign="center"
-            >
-              By continuing, you agree to our{" "}
-              <Link
-                suppressHydrationWarning
-                href="https://spl-stats.com/terms"
-                target="_blank"
-                rel="noopener noreferrer"
-                variant="caption"
-              >
-                Terms of Service
-              </Link>
-              .
+  const handleAddAlt = async (account: string) => {
+    // Known answers first, so Keychain doesn't ask for a useless signature.
+    if (account === username) {
+      throw new Error(`@${account} is your main account`);
+    }
+    if (group?.alts.includes(account)) {
+      throw new Error(`@${account} is already one of your alt accounts`);
+    }
+    const token = await requestSplToken(account);
+    const result = await addAltAccountAction(username, token);
+    if (!result.group) throw new Error(result.error);
+    await refetch({ silent: true });
+  };
+
+  const handleRemoveAlt = async (account: string) => {
+    const result = await removeAltAccountAction(username, account);
+    if (result.error) throw new Error(result.error);
+    await refetch({ silent: true });
+  };
+
+  return (
+    <>
+      <Tooltip title={compact ? username : ""}>
+        <ButtonBase
+          onClick={handleOpenMenu}
+          aria-label={`Account menu of ${username}`}
+          aria-haspopup="menu"
+          sx={{
+            gap: 1,
+            p: compact ? 0.5 : 1,
+            borderRadius: 1,
+            "&:hover": { backgroundColor: "action.hover" },
+          }}
+        >
+          <HiveAvatar username={username} />
+          {!compact && (
+            <Typography variant="body2" sx={{ fontWeight: 500 }}>
+              {username}
             </Typography>
-          </Stack>
-        </DialogContent>
-      </Dialog>
+          )}
+        </ButtonBase>
+      </Tooltip>
+
+      <UserMenu
+        anchorEl={anchorEl}
+        username={username}
+        group={group}
+        error={groupError}
+        onClose={() => setAnchorEl(null)}
+        onSwitch={handleSwitch}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onLogout={() => void logout()}
+      />
+      <AccountSettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        username={username}
+        group={group}
+        error={groupError}
+        onSwitch={handleSwitch}
+        onAddAlt={handleAddAlt}
+        onRemoveAlt={handleRemoveAlt}
+        checkMaintenance={checkMaintenance}
+      />
+      <SwitchAccountDialog
+        account={switchingTo}
+        error={switchError}
+        onRetry={() => switchingTo && void handleSwitch(switchingTo)}
+        onClose={() => setSwitchingTo(null)}
+      />
     </>
   );
 }

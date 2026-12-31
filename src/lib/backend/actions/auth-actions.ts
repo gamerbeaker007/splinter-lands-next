@@ -118,6 +118,11 @@ export async function establishSessionAction(
   setCachedVerification(jwtToken, player);
 
   const cookieStore = await cookies();
+  // Account switch: the replaced token is no longer a session here.
+  const previousToken = cookieStore.get("jwt_token")?.value;
+  if (previousToken && previousToken !== jwtToken) {
+    deleteCachedVerification(previousToken);
+  }
   cookieStore.set("jwt_token", jwtToken, {
     httpOnly: false,
     secure: process.env.NODE_ENV === "production",

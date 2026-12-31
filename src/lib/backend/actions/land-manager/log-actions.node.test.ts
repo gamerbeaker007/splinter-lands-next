@@ -7,9 +7,11 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 vi.mock("@/lib/backend/auth/requirePlayer", () => ({ requirePlayer: vi.fn() }));
+vi.mock("@/lib/backend/auth/requireAdmin", () => ({ requireAdmin: vi.fn() }));
 vi.mock("../auth-actions", () => ({ getAuthStatus: vi.fn() }));
 
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/backend/auth/requireAdmin";
 import { getDonationsPaidByDay } from "./log-actions";
 
 beforeEach(() => {
@@ -17,6 +19,12 @@ beforeEach(() => {
 });
 
 describe("getDonationsPaidByDay", () => {
+  it("reads nothing for anyone but the admin", async () => {
+    vi.mocked(requireAdmin).mockRejectedValue(new Error("Unauthorized"));
+    await expect(getDonationsPaidByDay()).rejects.toThrow("Unauthorized");
+    expect(prisma.landHarvestLog.findMany).not.toHaveBeenCalled();
+  });
+
   it("subtracts the trade hub fee that applied on each donation's date", async () => {
     vi.mocked(prisma.landHarvestLog.findMany).mockResolvedValue([
       // Before the change: 10% fee.

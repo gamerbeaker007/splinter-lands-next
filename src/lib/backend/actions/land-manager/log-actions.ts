@@ -11,6 +11,7 @@ import {
   TodayLogs,
   TopUpWindowInfo,
 } from "@/types/landManager";
+import { requireAdmin } from "@/lib/backend/auth/requireAdmin";
 import { requirePlayer } from "@/lib/backend/auth/requirePlayer";
 import { getAuthStatus } from "../auth-actions";
 
@@ -169,6 +170,7 @@ export async function getDonationsPaidByDay(
   page = 1,
   pageSize = 10
 ): Promise<DonationsPaidPage> {
+  await requireAdmin();
   const safePage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
   const safePageSize =
     Number.isFinite(pageSize) && pageSize > 0

@@ -1,10 +1,11 @@
 import { useAsyncData } from "@/hooks/useAsyncData";
-import { rentOnBehalfOf } from "@/lib/backend/actions/land-manager/rent-broadcast-actions";
+import { renewRentalsOnBehalfOf } from "@/lib/backend/actions/land-manager/rent-broadcast-actions";
 import { invalidatePlayerBrowserCaches } from "@/lib/frontend/browser-cache";
 import {
   getRenewRentalPlan,
   getRenewRentalsEligibility,
 } from "@/lib/frontend/land-production-data";
+import { signOnBehalf } from "@/lib/frontend/signOnBehalf";
 import { waitForTransactions } from "@/lib/frontend/splBroadcast";
 import { RenewRentalPlan } from "@/types/landManager";
 import { useCallback, useState } from "react";
@@ -107,7 +108,15 @@ export function useRenewRentalsAction({
       try {
         const marketIds = currentPlan.items.map((i) => i.market_id);
 
-        const rentRes = await rentOnBehalfOf(marketIds, true);
+        const rentRes = await renewRentalsOnBehalfOf(
+          username,
+          marketIds,
+          await signOnBehalf(
+            username,
+            "renew",
+            marketIds.map((market_id) => ({ market_id }))
+          )
+        );
         if (!rentRes.success) {
           setError(
             `Renewal failed: ${rentRes.error ?? "unknown error"}.${

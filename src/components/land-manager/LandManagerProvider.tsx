@@ -261,6 +261,12 @@ function LandManagerShell({ children }: { children: ReactNode }) {
           ))}
         </Tabs>
 
+        {allRegions.length === 0 && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {auth.username} does not own any land.
+          </Alert>
+        )}
+
         {/* Page-specific content */}
         {children}
 

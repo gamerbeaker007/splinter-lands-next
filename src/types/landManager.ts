@@ -534,6 +534,21 @@ export interface WorkerPlanPick {
   expiration_date?: string;
 }
 
+/** A market listing plus the card it is listed under, to look it up at SPL. */
+export type MarketListingRef = Pick<
+  WorkerPlanPick,
+  "market_id" | "card_detail_id" | "foil" | "edition"
+>;
+
+/** Result of an action the land-service account signs for the player. */
+export interface OnBehalfResult {
+  success: boolean;
+  txIds: string[];
+  /** SPL id of every op that landed — see `ServerBroadcastResult.opTxIds`. */
+  opTxIds?: string[];
+  error?: string;
+}
+
 /** Current on-plot card data needed by the shared planner projection. */
 export interface WorkerPlanPlotCard {
   uid: string;

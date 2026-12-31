@@ -16,6 +16,7 @@ import {
   SignedTransaction,
   Transaction,
 } from "@hiveio/dhive";
+import { chunk } from "@/lib/shared/chunk";
 import { splOpTxIds } from "@/lib/shared/splTrxIds";
 import { HIVE_BLOCK_MS, MAX_OPS_PER_BROADCAST } from "@/types/landManager";
 
@@ -67,12 +68,6 @@ export interface ServerBroadcastResult {
    * surfaced so callers can warn the user rather than silently dropping them.
    */
   attemptedTxIds?: string[];
-}
-
-function chunk<T>(arr: T[], n: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
-  return out;
 }
 
 /**

@@ -12,6 +12,28 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ## [Unreleased]
 
+## [v2.6.0] - 2026-12-31
+
+### Added
+
+- Alt accounts: the account menu lists your main account and up to 10 alt accounts. Choosing one asks for a Keychain signature, logs you in as that account, reloads the page and selects it as the player. With more than 10, "Switch other account" shows them all.
+- Account settings: a new "Settings" option in the account menu shows your main and alt accounts. Add an alt account by signing in with it once; you stay logged in as your main account. Alt accounts can also be removed.
+
+### Changed
+
+- Land Manager: renting, renewing and buying cards now ask for one Keychain signature per action, however many cards it covers. The message shows what you approve.
+- Land Manager: listings are checked with Splinterlands right before renting, renewing or buying. If one is gone, nothing is sent and you search again.
+- When you switch accounts, other open tabs that still show the previous account ask you to reload.
+
+### Fixed
+
+- Land Manager: renting, renewing and buying are refused when the tab shows a different account than the one you are logged in with. Before, a tab left open after logging in with another account could rent or buy for that other account.
+- Login: a successful sign-in right after a failed attempt no longer leaves the login dialog open with an error.
+- Land Manager: an account without land no longer gets "Invalid response from Splinterlands API". The pages open with a notice that the account does not own any land.
+- Land Manager – Production: title, totem and power core images in the Configure panel always fit their frame.
+
+---
+
 ## [v2.5.1] - 2026-12-27
 
 ### Changed

@@ -212,7 +212,7 @@ export function FilledItemSpot({
             alt={item.name}
             width={48}
             height={48}
-            style={{ objectFit: "contain", width: "auto", height: "auto" }}
+            style={{ objectFit: "contain", flexShrink: 0 }}
           />
           <Typography
             variant="caption"

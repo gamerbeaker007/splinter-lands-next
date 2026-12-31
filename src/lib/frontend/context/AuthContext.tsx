@@ -6,6 +6,7 @@ import {
   logoutAction,
 } from "@/lib/backend/actions/auth-actions";
 import { clearBrowserCaches } from "@/lib/frontend/browser-cache";
+import { signWithKeychain } from "@/lib/frontend/keychainSign";
 import logger from "@/lib/frontend/log/logger.client";
 import { splLoginInBrowser } from "@/lib/frontend/spl-browser-api";
 import {
@@ -14,7 +15,6 @@ import {
   onSplUnauthorized,
   splSessionChanged,
 } from "@/lib/frontend/splSession";
-import { KeychainKeyTypes, KeychainSDK } from "keychain-sdk";
 import { useRouter } from "next/navigation";
 import {
   createContext,
@@ -39,6 +39,19 @@ interface AuthContextType {
     timestamp?: number,
     signature?: string
   ) => Promise<void>;
+  /**
+   * Signs in with Keychain at SPL as `username` and returns the token, without
+   * touching the current session (proof of ownership for an alt account).
+   */
+  requestSplToken: (username: string) => Promise<string>;
+  /**
+   * Replaces the session with one for `username` (new Keychain signature). The
+   * caller must reload the page: everything on it belongs to the old account.
+   * On failure the current session stays as it is.
+   */
+  switchAccount: (username: string) => Promise<void>;
+  /** True from the start of a switch until the page reloads (or it fails). */
+  switching: boolean;
   logout: () => Promise<void>;
   clearError: () => void;
   isAuthenticated: boolean;
@@ -73,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [switching, setSwitching] = useState(false);
   const router = useRouter();
 
   // Re-check the session on demand (exposed as refreshAuth).
@@ -90,51 +104,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Sign message with Keychain
-  const signWithKeychain = async (
+  // Keychain signature → SPL JWT. The SPL login runs in the browser (the
+  // visitor's IP, not the server's).
+  const requestSplToken = async (
     username: string,
-    message: string
+    timestamp = Date.now(),
+    signature?: string
   ): Promise<string> => {
+    const name = username.toLowerCase();
+    const finalSignature =
+      signature || (await signWithKeychain(name, `${name}${timestamp}`));
+    const { token } = await splLoginInBrowser(name, timestamp, finalSignature);
+    return token;
+  };
+
+  const switchAccount = async (username: string) => {
+    setSwitching(true);
     try {
-      interface HiveKeychainWindow extends Window {
-        hive_keychain?: unknown;
-      }
-      const win = window as HiveKeychainWindow;
-      if (!win || !win.hive_keychain) {
-        throw new Error("Keychain extension not found");
-      }
-      const keychain = new KeychainSDK(win);
-      const result = await keychain.signBuffer({
-        username: username.toLowerCase(),
-        message,
-        method: KeychainKeyTypes.posting,
-      });
-
-      if (result?.success) {
-        const signature =
-          typeof result.result === "string"
-            ? result.result
-            : result.message || "";
-
-        if (!signature) {
-          throw new Error("Keychain returned empty signature");
-        }
-
-        return signature;
-      } else {
-        throw new Error("Keychain signature was rejected or failed");
-      }
+      const token = await requestSplToken(username);
+      // Verifies the token, then overwrites the cookie; until that moment the
+      // current session is untouched.
+      const result = await establishSessionAction(username, token);
+      if (!result.success) throw new Error(result.error);
+      clearBrowserCaches();
     } catch (err) {
-      let errorMessage = "Unknown Keychain error occurred";
-
-      if (err instanceof Error) {
-        errorMessage = `Keychain error: ${err.message}`;
-      } else if (err && typeof err === "object" && "message" in err) {
-        errorMessage = `Keychain error: ${err.message}`;
-      }
-
-      logger.error("Keychain signing error:", err);
-      throw new Error(errorMessage);
+      setSwitching(false);
+      throw err;
     }
   };
 
@@ -147,20 +142,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       setError(null);
 
-      const finalTimestamp = timestamp || Date.now();
-      const message = `${username.toLowerCase()}${finalTimestamp}`;
-
-      // Get signature if not provided
-      const finalSignature =
-        signature || (await signWithKeychain(username, message));
-
-      // The SPL login runs in the browser (the visitor's IP, not the
-      // server's); the server only verifies the token and sets its cookie.
-      const { token } = await splLoginInBrowser(
-        username.toLowerCase(),
-        finalTimestamp,
-        finalSignature
-      );
+      // The server only verifies the token and sets its cookie.
+      const token = await requestSplToken(username, timestamp, signature);
       const result = await establishSessionAction(username, token);
 
       if (!result.success) {
@@ -250,6 +233,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     error,
     login,
+    requestSplToken: (username) => requestSplToken(username),
+    switchAccount,
+    switching,
     logout,
     clearError,
     isAuthenticated: !!user,
