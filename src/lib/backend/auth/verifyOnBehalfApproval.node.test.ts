@@ -37,7 +37,7 @@ describe("verifyOnBehalfApproval", () => {
     await expect(
       onBehalfMessage("Alice", "buy", items, Date.now())
     ).resolves.toMatch(
-      /^Splinter Lands: buy 2 cards for 12\.500 DEC\nAccount: @alice\n/
+      /^Splinter Lands: buy 2 cards for 12\.500 DEC \| Account: @alice \| /
     );
   });
 

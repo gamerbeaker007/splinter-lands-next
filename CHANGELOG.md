@@ -14,6 +14,14 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v2.7.1] - 2026-12-31
+
+### Fixed
+
+- Land Manager: renting, renewing and buying cards works again in the browser of the Hive Keychain phone app. The app could not sign the approval message because it had more than one line, and ended with "Request timeout".
+
+---
+
 ## [v2.7.0] - 2026-12-31
 
 ### Changed

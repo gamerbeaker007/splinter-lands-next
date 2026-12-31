@@ -2,6 +2,9 @@
  * The message a player signs for one on-behalf action. The browser builds it
  * for Keychain and the server rebuilds it from the request it received, so a
  * signature is only good for exactly these listings and prices.
+ *
+ * Keep it on one line: the Hive Keychain phone app (2.13.1) never signs a
+ * message with a line break, the request just times out.
  */
 
 export type OnBehalfAction = "rent" | "renew" | "buy";
@@ -40,5 +43,5 @@ export async function onBehalfMessage(
     `Account: @${account.toLowerCase()}`,
     `Time: ${new Date(issuedAt).toISOString()}`,
     `Listings: ${hash.join("")}`,
-  ].join("\n");
+  ].join(" | ");
 }
