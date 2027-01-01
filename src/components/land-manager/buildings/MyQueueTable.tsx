@@ -2,23 +2,20 @@
 
 import ScrollableTableContainer from "@/components/ui/ScrollableTableContainer";
 import { formatHours, formatNumber } from "@/lib/formatters";
+import type { WorkOrderCatalog } from "@/lib/shared/buildings/work-order-catalog";
+import {
+  hoursBetweenMs,
+  isOrderFinished,
+  orderDurationHours,
+} from "@/lib/shared/buildings/work-order-estimate";
 import { resourceIconUrl } from "@/lib/shared/resourceIcons";
-import {
-  getLandManagerProductionLink,
-  getManageLinkPlot,
-} from "@/lib/utils/deedUtil";
-import {
-  MoreVert as MoreVertIcon,
-  OpenInNew as OpenInNewIcon,
-} from "@mui/icons-material";
+import { getLandManagerProductionLink } from "@/lib/utils/deedUtil";
+import { MoreVert as MoreVertIcon } from "@mui/icons-material";
 import {
   Box,
+  Chip,
   IconButton,
   Link as MuiLink,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
   Stack,
   Table,
   TableBody,
@@ -26,22 +23,21 @@ import {
   TableHead,
   TableRow,
   TableSortLabel,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import Link from "next/link";
-import { useMemo, useState, type MouseEvent } from "react";
+import { useMemo, useState } from "react";
 import {
   sortMyQueueOrders,
   type MyQueueOrderRow,
   type MyQueueSort,
   type MyQueueSortKey,
-  type BuildingRow,
 } from "./buildingRows";
-
-const duration = ({ order }: MyQueueOrderRow) =>
-  formatHours(
-    (Date.parse(order.end_date) - Date.parse(order.start_date)) / 3_600_000
-  );
+import BuildingActionsMenu, {
+  type BuildingMenuTarget,
+  type OnBuildingAction,
+} from "./BuildingActionsMenu";
 
 const columns: {
   key: MyQueueSortKey;
@@ -50,22 +46,28 @@ const columns: {
 }[] = [
   { key: "item", label: "Item" },
   { key: "duration", label: "Processing duration" },
+  { key: "left", label: "Time left" },
   { key: "ordered", label: "Ordered quantity", align: "right" },
   { key: "received", label: "Received quantity", align: "right" },
   { key: "payable", label: "Taxes / rent payable" },
   { key: "building", label: "Assigned building" },
 ];
 
+/** The player's own work orders, one row each, with the building's actions. */
 export default function MyQueueTable({
   orders,
+  catalog,
+  nowMs,
+  onAction,
 }: {
   orders: MyQueueOrderRow[];
+  catalog: WorkOrderCatalog;
+  /** Times are relative to this (when the data was read). */
+  nowMs: number;
+  onAction: OnBuildingAction;
 }) {
   const [sort, setSort] = useState<MyQueueSort>({ key: "item", dir: "asc" });
-  const [buildingMenu, setBuildingMenu] = useState<{
-    anchorEl: HTMLElement;
-    building: BuildingRow;
-  } | null>(null);
+  const [menu, setMenu] = useState<BuildingMenuTarget | null>(null);
   const sortedOrders = useMemo(
     () => sortMyQueueOrders(orders, sort),
     [orders, sort]
@@ -78,7 +80,7 @@ export default function MyQueueTable({
           ? current.dir === "asc"
             ? "desc"
             : "asc"
-          : key === "item" || key === "building"
+          : key === "item" || key === "building" || key === "left"
             ? "asc"
             : "desc",
     }));
@@ -88,6 +90,7 @@ export default function MyQueueTable({
       <Table size="small">
         <TableHead>
           <TableRow>
+            <TableCell />
             {columns.map(({ key, label, align }) => (
               <TableCell
                 key={key}
@@ -116,6 +119,25 @@ export default function MyQueueTable({
             return (
               <TableRow key={`${building.plotId}:${order.id}`} hover>
                 <TableCell>
+                  <Tooltip title="Building actions">
+                    <span>
+                      <IconButton
+                        size="small"
+                        aria-label={`Actions for ${order.item_symbol} on ${building.name} ${building.plotId}`}
+                        onClick={(event) =>
+                          setMenu({
+                            anchorEl: event.currentTarget,
+                            row: building,
+                            orderId: order.id,
+                          })
+                        }
+                      >
+                        <MoreVertIcon fontSize="small" />
+                      </IconButton>
+                    </span>
+                  </Tooltip>
+                </TableCell>
+                <TableCell>
                   <Stack direction="row" gap={0.75} alignItems="center">
                     <Box
                       component="img"
@@ -127,7 +149,16 @@ export default function MyQueueTable({
                   </Stack>
                 </TableCell>
                 <TableCell sx={{ whiteSpace: "nowrap" }}>
-                  {duration({ building, order })}
+                  {formatHours(orderDurationHours(order))}
+                </TableCell>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>
+                  {isOrderFinished(order, nowMs) ? (
+                    <Chip size="small" color="success" label="Finished" />
+                  ) : (
+                    formatHours(
+                      hoursBetweenMs(nowMs, Date.parse(order.end_date))
+                    )
+                  )}
                 </TableCell>
                 <TableCell align="right">
                   {formatNumber(order.total_quantity)}
@@ -146,70 +177,27 @@ export default function MyQueueTable({
                         .join(" · ")}
                 </TableCell>
                 <TableCell>
-                  <AssignedBuildingCell
-                    building={building}
-                    onOpenMenu={(event) =>
-                      setBuildingMenu({
-                        anchorEl: event.currentTarget,
-                        building,
-                      })
-                    }
-                  />
+                  <AssignedBuildingCell building={building} />
                 </TableCell>
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
-      <Menu
-        anchorEl={buildingMenu?.anchorEl ?? null}
-        open={Boolean(buildingMenu)}
-        onClose={() => setBuildingMenu(null)}
-      >
-        {buildingMenu && (
-          <MenuItem
-            component="a"
-            href={getManageLinkPlot(
-              buildingMenu.building.regionNumber,
-              buildingMenu.building.plotId
-            )}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setBuildingMenu(null)}
-          >
-            <ListItemIcon>
-              <OpenInNewIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText>Open in Splinterlands</ListItemText>
-          </MenuItem>
-        )}
-        {buildingMenu?.building.isOwn && (
-          <MenuItem
-            component={Link}
-            href={getLandManagerProductionLink(
-              buildingMenu.building.regionNumber,
-              buildingMenu.building.tractNumber,
-              buildingMenu.building.plotNumber
-            )}
-            onClick={() => setBuildingMenu(null)}
-          >
-            <ListItemIcon>
-              <OpenInNewIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText>Open production page</ListItemText>
-          </MenuItem>
-        )}
-      </Menu>
+      <BuildingActionsMenu
+        menu={menu}
+        catalog={catalog}
+        onAction={onAction}
+        onClose={() => setMenu(null)}
+      />
     </ScrollableTableContainer>
   );
 }
 
 function AssignedBuildingCell({
   building,
-  onOpenMenu,
 }: {
   building: MyQueueOrderRow["building"];
-  onOpenMenu: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const productionUrl = getLandManagerProductionLink(
     building.regionNumber,
@@ -226,25 +214,21 @@ function AssignedBuildingCell({
         sx={{ width: 32, height: 32, objectFit: "contain", flexShrink: 0 }}
       />
       <Box minWidth={0}>
-        <Stack direction="row" gap={0.25} alignItems="center">
-          {building.isOwn ? (
-            <MuiLink component={Link} href={productionUrl} noWrap>
-              {building.name}
-            </MuiLink>
-          ) : (
-            <Typography variant="body2" noWrap>
-              {building.name}
-            </Typography>
-          )}
-          <IconButton
-            size="small"
-            aria-label={`Open links for ${building.name}`}
-            onClick={onOpenMenu}
-          >
-            <MoreVertIcon fontSize="small" />
-          </IconButton>
-        </Stack>
-        <Typography variant="caption" color="text.secondary" noWrap>
+        {building.isOwn ? (
+          <MuiLink component={Link} href={productionUrl} noWrap>
+            {building.name}
+          </MuiLink>
+        ) : (
+          <Typography variant="body2" noWrap>
+            {building.name}
+          </Typography>
+        )}
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          display="block"
+          noWrap
+        >
           {building.plotLabel}
         </Typography>
       </Box>

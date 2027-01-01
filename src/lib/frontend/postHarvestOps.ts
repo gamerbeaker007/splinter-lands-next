@@ -1,6 +1,7 @@
 import {
   computeResourceToDec,
   computeSameResourceTransfer,
+  poolFor,
 } from "@/lib/shared/landManagerUtils";
 import {
   buildAddLiquidityOp,
@@ -80,17 +81,13 @@ export function buildPostHarvestOps(
   for (const region of regions) {
     const balance = balances[region.region_uid] ?? {};
     for (const [symbol, amount] of Object.entries(balance)) {
-      // Only process natural resources; skip TAX and any user-excluded resources
+      // Natural and refined resources only; skip TAX and user-excluded ones
       if (!POST_HARVEST_RESOURCE_SET.has(symbol)) continue;
-      if (
-        !REGIONAL_RESOURCE_SET.has(symbol) &&
-        !pools.some((pool) => pool.token_symbol === symbol)
-      )
-        continue;
       if (excludedSet.has(symbol)) continue;
       if (amount < MIN_RESOURCE) continue;
 
       if (strategy === "transfer_to_region") {
+        // Refined resources stay where they are made.
         if (!REGIONAL_RESOURCE_SET.has(symbol)) continue;
         // A region never transfers to itself; its resources are already home.
         // The null check is redundant after the guard above, but it is what
@@ -135,7 +132,8 @@ export function buildPostHarvestOps(
       }
 
       if (strategy === "sell_and_pool") {
-        if (!pools.some((pool) => pool.token_symbol === symbol)) continue;
+        const pool = poolFor(pools, symbol);
+        if (!pool) continue;
 
         // Sell portion
         const sellAmount = Number.parseFloat(
@@ -176,35 +174,32 @@ export function buildPostHarvestOps(
           ((amount * poolPct) / 100).toFixed(3)
         );
         if (poolAmount >= MIN_RESOURCE) {
-          const pool = pools.find((p) => p.token_symbol === symbol);
-          if (pool) {
-            const decQty = Number.parseFloat(pool.dec_quantity);
-            const resourceQty = Number.parseFloat(pool.resource_quantity);
-            if (resourceQty > 0) {
-              const decNeeded = Number.parseFloat(
-                (poolAmount * (decQty / resourceQty)).toFixed(3)
-              );
-              if (decNeeded > 0) {
-                liquidityOps.push(
-                  buildAddLiquidityOp(
-                    username,
-                    region.region_uid,
-                    symbol,
-                    poolAmount,
-                    decNeeded
-                  )
-                );
-                log.push(
-                  `[${region.name}] add_to_pool ${poolAmount} ${symbol} + ${decNeeded} DEC (${poolPct}%)`
-                );
-                actions.push({
-                  type: "add_to_pool",
-                  region_uid: region.region_uid,
+          const decQty = Number.parseFloat(pool.dec_quantity);
+          const resourceQty = Number.parseFloat(pool.resource_quantity);
+          if (resourceQty > 0) {
+            const decNeeded = Number.parseFloat(
+              (poolAmount * (decQty / resourceQty)).toFixed(3)
+            );
+            if (decNeeded > 0) {
+              liquidityOps.push(
+                buildAddLiquidityOp(
+                  username,
+                  region.region_uid,
                   symbol,
-                  resource_amount: poolAmount,
-                  dec_amount: decNeeded,
-                });
-              }
+                  poolAmount,
+                  decNeeded
+                )
+              );
+              log.push(
+                `[${region.name}] add_to_pool ${poolAmount} ${symbol} + ${decNeeded} DEC (${poolPct}%)`
+              );
+              actions.push({
+                type: "add_to_pool",
+                region_uid: region.region_uid,
+                symbol,
+                resource_amount: poolAmount,
+                dec_amount: decNeeded,
+              });
             }
           }
         }

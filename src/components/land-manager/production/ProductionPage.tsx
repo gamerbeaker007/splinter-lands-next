@@ -26,6 +26,7 @@ import WorksiteBulkActions from "@/components/land-manager/worksites/WorksiteBul
 import FloatingFeedback from "@/components/ui/FloatingFeedback";
 import CustomIconSpinner from "@/components/ui/loaders/CustomIconSpinner";
 import { useAsyncData } from "@/hooks/useAsyncData";
+import { useIsBroadcasting } from "@/hooks/useBroadcastProgress";
 import { useLandManagerRegionData } from "@/hooks/useLandManagerRegionData";
 import {
   ProductionActionKind,
@@ -228,6 +229,9 @@ function ProductionPageContent() {
     username,
     onSuccess: handleSuccess,
   });
+  // `actions.busy` also covers the reads before its broadcast.
+  const broadcasting = useIsBroadcasting();
+  const busy = actions.busy || broadcasting;
 
   // Feed this player's live region/tract/plot lists into LandFilterDrawer.
   useEffect(() => {
@@ -472,18 +476,18 @@ function ProductionPageContent() {
           spsRatio={spsRatio}
           prices={prices}
           username={username}
-          actions={actions}
-          onSaved={handleRefresh}
+          busy={busy}
+          onSaved={handleSuccess}
         />
       );
     },
-    [deedByUid, username, actions, spsRatio, prices, handleRefresh]
+    [deedByUid, username, busy, spsRatio, prices, handleSuccess]
   );
 
   const tableProps = {
     sortKey: sort.key,
     sortDir: sort.dir,
-    busy: actions.busy,
+    busy,
     expandedDeedUids,
     nowMs,
     onSort: handleSort,
@@ -526,7 +530,7 @@ function ProductionPageContent() {
               username={username}
               filteredRows={filteredRows}
               loading={loading}
-              busy={actions.busy}
+              busy={busy}
               onSuccess={handleSuccess}
               onOpenBulkConfirm={openConfirm}
               actionableRows={actionableRows}
@@ -633,7 +637,7 @@ function ProductionPageContent() {
             size="small"
             startIcon={<RefreshIcon />}
             onClick={handleRefresh}
-            disabled={loading || actions.busy}
+            disabled={loading || busy}
           >
             Refresh
           </Button>

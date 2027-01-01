@@ -390,6 +390,7 @@ describe("sortMyQueueOrders", () => {
   it("sorts every displayed column", () => {
     expect(ids("item", "asc")).toEqual([1, 2]);
     expect(ids("duration", "asc")).toEqual([2, 1]);
+    expect(ids("left", "asc")).toEqual([2, 1]);
     expect(ids("ordered", "desc")).toEqual([1, 2]);
     expect(ids("received", "asc")).toEqual([2, 1]);
     expect(ids("payable", "desc")).toEqual([1, 2]);

@@ -9,18 +9,13 @@ import {
   hoursBetweenMs,
   isOrderFinished,
   MS_PER_HOUR,
+  orderDurationHours,
 } from "@/lib/shared/buildings/work-order-estimate";
 import { resourceIconUrl } from "@/lib/shared/resourceIcons";
-import {
-  getLandManagerProductionLink,
-  getManageLinkPlot,
-} from "@/lib/utils/deedUtil";
+import { getLandManagerProductionLink } from "@/lib/utils/deedUtil";
 import {
   Add as AddIcon,
-  FastForward as FastForwardIcon,
   MoreVert as MoreVertIcon,
-  OpenInNew as OpenInNewIcon,
-  Settings as SettingsIcon,
   Tune as TuneIcon,
 } from "@mui/icons-material";
 import {
@@ -29,10 +24,6 @@ import {
   Chip,
   Collapse,
   IconButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
   Link as MuiLink,
   Stack,
   Table,
@@ -51,14 +42,13 @@ import type {
   BuildingSort,
   BuildingSortKey,
 } from "./buildingRows";
+import BuildingActionsMenu, {
+  type BuildingMenuTarget,
+  type OnBuildingAction,
+  canPlaceWorkOrder,
+  placeDisabledReason,
+} from "./BuildingActionsMenu";
 import { AffinityIcons, buildingOutputs, MakesIcons } from "./BuildingTraits";
-
-export type BuildingAction =
-  | "place"
-  | "speedUp"
-  | "speedUpConstruction"
-  | "activateConstruction"
-  | "settings";
 
 interface Props {
   rows: BuildingRow[];
@@ -75,7 +65,9 @@ interface Props {
   sort: BuildingSort | null;
   onSort: (sort: BuildingSort | null) => void;
   busy: boolean;
-  onAction: (action: BuildingAction, row: BuildingRow) => void;
+  onAction: OnBuildingAction;
+  /** Feeds workers to a building whose construction finished. */
+  onActivate: (row: BuildingRow) => void;
   /** The configure panel of an own building; rows without a deed have none. */
   renderConfigure: (row: BuildingRow) => ReactNode;
 }
@@ -127,14 +119,6 @@ function FreeInTooltip({ row, nowMs }: { row: BuildingRow; nowMs: number }) {
   );
 }
 
-/** Whether another order fits in the queue (finished ones keep their spot). */
-export function canPlaceOn(row: BuildingRow, catalog: WorkOrderCatalog) {
-  const max =
-    row.settings?.max_queue_size ??
-    levelInfo(catalog[row.shorthand], row.level)?.maxQueueSize;
-  return max !== undefined && row.queue.length < max;
-}
-
 /**
  * The one Buildings table, for every view: own buildings, running orders and
  * the item search. Owner-only actions (settings, configure) only show on the
@@ -152,12 +136,10 @@ export default function BuildingTable({
   onSort,
   busy,
   onAction,
+  onActivate,
   renderConfigure,
 }: Props) {
-  const [menu, setMenu] = useState<{
-    anchorEl: HTMLElement;
-    row: BuildingRow;
-  } | null>(null);
+  const [menu, setMenu] = useState<BuildingMenuTarget | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const toggleConfigure = (plotId: number) =>
     setExpanded((prev) => {
@@ -165,26 +147,6 @@ export default function BuildingTable({
       if (!next.delete(plotId)) next.add(plotId);
       return next;
     });
-  const closeMenu = () => setMenu(null);
-  const act = (action: BuildingAction, row: BuildingRow) => {
-    closeMenu();
-    onAction(action, row);
-  };
-  const canPlaceWorkOrder = (row: BuildingRow) =>
-    row.constructionState === null && canPlaceOn(row, catalog);
-  const canSpeedUpConstruction = (row: BuildingRow) =>
-    row.isOwn &&
-    row.constructionState === "building" &&
-    row.deed?.stakingDetail?.active_land_project_id != null;
-  const placeDisabledReason = (row: BuildingRow) => {
-    if (row.constructionState === "building") {
-      return "Building is under construction. Place work orders after construction finishes.";
-    }
-    if (row.constructionState === "readyToFeed") {
-      return "Construction is finished but not activated yet. Feed workers first.";
-    }
-    return null;
-  };
 
   // Click once: sort (numbers high → low, text A → Z); again: flip; third: off.
   const header = (key: BuildingSortKey, label: string, tooltip?: string) => {
@@ -218,7 +180,6 @@ export default function BuildingTable({
     (showOwnership ? 1 : 0) +
     (showReady ? 1 : 0) +
     (showConstruction ? 2 : 0);
-  const menuRow = menu?.row;
 
   return (
     <>
@@ -293,9 +254,13 @@ export default function BuildingTable({
               row.basePp !== null &&
               row.basePpCap !== null &&
               row.basePp > row.basePpCap;
+            const basePpLabel =
+              row.basePp === null || row.basePpCap === null
+                ? null
+                : `${formatInt(row.basePp)} / ${formatInt(row.basePpCap)} PP`;
             const canConfigure = row.isOwn && row.deed !== null;
             const placeReason = placeDisabledReason(row);
-            const canPlace = canPlaceWorkOrder(row);
+            const canPlace = canPlaceWorkOrder(row, catalog);
             return (
               <Fragment key={row.plotId}>
                 <TableRow
@@ -404,12 +369,8 @@ export default function BuildingTable({
                             <Stack spacing={0.25}>
                               <Typography variant="caption" component="div">
                                 {order.item_symbol} ·{" "}
-                                {formatHours(
-                                  (Date.parse(order.end_date) -
-                                    Date.parse(order.start_date)) /
-                                    MS_PER_HOUR
-                                )}{" "}
-                                · {order.player}
+                                {formatHours(orderDurationHours(order))} ·{" "}
+                                {order.player}
                               </Typography>
                               <Typography variant="caption" component="div">
                                 Order: {formatNumber(order.total_quantity)} ·
@@ -514,7 +475,7 @@ export default function BuildingTable({
                               }
                               onClick={(event) => {
                                 event.stopPropagation();
-                                onAction("activateConstruction", row);
+                                onActivate(row);
                               }}
                             >
                               Activate
@@ -551,9 +512,9 @@ export default function BuildingTable({
                   <TableCell>
                     <Tooltip
                       title={
-                        row.basePp === null
+                        basePpLabel === null
                           ? ""
-                          : `Base PP ${formatInt(row.basePp)} / cap ${formatInt(row.basePpCap ?? 0)} (level ${formatInt(level?.basePpCap ?? 0)}, foreman ${formatInt(row.foremanCap ?? 0)})${overCap ? ": base PP above the cap is not used" : ""}`
+                          : `Base PP / cap: ${basePpLabel} (level ${formatInt(level?.basePpCap ?? 0)}, foreman ${formatInt(row.foremanCap ?? 0)})${overCap ? ": base PP above the cap is not used" : ""}`
                       }
                     >
                       <Typography
@@ -571,9 +532,7 @@ export default function BuildingTable({
                         variant="caption"
                         color={overCap ? "warning.main" : "text.primary"}
                       >
-                        {row.basePp === null || row.basePpCap === null
-                          ? "–"
-                          : `${formatInt(row.basePp)} / ${formatInt(row.basePpCap)} PP`}
+                        {basePpLabel ?? "–"}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
                         {workers === null ? "–" : formatInt(workers)}
@@ -615,84 +574,12 @@ export default function BuildingTable({
           })}
         </TableBody>
       </Table>
-      <Menu
-        anchorEl={menu?.anchorEl ?? null}
-        open={Boolean(menu)}
-        onClose={closeMenu}
-      >
-        {menuRow && (
-          <MenuItem
-            component="a"
-            href={getManageLinkPlot(menuRow.regionNumber, menuRow.plotId)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={closeMenu}
-          >
-            <ListItemIcon>
-              <OpenInNewIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText>Open in Splinterlands</ListItemText>
-          </MenuItem>
-        )}
-        {menuRow && (
-          <MenuItem
-            disabled={busy || !canPlaceWorkOrder(menuRow)}
-            onClick={() => act("place", menuRow)}
-          >
-            <ListItemIcon>
-              <AddIcon fontSize="small" color="primary" />
-            </ListItemIcon>
-            <ListItemText>
-              Place work order
-              {placeDisabledReason(menuRow)
-                ? ` (${placeDisabledReason(menuRow)})`
-                : ""}
-            </ListItemText>
-          </MenuItem>
-        )}
-        {menuRow && (
-          <MenuItem
-            disabled={busy || menuRow.ownOpenOrders.length === 0}
-            onClick={() => act("speedUp", menuRow)}
-          >
-            <ListItemIcon>
-              <FastForwardIcon fontSize="small" color="secondary" />
-            </ListItemIcon>
-            <ListItemText>
-              Speed up work order
-              {menuRow.ownOpenOrders.length === 0 && " (none of yours open)"}
-            </ListItemText>
-          </MenuItem>
-        )}
-        {menuRow && (
-          <MenuItem
-            disabled={busy || !canSpeedUpConstruction(menuRow)}
-            onClick={() => act("speedUpConstruction", menuRow)}
-          >
-            <ListItemIcon>
-              <FastForwardIcon fontSize="small" color="secondary" />
-            </ListItemIcon>
-            <ListItemText>
-              Speed up construction
-              {menuRow.constructionState !== "building"
-                ? " (not under construction)"
-                : !menuRow.isOwn
-                  ? " (your buildings only)"
-                  : menuRow.deed?.stakingDetail?.active_land_project_id == null
-                    ? " (project unavailable)"
-                    : ""}
-            </ListItemText>
-          </MenuItem>
-        )}
-        {menuRow?.isOwn && menuRow.constructionState === null && (
-          <MenuItem disabled={busy} onClick={() => act("settings", menuRow)}>
-            <ListItemIcon>
-              <SettingsIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText>Change settings</ListItemText>
-          </MenuItem>
-        )}
-      </Menu>
+      <BuildingActionsMenu
+        menu={menu}
+        catalog={catalog}
+        onAction={onAction}
+        onClose={() => setMenu(null)}
+      />
     </>
   );
 }

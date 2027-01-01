@@ -15,3 +15,15 @@ export function useBroadcastProgress(): BroadcastRunState | null {
     () => null
   );
 }
+
+/**
+ * Whether any broadcast runs in this tab, to lock a page's actions. Unlike
+ * `useBroadcastProgress` it doesn't re-render on every progress step.
+ */
+export function useIsBroadcasting(): boolean {
+  return useSyncExternalStore(
+    subscribeBroadcastRun,
+    () => getBroadcastRun() !== null,
+    () => false
+  );
+}

@@ -7,7 +7,7 @@ import {
   getWorkOrderHistorySeen,
   markWorkOrderHistorySeen,
 } from "@/lib/backend/actions/land-manager/work-order-history-actions";
-import { useProductionPlotActions } from "@/hooks/useProductionPlotActions";
+import { useIsBroadcasting } from "@/hooks/useBroadcastProgress";
 import { useTxBroadcast } from "./useTxBroadcast";
 import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
 import {
@@ -63,7 +63,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AffinityFilterToggle from "./AffinityFilterToggle";
 import BuildingFilterToggle from "@/components/land/BuildingFilterToggle";
-import BuildingTable, { type BuildingAction } from "./BuildingTable";
+import type { BuildingAction, OnBuildingAction } from "./BuildingActionsMenu";
+import BuildingTable from "./BuildingTable";
 import BulkSettingsDialog from "./BulkSettingsDialog";
 import ClaimWorkOrdersDialog from "./ClaimWorkOrdersDialog";
 import ItemPicker from "./ItemPicker";
@@ -219,7 +220,11 @@ function rowsOf(loaded: Loaded | null, allBuildings = false): BuildingRow[] {
 }
 
 type OpenDialog =
-  | { kind: Exclude<BuildingAction, "activateConstruction">; row: BuildingRow }
+  | {
+      kind: BuildingAction;
+      row: BuildingRow;
+      orderId?: number;
+    }
   | { kind: "bulkSettings" | "claim" };
 
 /**
@@ -390,14 +395,6 @@ export default function BuildingsPage({
       });
   }, [historyMode, unreadData, unreadCount, mutateUnread]);
 
-  const actions = useProductionPlotActions({
-    username: auth.username ?? "",
-    onSuccess: () => {
-      freshRef.current.main = true;
-      void refetch({ silent: true });
-    },
-  });
-
   const player = data?.data.player ?? bulkData?.data.player ?? null;
   const nowMs = data?.data.readAt ?? bulkData?.data.readAt ?? 0;
   const regionUid = view.region?.uid;
@@ -482,7 +479,17 @@ export default function BuildingsPage({
   };
   const reload = () => readLive(true);
   const activationTx = useTxBroadcast(player ?? "", reload);
-  const busy = !player || actions.busy || activationTx.busy;
+  const broadcasting = useIsBroadcasting();
+  const busy = !player || broadcasting;
+  const openDialog: OnBuildingAction = (kind, row, orderId) =>
+    setDialog({ kind, row, orderId });
+  const activate = ({ deed }: BuildingRow) => {
+    const projectId = deed?.stakingDetail?.active_land_project_id ?? null;
+    if (!player || !deed || projectId === null) return;
+    void activationTx.run([
+      buildUpdateWorksiteOp(player, deed.region_uid, deed.deed_uid, projectId),
+    ]);
+  };
 
   return (
     <Stack spacing={2}>
@@ -557,7 +564,7 @@ export default function BuildingsPage({
           startIcon={<RefreshIcon />}
           onClick={() => readLive(false)}
           disabled={
-            loading || ownSource.loading || unread.loading || actions.busy
+            loading || ownSource.loading || unread.loading || broadcasting
           }
         >
           Refresh
@@ -615,11 +622,6 @@ export default function BuildingsPage({
           onChange={(affinity) => setView({ affinity })}
         />
       )}
-      {actions.error && (
-        <Alert severity="error" onClose={actions.clearError}>
-          {actions.error}
-        </Alert>
-      )}
       {(error || data?.data.error || ownSource.error) && (
         <Alert severity="error">
           {error ?? data?.data.error ?? ownSource.error}
@@ -649,7 +651,12 @@ export default function BuildingsPage({
             You have no work orders.
           </Typography>
         ) : (
-          <MyQueueTable orders={queueOrders} />
+          <MyQueueTable
+            orders={queueOrders}
+            catalog={catalog}
+            nowMs={nowMs}
+            onAction={openDialog}
+          />
         )
       ) : rows.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
@@ -671,24 +678,8 @@ export default function BuildingsPage({
           sort={view.sort}
           onSort={(sort) => setView({ sort })}
           busy={busy}
-          onAction={(kind, row) => {
-            if (kind === "activateConstruction") {
-              const deed = row.deed;
-              const projectId =
-                deed?.stakingDetail?.active_land_project_id ?? null;
-              if (!player || !deed || projectId === null) return;
-              void activationTx.run([
-                buildUpdateWorksiteOp(
-                  player,
-                  deed.region_uid,
-                  deed.deed_uid,
-                  projectId
-                ),
-              ]);
-              return;
-            }
-            setDialog({ kind, row });
-          }}
+          onAction={openDialog}
+          onActivate={activate}
           renderConfigure={(row) =>
             row.deed && (
               <ConfigurePanel
@@ -697,7 +688,7 @@ export default function BuildingsPage({
                 username={auth.username ?? ""}
                 spsRatio={0}
                 prices={null}
-                actions={actions}
+                busy={busy}
                 maxWorkers={
                   levelInfo(catalog[row.shorthand], row.level)?.workerSlots
                 }
@@ -741,6 +732,7 @@ export default function BuildingsPage({
       {player && dialog?.kind === "speedUp" && (
         <SpeedUpWorkOrderDialog
           row={dialog.row}
+          initialOrderId={dialog.orderId}
           player={player}
           onClose={() => setDialog(null)}
           onDone={reload}

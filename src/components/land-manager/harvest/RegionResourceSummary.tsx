@@ -483,7 +483,6 @@ export default function RegionResourceSummary({
           symbol={actionSymbol}
           regions={visibleRegions}
           refreshKey={refreshKey}
-          poolOnly={actionSymbol === VOUCHER_SYMBOL}
           onClose={() => setActionSymbol(null)}
           onSuccess={triggerRefresh}
         />

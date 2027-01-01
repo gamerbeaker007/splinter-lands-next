@@ -10,11 +10,9 @@ import {
 } from "@/lib/frontend/splBroadcast";
 import {
   buildEmptyPlotOp,
-  buildStakeChangeOp,
   buildStakePowerCoreOp,
   buildUnstakePowerCoreOp,
   buildUnstakeWorkersOp,
-  StakeChangeInput,
 } from "@/lib/shared/operations/opBuilders";
 import { MAX_OPS_PER_BROADCAST } from "@/types/landManager";
 import { useCallback, useState } from "react";
@@ -65,11 +63,6 @@ export interface UseProductionPlotActions {
     kind: ProductionActionKind,
     deedUids: string[]
   ) => Promise<ProductionActionResult | null>;
-  /** Broadcast a combined stake/unstake change for one plot (Configure → Save). */
-  saveStakeChange: (
-    deedUid: string,
-    input: StakeChangeInput
-  ) => Promise<{ success: boolean; error?: string; txIds?: string[] }>;
 }
 
 export function useProductionPlotActions({
@@ -242,50 +235,6 @@ export function useProductionPlotActions({
     [username, planWork, onSuccess]
   );
 
-  const saveStakeChange = useCallback(
-    async (
-      deedUid: string,
-      input: StakeChangeInput
-    ): Promise<{ success: boolean; error?: string; txIds?: string[] }> => {
-      if (!username) return { success: false, error: "Not logged in." };
-      setBusy(true);
-      setError(null);
-      try {
-        const op = buildStakeChangeOp(username, deedUid, input);
-        const broadcast = await broadcastOperations(
-          username,
-          [op],
-          KeychainKeyTypes.posting
-        );
-        if (!broadcast.success) {
-          const msg = broadcast.error ?? "Broadcast failed";
-          setError(msg);
-          return { success: false, error: msg, txIds: broadcast.txIds };
-        }
-        try {
-          await waitForTransactions(broadcast.opTxIds);
-        } catch (verifyErr) {
-          const msg =
-            verifyErr instanceof Error
-              ? verifyErr.message
-              : "Transaction verification failed";
-          setError(msg);
-          return { success: false, error: msg, txIds: broadcast.txIds };
-        }
-        invalidatePlayerBrowserCaches(username);
-        onSuccess?.();
-        return { success: true, txIds: broadcast.txIds };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Save failed";
-        setError(msg);
-        return { success: false, error: msg };
-      } finally {
-        setBusy(false);
-      }
-    },
-    [username, onSuccess]
-  );
-
   return {
     busy,
     result,
@@ -293,6 +242,5 @@ export function useProductionPlotActions({
     clearResult: () => setResult(null),
     clearError: () => setError(null),
     run,
-    saveStakeChange,
   };
 }

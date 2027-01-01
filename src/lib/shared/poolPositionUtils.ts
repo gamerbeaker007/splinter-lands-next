@@ -6,6 +6,17 @@ import {
 } from "@/types/spl/landManager";
 import { SplLandPool, SplPlayerPoolPosition } from "@/types/spl/landPools";
 
+/**
+ * Pools fed from the player's wallet instead of a region. Their ops carry an
+ * empty region uid, so their balances are keyed by it as well.
+ */
+export const WALLET_REGION_UID = "";
+const WALLET_POOL_SYMBOLS = new Set(["VOUCHER"]);
+
+export function isWalletPool(symbol: string): boolean {
+  return WALLET_POOL_SYMBOLS.has(symbol);
+}
+
 // ── Liquidity position math ──────────────────────────────────────────────────
 //
 // A player's stake in a resource pool is held as LP *shares*. The pool exposes

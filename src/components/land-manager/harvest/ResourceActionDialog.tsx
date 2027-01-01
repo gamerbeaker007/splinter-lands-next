@@ -16,10 +16,7 @@ import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { useSplProcessingLag } from "@/hooks/useSplProcessingLag";
 import { formatNumber } from "@/lib/formatters";
-import {
-  getOwnedResources,
-  type OwnedResources,
-} from "@/lib/frontend/land-buildings-data";
+import { getOwnedResources } from "@/lib/frontend/land-buildings-data";
 import {
   getDecBalance,
   getLandLiquidityPools,
@@ -28,7 +25,11 @@ import {
   getWalletTokenBalances,
 } from "@/lib/frontend/land-data";
 import { pooledResources } from "@/lib/shared/landManagerUtils";
-import { MIN_WITHDRAW_PCT } from "@/lib/shared/poolPositionUtils";
+import {
+  isWalletPool,
+  MIN_WITHDRAW_PCT,
+  WALLET_REGION_UID,
+} from "@/lib/shared/poolPositionUtils";
 import { RegionOption } from "@/lib/shared/regions/regionOptions";
 import {
   planResourceAction,
@@ -167,10 +168,12 @@ interface Props {
   refreshKey?: number;
   onClose: () => void;
   onSuccess: () => void;
-  poolOnly?: boolean;
 }
 
-/** One custom-plan action on a single resource, executed on its own. */
+/**
+ * One custom-plan action on a single resource, executed on its own. A wallet
+ * pool (VOUCHER) only offers deposit and withdraw, without a region.
+ */
 export default function ResourceActionDialog({
   username,
   symbol,
@@ -179,11 +182,10 @@ export default function ResourceActionDialog({
   refreshKey = 0,
   onClose,
   onSuccess,
-  poolOnly = false,
 }: Props) {
-  const isVoucherPool = poolOnly && symbol === "VOUCHER";
+  const walletPool = isWalletPool(symbol);
   const [action, setAction] = useState<ResourceAction>(
-    poolOnly ? "pool" : "buy"
+    walletPool ? "pool" : "buy"
   );
   const [fields, setFields] = useState(EMPTY_FIELDS);
 
@@ -199,32 +201,30 @@ export default function ResourceActionDialog({
       ? `resource-action:${username}:${symbol}:${toResource}:${refreshKey}`
       : null,
     async () => {
-      const ownedPromise = isVoucherPool
-        ? Promise.resolve({
-            balances: {} as OwnedResources["balances"],
-          })
-        : getOwnedResources(toResource ? [symbol, toResource] : [symbol]);
-      const poolListPromise = isVoucherPool
-        ? getLandLiquidityPools()
-        : getLandPools();
-      const [owned, poolList, dec, positions, walletBalances] =
-        await Promise.all([
-          ownedPromise,
-          poolListPromise,
-          getDecBalance(username),
-          getPlayerPoolPositions(username, [symbol], false),
-          isVoucherPool
-            ? getWalletTokenBalances(username, ["VOUCHER"])
-            : Promise.resolve<Record<string, number>>({}),
-        ]);
+      // `getOwnedResources` lists every region holding a resource, including
+      // ones without a plot, which the production overview does not.
+      const readBalances = async (): Promise<
+        Record<string, Record<string, number>>
+      > =>
+        walletPool
+          ? {
+              [WALLET_REGION_UID]: await getWalletTokenBalances(username, [
+                symbol,
+              ]),
+            }
+          : (
+              await getOwnedResources(
+                toResource ? [symbol, toResource] : [symbol]
+              )
+            ).balances;
+      const [balances, poolList, dec, positions] = await Promise.all([
+        readBalances(),
+        walletPool ? getLandLiquidityPools() : getLandPools(),
+        getDecBalance(username),
+        getPlayerPoolPositions(username, [symbol], false),
+      ]);
       if (poolList.error) throw new Error(poolList.error);
-      return {
-        balances: owned.balances,
-        pools: poolList.pools,
-        dec,
-        positions,
-        walletBalances,
-      };
+      return { balances, pools: poolList.pools, dec, positions };
     },
     { errorMessage: "Failed to load resource data", keepPreviousData: false }
   );
@@ -244,6 +244,7 @@ export default function ResourceActionDialog({
   const isWithdraw = action === "pool_withdraw";
   const pools = loaded?.pools ?? [];
 
+  // Only regions holding the resource can send it; any shown region can receive.
   const options = regions.map((r) => ({
     region_uid: r.uid,
     name: regionLabel(r),
@@ -252,16 +253,14 @@ export default function ResourceActionDialog({
     (r) => (loaded?.balances[r.region_uid]?.[symbol] ?? 0) > 0
   );
   const balanceIn = (uid: string, sym: string) =>
-    sym === "VOUCHER" && isVoucherPool
-      ? (loaded?.walletBalances.VOUCHER ?? 0)
-      : (loaded?.balances[uid]?.[sym] ?? 0);
+    loaded?.balances[uid]?.[sym] ?? 0;
 
   const amount = Number.parseFloat(fields.amount);
   const amountOk = isWithdraw
     ? amount >= MIN_WITHDRAW_PCT && amount <= 100
     : amount > 0;
   const actionFields = ACTION_FIELDS[action].fields.filter(
-    (field) => !isVoucherPool || field.kind !== "region"
+    (field) => !walletPool || field.kind !== "region"
   );
   // The clicked resource is always set, so only the editable fields can block.
   const complete =
@@ -279,7 +278,6 @@ export default function ResourceActionDialog({
           amount,
           ...loaded,
           pools,
-          walletBalances: isVoucherPool ? loaded.walletBalances : undefined,
         })
       : null;
   const canExecute =
@@ -328,7 +326,7 @@ export default function ResourceActionDialog({
       fullWidth
     >
       <DialogTitle sx={{ px: 2, py: 1 }}>
-        {isVoucherPool ? "Voucher pool" : "Resource actions"}
+        {walletPool ? "Voucher pool" : "Resource actions"}
       </DialogTitle>
       <DialogContent dividers sx={{ p: 2 }}>
         <Stack gap={2}>
@@ -342,7 +340,7 @@ export default function ResourceActionDialog({
           >
             {ACTIONS.filter(
               (a) =>
-                !poolOnly || a.value === "pool" || a.value === "pool_withdraw"
+                !walletPool || a.value === "pool" || a.value === "pool_withdraw"
             ).map((a) => (
               <ToggleButton
                 key={a.value}
@@ -372,10 +370,10 @@ export default function ResourceActionDialog({
               {symbol}
             </Typography>
           </Stack>
-          {isVoucherPool && (
+          {walletPool && (
             <Typography variant="caption" color="text.secondary" align="center">
               Wallet balance:{" "}
-              {formatNumber(loaded?.walletBalances.VOUCHER ?? 0)} VOUCHER
+              {formatNumber(balanceIn(WALLET_REGION_UID, symbol))} {symbol}
             </Typography>
           )}
 
@@ -432,7 +430,7 @@ export default function ResourceActionDialog({
                               tx.busy ||
                               loading ||
                               !!loadError ||
-                              (!isVoucherPool && !fields.from_region_uid)
+                              (!walletPool && !fields.from_region_uid)
                             }
                             onClick={() =>
                               patch({
@@ -454,7 +452,7 @@ export default function ResourceActionDialog({
                 }}
                 helperText={
                   isWithdraw
-                    ? `Min ${MIN_WITHDRAW_PCT}%, unlocked part only`
+                    ? `Min ${MIN_WITHDRAW_PCT}%, only the part past the 30-day lock`
                     : undefined
                 }
               />
@@ -469,7 +467,7 @@ export default function ResourceActionDialog({
               {loadError}
             </Alert>
           )}
-          <ResultPreview plan={plan} showRegion={!isVoucherPool} />
+          <ResultPreview plan={plan} showRegion={!walletPool} />
           {canExecute && <BroadcastStatusNotice lag={lag} opCount={1} />}
         </Stack>
       </DialogContent>

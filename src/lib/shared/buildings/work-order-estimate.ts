@@ -96,6 +96,21 @@ export function maxUsefulTimeCrystals(
   return timeCrystalPp > 0 ? Math.ceil(ppRequired / timeCrystalPp) : 0;
 }
 
+/**
+ * The most whole Time Crystals to spend: what is useful, capped at what the
+ * player owns; 0 while the balance is unknown.
+ */
+export function maxSpendableTimeCrystals(
+  ppRequired: number,
+  timeCrystalPp: number,
+  owned: number | undefined
+): number {
+  return Math.min(
+    maxUsefulTimeCrystals(ppRequired, timeCrystalPp),
+    Math.floor(owned ?? 0)
+  );
+}
+
 export interface WorkOrderTimeEstimate {
   ppRequired: number;
   /** PP the plot still has to produce after the Time Crystals. */
@@ -167,6 +182,11 @@ export interface QueuedOrder {
 }
 
 const endMs = (order: QueuedOrder) => new Date(order.end_date).getTime();
+
+/** Hours the order takes from its start to its end. */
+export function orderDurationHours(order: QueuedOrder): number {
+  return hoursBetweenMs(new Date(order.start_date).getTime(), endMs(order));
+}
 
 /** Done but not claimed: these still sit in the building's queue. */
 export function isOrderFinished(order: QueuedOrder, now: number): boolean {

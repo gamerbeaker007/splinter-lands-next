@@ -44,7 +44,7 @@ export default function TxStatus({
   tx,
   successText,
 }: {
-  tx: Pick<TxBroadcast, "busy" | "error" | "result" | "confirmed">;
+  tx: TxBroadcast;
   successText: string;
 }) {
   const progress = useBroadcastProgress();

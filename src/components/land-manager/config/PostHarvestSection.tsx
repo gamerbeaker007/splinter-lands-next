@@ -2,7 +2,6 @@
 
 import { resourceIconSrc } from "@/lib/shared/resourceIcons";
 import { TRADE_HUB_FEE_PCT } from "@/lib/shared/statics";
-import { POST_HARVEST_RESOURCES } from "@/lib/shared/postHarvestResources";
 import { groupResources } from "@/lib/shared/resourceGroups";
 import {
   DEFAULT_POST_HARVEST_POOL_PCT,
@@ -49,6 +48,7 @@ interface Props {
   regions: LandManagerOwnedRegion[];
   transferRegionUid: string | null;
   onTransferRegionChange: (regionUid: string | null) => void;
+  /** Post-harvest resources that have a pool. */
   poolResources: string[];
   poolResourcesLoading: boolean;
   poolResourcesError: string | null;
@@ -75,11 +75,7 @@ export default function PostHarvestSection({
   const accumulatePct = Math.max(0, 100 - sellPct - poolPct);
   const selectableUids = regions.map((r) => r.region_uid);
   const hasDestination = selectableUids.includes(transferRegionUid ?? "");
-  const excludedGroups = groupResources(
-    POST_HARVEST_RESOURCES.filter((resource) =>
-      poolResources.includes(resource)
-    )
-  );
+  const excludedGroups = groupResources(poolResources);
 
   const content = (
     <>

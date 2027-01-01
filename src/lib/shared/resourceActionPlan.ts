@@ -29,12 +29,11 @@ export interface ResourceActionInput {
   toResource: string;
   /** Resource amount; for a pool withdrawal the percentage of the position. */
   amount: number;
+  /** region uid → symbol → amount; a wallet pool uses `WALLET_REGION_UID`. */
   balances: Record<string, Record<string, number>>;
   pools: SplLandPool[];
   dec: number;
   positions: Record<string, SplPlayerPoolPosition>;
-  /** Wallet-level pool deposits such as vouchers. */
-  walletBalances?: Record<string, number>;
 }
 
 export type ResourceActionPlan =
@@ -118,20 +117,15 @@ export function planResourceAction(i: ResourceActionInput): ResourceActionPlan {
     }
 
     case "pool": {
-      const available =
-        symbol === "VOUCHER"
-          ? (i.walletBalances?.[symbol] ?? 0)
-          : bal(i.fromRegion, symbol);
-      const error = lacking(available);
+      const error = lacking(bal(i.fromRegion, symbol));
       if (error) return { error };
       const dec = computeDecNeededForAddLiquidity(pools, symbol, amount);
       const decError = needDec(dec);
       if (decError) return { error: decError };
-      const regionUid = symbol === "VOUCHER" ? "" : i.fromRegion;
       return {
-        op: buildAddLiquidityOp(username, regionUid, symbol, amount, dec),
+        op: buildAddLiquidityOp(username, i.fromRegion, symbol, amount, dec),
         outputs: [{ symbol: "DEC", amount: dec }],
-        region: region(regionUid, symbol, -amount),
+        region: region(i.fromRegion, symbol, -amount),
       };
     }
 
@@ -143,14 +137,13 @@ export function planResourceAction(i: ResourceActionInput): ResourceActionPlan {
       if (sharesOut < MIN_SHARES_OUT)
         return { error: "No unlocked pool shares to withdraw" };
       const resourceOut = holding.resource * sharesOut;
-      const regionUid = symbol === "VOUCHER" ? "" : i.toRegion;
       return {
-        op: buildRemoveLiquidityOp(username, regionUid, symbol, sharesOut),
+        op: buildRemoveLiquidityOp(username, i.toRegion, symbol, sharesOut),
         outputs: [
           { symbol, amount: resourceOut },
           { symbol: "DEC", amount: holding.dec * sharesOut },
         ],
-        region: region(regionUid, symbol, resourceOut),
+        region: region(i.toRegion, symbol, resourceOut),
       };
     }
   }

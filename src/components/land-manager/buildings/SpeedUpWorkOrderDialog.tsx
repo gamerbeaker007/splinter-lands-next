@@ -6,7 +6,7 @@ import { useAsyncData } from "@/hooks/useAsyncData";
 import { getTimeCrystalBalance } from "@/lib/frontend/land-data";
 import {
   hoursBetweenMs,
-  maxUsefulTimeCrystals,
+  maxSpendableTimeCrystals,
   MS_PER_HOUR,
   remainingOrderPp,
 } from "@/lib/shared/buildings/work-order-estimate";
@@ -33,6 +33,8 @@ import { useTxBroadcast } from "./useTxBroadcast";
 interface Props {
   row: BuildingRow;
   player: string;
+  /** Order to preselect; the first open one by default. */
+  initialOrderId?: number;
   onClose: () => void;
   onDone: () => void;
 }
@@ -45,11 +47,14 @@ interface Props {
 export default function SpeedUpWorkOrderDialog({
   row,
   player,
+  initialOrderId,
   onClose,
   onDone,
 }: Props) {
   const [now] = useState(() => Date.now());
-  const [orderId, setOrderId] = useState(row.ownOpenOrders[0]?.id ?? null);
+  const [orderId, setOrderId] = useState(
+    initialOrderId ?? row.ownOpenOrders[0]?.id ?? null
+  );
   const [crystals, setCrystals] = useState(0);
   const [checkingBalance, setCheckingBalance] = useState(false);
   const [balanceError, setBalanceError] = useState<string | null>(null);
@@ -67,8 +72,11 @@ export default function SpeedUpWorkOrderDialog({
   const index = order ? row.queue.indexOf(order) : -1;
   const ahead = index > 0 ? row.queue[index - 1] : null;
   const remainingPp = order ? remainingOrderPp(order, row.ppPerHour, now) : 0;
-  const maxCrystals = maxUsefulTimeCrystals(remainingPp, row.timeCrystalPp);
-  const maxSpend = Math.min(maxCrystals, Math.floor(balance.data ?? 0));
+  const maxSpend = maxSpendableTimeCrystals(
+    remainingPp,
+    row.timeCrystalPp,
+    balance.data
+  );
   const used = Math.min(maxSpend, Math.max(0, Math.floor(crystals) || 0));
 
   const hoursLeft = order ? hoursBetweenMs(now, Date.parse(order.end_date)) : 0;

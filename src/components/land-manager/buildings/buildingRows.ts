@@ -11,6 +11,7 @@ import {
 } from "@/lib/shared/buildings/building-staking-rules";
 import {
   isOrderFinished,
+  orderDurationHours,
   WORK_ORDER_TIME_CRYSTAL_PP,
   workOrderFoodDiscount,
   type WorkOrderLimits,
@@ -98,11 +99,31 @@ export interface MyQueueOrderRow {
 }
 
 export type MyQueueSortKey =
-  "item" | "duration" | "ordered" | "received" | "payable" | "building";
+  | "item"
+  | "duration"
+  | "left"
+  | "ordered"
+  | "received"
+  | "payable"
+  | "building";
 
 export interface MyQueueSort {
   key: MyQueueSortKey;
   dir: "asc" | "desc";
+}
+
+/** Compares sort values; missing ones go last whichever the direction. */
+function compareSortValues(
+  a: number | string | null,
+  b: number | string | null,
+  dir: "asc" | "desc"
+): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  const sign = dir === "asc" ? 1 : -1;
+  if (typeof a === "string" || typeof b === "string") {
+    return sign * String(a).localeCompare(String(b));
+  }
+  return sign * (a - b);
 }
 
 /** One row per order placed by the player, with its assigned building. */
@@ -127,7 +148,9 @@ function myQueueSortValue(
     case "item":
       return order.item_symbol;
     case "duration":
-      return Date.parse(order.end_date) - Date.parse(order.start_date);
+      return orderDurationHours(order);
+    case "left":
+      return Date.parse(order.end_date);
     case "ordered":
       return order.total_quantity;
     case "received":
@@ -148,15 +171,13 @@ export function sortMyQueueOrders(
   rows: MyQueueOrderRow[],
   sort: MyQueueSort
 ): MyQueueOrderRow[] {
-  const sign = sort.dir === "asc" ? 1 : -1;
-  return [...rows].sort((a, b) => {
-    const va = myQueueSortValue(a, sort.key);
-    const vb = myQueueSortValue(b, sort.key);
-    if (typeof va === "string" || typeof vb === "string") {
-      return sign * String(va).localeCompare(String(vb));
-    }
-    return sign * (va - vb);
-  });
+  return [...rows].sort((a, b) =>
+    compareSortValues(
+      myQueueSortValue(a, sort.key),
+      myQueueSortValue(b, sort.key),
+      sort.dir
+    )
+  );
 }
 
 /** Where a row came from, before the plot read is applied. */
@@ -409,7 +430,6 @@ export interface BuildingSort {
   dir: "asc" | "desc";
 }
 
-/** Missing values sort last whichever the direction. */
 function sortValue(
   row: BuildingRow,
   key: BuildingSortKey
@@ -444,16 +464,9 @@ export function sortBuildingRows(
   sort: BuildingSort | null
 ): BuildingRow[] {
   if (!sort) return rows;
-  const sign = sort.dir === "asc" ? 1 : -1;
-  return [...rows].sort((a, b) => {
-    const va = sortValue(a, sort.key);
-    const vb = sortValue(b, sort.key);
-    if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1;
-    if (typeof va === "string" || typeof vb === "string") {
-      return sign * String(va).localeCompare(String(vb));
-    }
-    return sign * (va - vb);
-  });
+  return [...rows].sort((a, b) =>
+    compareSortValues(sortValue(a, sort.key), sortValue(b, sort.key), sort.dir)
+  );
 }
 
 /** Rows of the selected building types; none selected means all. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { WALLET_REGION_UID } from "./poolPositionUtils";
 import { planResourceAction } from "./resourceActionPlan";
 import type { SplLandPool, SplPlayerPoolPosition } from "@/types/spl/landPools";
 
@@ -15,8 +16,8 @@ const payload = (op: [string, object]) =>
 const common = {
   username: "player",
   symbol: "VOUCHER",
-  fromRegion: "R-1",
-  toRegion: "R-1",
+  fromRegion: WALLET_REGION_UID,
+  toRegion: WALLET_REGION_UID,
   toResource: "",
   balances: {},
   pools: [voucherPool],
@@ -30,7 +31,7 @@ describe("voucher pool actions", () => {
       ...common,
       action: "pool",
       amount: 10,
-      walletBalances: { VOUCHER: 10 },
+      balances: { [WALLET_REGION_UID]: { VOUCHER: 10 } },
     });
 
     expect("op" in plan && payload(plan.op)).toMatchObject({
@@ -46,7 +47,7 @@ describe("voucher pool actions", () => {
       ...common,
       action: "pool",
       amount: 11,
-      walletBalances: { VOUCHER: 10 },
+      balances: { [WALLET_REGION_UID]: { VOUCHER: 10 } },
     });
 
     expect(plan).toMatchObject({ error: "Insufficient VOUCHER (have 10)" });

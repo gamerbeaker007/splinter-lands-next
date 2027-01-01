@@ -53,7 +53,7 @@ export async function linkAltAccount(
     });
 
     if (rows.some((r) => r.alt_accounts.includes(main))) {
-      return { error: "Only the main account can add alt accounts" };
+      return { error: `@${main} is itself linked to another main account` };
     }
     const altOwner = rows.find((r) => r.alt_accounts.includes(alt));
     if (altOwner) {
@@ -83,9 +83,9 @@ export async function linkAltAccount(
   });
 }
 
-/** Removes `alt` from its group. Allowed for its main account and for itself. */
+/** Removes `alt` from the group of `main`. */
 export async function unlinkAltAccount(
-  player: string,
+  main: string,
   alt: string
 ): Promise<{ error?: string }> {
   return withAltAccountLock(async (tx) => {
@@ -93,7 +93,7 @@ export async function unlinkAltAccount(
       where: { alt_accounts: { has: alt } },
       select: { player: true, alt_accounts: true },
     });
-    if (!row || (player !== row.player && player !== alt)) {
+    if (row?.player !== main) {
       return { error: `@${alt} is not one of your alt accounts` };
     }
     await tx.accountSettings.update({
