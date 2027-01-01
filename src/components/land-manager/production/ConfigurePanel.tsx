@@ -3,33 +3,33 @@
 import { renderResourceIcon } from "@/components/ui/resource/Resource";
 import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
-import { UseProductionPlotActions } from "@/hooks/useProductionPlotActions";
 import { useDerivedState } from "@/hooks/useSyncedState";
+import { formatFixed, formatInt, formatNumber } from "@/lib/formatters";
 import {
   getLiveBuildingPlot,
   isFinishedBuilding,
 } from "@/lib/frontend/land-buildings-data";
+import { getDecBalance, getRegionDEC } from "@/lib/frontend/land-data";
 import { getPlotConfigureData } from "@/lib/frontend/land-production-data";
-import { formatFixed, formatInt, formatNumber } from "@/lib/formatters";
 import { deedToPlotPlannerData } from "@/lib/frontend/utils/deedToPlotPlanner";
 import {
   calcStakedDecNeeded,
   determineBloodlineBoost,
   determineProductionBoost,
 } from "@/lib/frontend/utils/plannerCalcs";
-import { CalculationUnavailableError } from "@/lib/shared/costCalc";
-import { checkBuildingBasePp } from "@/lib/shared/buildings/foreman";
-import { isOrderFinished } from "@/lib/shared/buildings/work-order-estimate";
 import {
+  borrowedCardRestriction,
   buildingRulesApply,
   buildingStakeIssues,
-  borrowedCardRestriction,
   effectiveBuildingPp,
   isBuildingUnderConstruction,
   minAllowedWorkOrderPp,
   projectWorkOrderPp,
 } from "@/lib/shared/buildings/building-staking-rules";
-import { getDecBalance, getRegionDEC } from "@/lib/frontend/land-data";
+import { checkBuildingBasePp } from "@/lib/shared/buildings/foreman";
+import { isOrderFinished } from "@/lib/shared/buildings/work-order-estimate";
+import { CalculationUnavailableError } from "@/lib/shared/costCalc";
+import { buildStakeChangeOp } from "@/lib/shared/operations/opBuilders";
 import { DeedComplete } from "@/types/deed";
 import {
   cardFoilOptions,
@@ -54,6 +54,8 @@ import {
 } from "@mui/material";
 import { useCallback, useMemo, useState } from "react";
 import { MdInfo } from "react-icons/md";
+import TxStatus from "../buildings/TxStatus";
+import { useTxBroadcast } from "../buildings/useTxBroadcast";
 import AssetPickerDialog, {
   PickerKind,
   PickerResult,
@@ -239,7 +241,8 @@ interface Props {
   username: string;
   spsRatio: number;
   prices: Prices | null;
-  actions: UseProductionPlotActions;
+  /** Another action on the page is running: no saving meanwhile. */
+  busy: boolean;
   /** Called after a successful Save so the page can reload. */
   onSaved: () => void;
   /** Building plots: no runi, no worksite output, PP/DEC summary only. */
@@ -260,7 +263,7 @@ export default function ConfigurePanel({
   username,
   spsRatio,
   prices,
-  actions,
+  busy: pageBusy,
   onSaved,
   building: buildingProp = false,
   maxWorkers: maxWorkersProp,
@@ -358,6 +361,10 @@ export default function ConfigurePanel({
   const [picker, setPicker] = useState<PickerKind | null>(null);
   // worker selection modal
   const [workerOpen, setWorkerOpen] = useState(false);
+  const tx = useTxBroadcast(username, () => {
+    reload();
+    onSaved();
+  });
 
   // Projected production impact of the staged config vs the current on-chain
   // state (current and staged scored the same way so the delta is meaningful).
@@ -456,11 +463,7 @@ export default function ConfigurePanel({
       return;
     }
 
-    const res = await actions.saveStakeChange(deed.deed_uid, input);
-    if (res.success) {
-      reload();
-      onSaved();
-    }
+    await tx.run([buildStakeChangeOp(username, deed.deed_uid, input)]);
   };
 
   const originalStaged = useMemo(
@@ -513,7 +516,7 @@ export default function ConfigurePanel({
   );
   const changeInput = diffStagedConfig(data, staged);
   const hasChanges = stagedHasChanges(changeInput);
-  const busy = actions.busy;
+  const busy = pageBusy || tx.busy;
 
   const powerCoreChanged = !sameUid(staged.powerCore, originalStaged.powerCore);
   const runiChanged = !sameUid(staged.runi, originalStaged.runi);
@@ -1016,32 +1019,6 @@ export default function ConfigurePanel({
         </Alert>
       )}
 
-      <Stack direction="row" gap={1} alignItems="center">
-        <Button
-          variant="contained"
-          size="small"
-          onClick={handleSave}
-          // Wait for the region's DEC (~1 s) so a shortfall is warned about.
-          disabled={
-            !hasChanges || busy || regionDECLoading || stakeIssues.length > 0
-          }
-        >
-          {busy ? "Saving…" : "Save"}
-        </Button>
-        <Button
-          size="small"
-          onClick={() => setStaged(initStagedConfig(data, slotCount))}
-          disabled={!hasChanges || busy}
-        >
-          Reset
-        </Button>
-        {hasChanges && (
-          <Typography variant="caption" color="text.secondary">
-            Unsaved changes
-          </Typography>
-        )}
-      </Stack>
-
       {stakeIssues.length > 0 && (
         <Alert severity="error" sx={{ mt: 0.75 }}>
           SPL would refuse this change:
@@ -1402,6 +1379,38 @@ export default function ConfigurePanel({
           </Box>{" "}
         </Paper>
       )}
+
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        gap={1}
+        alignItems={{ xs: "stretch", sm: "center" }}
+        sx={{ mt: 1 }}
+      >
+        <Button
+          variant="contained"
+          size="small"
+          onClick={handleSave}
+          // Wait for the region's DEC (~1 s) so a shortfall is warned about.
+          disabled={
+            !hasChanges || busy || regionDECLoading || stakeIssues.length > 0
+          }
+        >
+          {tx.busy ? "Saving…" : "Save"}
+        </Button>
+        <Button
+          size="small"
+          onClick={() => setStaged(initStagedConfig(data, slotCount))}
+          disabled={!hasChanges || busy}
+        >
+          Reset
+        </Button>
+        {hasChanges && (
+          <Typography variant="caption" color="text.secondary">
+            Unsaved changes
+          </Typography>
+        )}
+        <TxStatus tx={tx} successText="Plot configuration saved." />
+      </Stack>
 
       {picker && (
         <AssetPickerDialog

@@ -12,6 +12,7 @@ import {
   Box,
   Button,
   Card,
+  CardActionArea,
   Chip,
   CircularProgress,
   Dialog,
@@ -141,20 +142,18 @@ function AccountSettingsContent({
               isCurrent={account === username}
               onSwitch={onSwitch}
               action={
-                (isMain || account === username) && (
-                  <Tooltip title="Remove alt account">
-                    <span>
-                      <IconButton
-                        size="small"
-                        aria-label={`Remove ${account}`}
-                        disabled={removing !== null}
-                        onClick={() => handleRemove(account)}
-                      >
-                        <RemoveIcon fontSize="small" />
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                )
+                <Tooltip title="Remove alt account">
+                  <span>
+                    <IconButton
+                      size="small"
+                      aria-label={`Remove ${account}`}
+                      disabled={removing !== null}
+                      onClick={() => handleRemove(account)}
+                    >
+                      <RemoveIcon fontSize="small" />
+                    </IconButton>
+                  </span>
+                </Tooltip>
               }
             />
           ))}
@@ -162,11 +161,7 @@ function AccountSettingsContent({
       )}
       {removeError && <Alert severity="error">{removeError}</Alert>}
 
-      {!isMain ? (
-        <Alert severity="info">
-          Switch to your main account to add alt accounts.
-        </Alert>
-      ) : adding ? (
+      {adding ? (
         <Card variant="outlined" sx={{ p: 2 }}>
           <Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">
@@ -213,29 +208,41 @@ function AccountCard({
     <Card
       variant="outlined"
       sx={{
-        p: 1.5,
         display: "flex",
         alignItems: "center",
-        gap: 1.5,
         borderColor: isCurrent ? "primary.main" : undefined,
       }}
     >
-      <HiveAvatar username={account} size={40} />
-      <Typography variant="body2" fontWeight={500} noWrap flexGrow={1}>
-        {account}
-      </Typography>
-      {isCurrent ? (
-        <Chip label="Current" size="small" color="primary" />
-      ) : (
-        <Button
-          size="small"
-          aria-label={`Switch to ${account}`}
-          onClick={() => onSwitch(account)}
-        >
-          Switch
-        </Button>
-      )}
-      {action}
+      <CardActionArea
+        disabled={isCurrent}
+        onClick={() => onSwitch(account)}
+        sx={{
+          p: 1.5,
+          flex: 1,
+          minWidth: 0,
+          width: "auto",
+          display: "flex",
+          alignItems: "center",
+          gap: 1.5,
+          textAlign: "left",
+        }}
+        aria-label={
+          isCurrent ? `Current account ${account}` : `Switch to ${account}`
+        }
+      >
+        <HiveAvatar username={account} size={40} />
+        <Typography variant="body2" fontWeight={500} noWrap flexGrow={1}>
+          {account}
+        </Typography>
+        {isCurrent ? (
+          <Chip label="Current" size="small" color="primary" />
+        ) : (
+          <Typography variant="body2" color="primary.main">
+            Switch
+          </Typography>
+        )}
+      </CardActionArea>
+      {action && <Box sx={{ pr: 1 }}>{action}</Box>}
     </Card>
   );
 }

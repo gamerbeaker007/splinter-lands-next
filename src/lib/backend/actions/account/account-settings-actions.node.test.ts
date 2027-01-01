@@ -1,18 +1,24 @@
 import { sign } from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requirePlayer, verifySplJwt, linkAltAccount, unlinkAltAccount } =
-  vi.hoisted(() => ({
-    requirePlayer: vi.fn(),
-    verifySplJwt: vi.fn(),
-    linkAltAccount: vi.fn(),
-    unlinkAltAccount: vi.fn(),
-  }));
+const {
+  requirePlayer,
+  verifySplJwt,
+  getAccountGroup,
+  linkAltAccount,
+  unlinkAltAccount,
+} = vi.hoisted(() => ({
+  requirePlayer: vi.fn(),
+  verifySplJwt: vi.fn(),
+  getAccountGroup: vi.fn(),
+  linkAltAccount: vi.fn(),
+  unlinkAltAccount: vi.fn(),
+}));
 
 vi.mock("@/lib/backend/auth/requirePlayer", () => ({ requirePlayer }));
 vi.mock("@/lib/backend/api/spl/spl-base-api", () => ({ verifySplJwt }));
 vi.mock("@/lib/backend/api/internal/account-settings-data", () => ({
-  getAccountGroup: vi.fn(),
+  getAccountGroup,
   linkAltAccount,
   unlinkAltAccount,
 }));
@@ -29,6 +35,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   requirePlayer.mockResolvedValue("main");
   verifySplJwt.mockResolvedValue("valid");
+  getAccountGroup.mockResolvedValue({ main: "main", alts: [] });
   linkAltAccount.mockResolvedValue({ group: { main: "main", alts: ["alt"] } });
 });
 
@@ -40,6 +47,20 @@ describe("addAltAccountAction", () => {
     });
     expect(verifySplJwt).toHaveBeenCalledWith("alt", altToken);
     expect(linkAltAccount).toHaveBeenCalledWith("main", "alt");
+  });
+
+  it("adds accounts to the group when the logged-in player is an alt", async () => {
+    requirePlayer.mockResolvedValue("alt");
+    getAccountGroup.mockResolvedValue({ main: "main", alts: ["alt"] });
+    linkAltAccount.mockResolvedValue({
+      group: { main: "main", alts: ["alt", "newalt"] },
+    });
+
+    await expect(addAltAccountAction("alt", token("newalt"))).resolves.toEqual({
+      group: { main: "main", alts: ["alt", "newalt"] },
+    });
+    expect(getAccountGroup).toHaveBeenCalledWith("alt");
+    expect(linkAltAccount).toHaveBeenCalledWith("main", "newalt");
   });
 
   it.each(["invalid", "error"])(
@@ -59,7 +80,7 @@ describe("addAltAccountAction", () => {
     expect(linkAltAccount).not.toHaveBeenCalled();
   });
 
-  it("requires the caller to be logged in as the main account", async () => {
+  it("requires the caller to be logged in as the supplied player", async () => {
     requirePlayer.mockRejectedValue(new Error("Not authenticated"));
     await expect(addAltAccountAction("main", token("alt"))).resolves.toEqual({
       error: "Not authenticated",
@@ -69,9 +90,15 @@ describe("addAltAccountAction", () => {
 });
 
 describe("removeAltAccountAction", () => {
-  it("acts as the verified player", async () => {
+  it("lets a logged-in group member remove any alt in the group", async () => {
+    requirePlayer.mockResolvedValue("alt-a");
+    getAccountGroup.mockResolvedValue({
+      main: "main",
+      alts: ["alt-a", "alt-b"],
+    });
     unlinkAltAccount.mockResolvedValue({});
-    await removeAltAccountAction("main", "Alt");
-    expect(unlinkAltAccount).toHaveBeenCalledWith("main", "alt");
+    await removeAltAccountAction("alt-a", "Alt-B");
+    expect(getAccountGroup).toHaveBeenCalledWith("alt-a");
+    expect(unlinkAltAccount).toHaveBeenCalledWith("main", "alt-b");
   });
 });

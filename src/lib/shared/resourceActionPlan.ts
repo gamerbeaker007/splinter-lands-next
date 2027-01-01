@@ -29,6 +29,7 @@ export interface ResourceActionInput {
   toResource: string;
   /** Resource amount; for a pool withdrawal the percentage of the position. */
   amount: number;
+  /** region uid → symbol → amount; a wallet pool uses `WALLET_REGION_UID`. */
   balances: Record<string, Record<string, number>>;
   pools: SplLandPool[];
   dec: number;

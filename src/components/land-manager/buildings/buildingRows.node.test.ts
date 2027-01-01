@@ -8,12 +8,15 @@ import type {
 import { describe, expect, it } from "vitest";
 import {
   type BuildingRow,
+  type MyQueueOrderRow,
   claimLines,
   countAffinities,
   filterAffinityRows,
   filterBuildingRegions,
+  myQueueOrders,
   rowFromCandidate,
   rowFromDeed,
+  sortMyQueueOrders,
   sortBuildingRows,
   targetFromRow,
   toBuildingRow,
@@ -116,6 +119,28 @@ describe("building region options", () => {
 });
 
 describe("rows from the item search", () => {
+  it("flattens the player's queue to one row per order", () => {
+    const row = rowFromCandidate(
+      candidate,
+      {
+        ...live,
+        work_orders: [
+          { ...live.work_orders[0], id: 1, player: "kyl3" },
+          { ...live.work_orders[0], id: 2, player: "KYL3" },
+          { ...live.work_orders[0], id: 3, player: "another" },
+        ],
+      } as unknown as SplCurrentBuilding,
+      ctx("kyl3")
+    );
+
+    expect(myQueueOrders([row], "kyl3").map(({ order }) => order.id)).toEqual([
+      1, 2,
+    ]);
+    expect(
+      myQueueOrders([row], "kyl3").every(({ building }) => building === row)
+    ).toBe(true);
+  });
+
   it("is free when the last chained order ends, not after the first", () => {
     // SPL chains the queue: each order starts when the previous one ends
     // (live plot read, 2026-12-20), so the last end already includes the wait.
@@ -299,6 +324,77 @@ describe("rows from a deed (running orders)", () => {
       expect(row.constructionState).toBe("readyToFeed");
       expect(row.constructionEndsAtMs).toBeNull();
     });
+  });
+});
+
+describe("sortMyQueueOrders", () => {
+  const queueRow = (
+    id: number,
+    item: string,
+    start: string,
+    end: string,
+    ordered: number,
+    received: number,
+    tax: number,
+    transport: number,
+    rent: number,
+    buildingName: string,
+    plotLabel: string
+  ): MyQueueOrderRow => ({
+    building: { name: buildingName, plotLabel } as BuildingRow,
+    order: {
+      id,
+      item_symbol: item,
+      start_date: start,
+      end_date: end,
+      total_quantity: ordered,
+      player_quantity: received,
+      kingdom_tax_quantity: tax,
+      transport_fee_quantity: transport,
+      rental_fee_quantity: rent,
+    } as unknown as SplBuildingPlotOrder,
+  });
+  const rows = [
+    queueRow(
+      1,
+      "BREAD",
+      "2026-12-04T06:00:00Z",
+      "2026-12-04T08:00:00Z",
+      20,
+      14,
+      2,
+      1,
+      3,
+      "Zinc Mill",
+      "P-2"
+    ),
+    queueRow(
+      2,
+      "ORE",
+      "2026-12-04T06:00:00Z",
+      "2026-12-04T07:00:00Z",
+      5,
+      4,
+      1,
+      0,
+      0,
+      "Mill",
+      "P-1"
+    ),
+  ];
+  const ids = (
+    key: Parameters<typeof sortMyQueueOrders>[1]["key"],
+    dir: "asc" | "desc"
+  ) => sortMyQueueOrders(rows, { key, dir }).map(({ order }) => order.id);
+
+  it("sorts every displayed column", () => {
+    expect(ids("item", "asc")).toEqual([1, 2]);
+    expect(ids("duration", "asc")).toEqual([2, 1]);
+    expect(ids("left", "asc")).toEqual([2, 1]);
+    expect(ids("ordered", "desc")).toEqual([1, 2]);
+    expect(ids("received", "asc")).toEqual([2, 1]);
+    expect(ids("payable", "desc")).toEqual([1, 2]);
+    expect(ids("building", "asc")).toEqual([2, 1]);
   });
 });
 

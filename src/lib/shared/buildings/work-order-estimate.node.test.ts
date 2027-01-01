@@ -1,6 +1,7 @@
 import {
   estimateWorkOrderTime,
   maxEndDateFor,
+  maxSpendableTimeCrystals,
   maxUsefulTimeCrystals,
   maxWorkOrderQty,
   queueWaitHours,
@@ -449,5 +450,17 @@ describe("work order ops", () => {
       buildClaimWorkOrdersOp("beaker007", { buildingMode: true })
     );
     expect(JSON.parse(mine.json).bldg_mode).toBe(1);
+  });
+});
+
+describe("maxSpendableTimeCrystals", () => {
+  it("caps the useful crystals at the whole crystals owned", () => {
+    expect(maxSpendableTimeCrystals(36000, 10000, 100)).toBe(4);
+    expect(maxSpendableTimeCrystals(36000, 10000, 2.9)).toBe(2);
+    expect(maxSpendableTimeCrystals(36000, 10000, 0)).toBe(0);
+  });
+
+  it("allows none while the balance is unknown", () => {
+    expect(maxSpendableTimeCrystals(36000, 10000, undefined)).toBe(0);
   });
 });

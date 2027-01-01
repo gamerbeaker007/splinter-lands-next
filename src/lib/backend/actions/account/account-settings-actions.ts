@@ -20,7 +20,7 @@ export async function getAccountGroupAction(
 }
 
 /**
- * Links an alt account to the logged-in main account.
+ * Links an alt account to the logged-in player's account group.
  *
  * `altToken` is the SPL token the browser got by signing in as the alt account.
  * It is the proof of ownership and nothing more: verified with Splinterlands
@@ -31,7 +31,7 @@ export async function addAltAccountAction(
   altToken: string
 ): Promise<AccountGroupResult> {
   try {
-    const main = (await requirePlayer(player)).toLowerCase();
+    const loggedInPlayer = (await requirePlayer(player)).toLowerCase();
 
     const decoded = validateSplJwt(altToken);
     if (!decoded.valid || !decoded.username) {
@@ -47,20 +47,22 @@ export async function addAltAccountAction(
       };
     }
 
+    const { main } = await getAccountGroup(loggedInPlayer);
     return await linkAltAccount(main, decoded.username.toLowerCase());
   } catch (error) {
     return { error: formatError(error) };
   }
 }
 
-/** Unlinks an alt account; an alt account can also unlink itself. */
+/** Unlinks an alt account in the logged-in player's group. */
 export async function removeAltAccountAction(
   player: string,
   alt: string
 ): Promise<{ error?: string }> {
   try {
     const verified = (await requirePlayer(player)).toLowerCase();
-    return await unlinkAltAccount(verified, alt.toLowerCase());
+    const { main } = await getAccountGroup(verified);
+    return await unlinkAltAccount(main, alt.toLowerCase());
   } catch (error) {
     return { error: formatError(error) };
   }

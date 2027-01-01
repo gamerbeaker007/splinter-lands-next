@@ -4,7 +4,7 @@ import { useAsyncData } from "@/hooks/useAsyncData";
 import { getTimeCrystalBalance } from "@/lib/frontend/land-data";
 import { formatHours, formatInt, formatNumber } from "@/lib/formatters";
 import { estimateConstructionSpeedUp } from "@/lib/shared/buildings/construction-estimate";
-import { maxUsefulTimeCrystals } from "@/lib/shared/buildings/work-order-estimate";
+import { maxSpendableTimeCrystals } from "@/lib/shared/buildings/work-order-estimate";
 import { buildSpeedUpConstructionOp } from "@/lib/shared/operations/opBuilders";
 import {
   Alert,
@@ -54,11 +54,11 @@ export default function SpeedUpConstructionDialog({
   const remainingPp = row.construction
     ? Math.max(0, row.construction.pp_required - row.construction.pp_spent)
     : null;
-  const maxUsefulCrystals =
-    remainingPp === null
-      ? 0
-      : maxUsefulTimeCrystals(remainingPp, row.timeCrystalPp);
-  const maxSpend = Math.min(maxUsefulCrystals, Math.floor(balance.data ?? 0));
+  const maxSpend = maxSpendableTimeCrystals(
+    remainingPp ?? 0,
+    row.timeCrystalPp,
+    balance.data
+  );
   const used = Math.min(
     maxSpend,
     Number.isSafeInteger(crystals) ? crystals : 0

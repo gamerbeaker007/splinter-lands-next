@@ -11,6 +11,7 @@ import {
 } from "@/lib/shared/buildings/building-staking-rules";
 import {
   isOrderFinished,
+  orderDurationHours,
   WORK_ORDER_TIME_CRYSTAL_PP,
   workOrderFoodDiscount,
   type WorkOrderLimits,
@@ -90,6 +91,93 @@ export interface BuildingRow {
   constructionEndsAtMs: number | null;
   /** SPL construction requirements and progress for Time Crystal acceleration. */
   construction: SplBuildingConstruction | null;
+}
+
+export interface MyQueueOrderRow {
+  building: BuildingRow;
+  order: SplBuildingPlotOrder;
+}
+
+export type MyQueueSortKey =
+  | "item"
+  | "duration"
+  | "left"
+  | "ordered"
+  | "received"
+  | "payable"
+  | "building";
+
+export interface MyQueueSort {
+  key: MyQueueSortKey;
+  dir: "asc" | "desc";
+}
+
+/** Compares sort values; missing ones go last whichever the direction. */
+function compareSortValues(
+  a: number | string | null,
+  b: number | string | null,
+  dir: "asc" | "desc"
+): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  const sign = dir === "asc" ? 1 : -1;
+  if (typeof a === "string" || typeof b === "string") {
+    return sign * String(a).localeCompare(String(b));
+  }
+  return sign * (a - b);
+}
+
+/** One row per order placed by the player, with its assigned building. */
+export function myQueueOrders(
+  rows: BuildingRow[],
+  player: string
+): MyQueueOrderRow[] {
+  const username = player.toLowerCase();
+  return rows.flatMap((building) =>
+    building.queue
+      .filter((order) => order.player.toLowerCase() === username)
+      .map((order) => ({ building, order }))
+  );
+}
+
+function myQueueSortValue(
+  row: MyQueueOrderRow,
+  key: MyQueueSortKey
+): number | string {
+  const { building, order } = row;
+  switch (key) {
+    case "item":
+      return order.item_symbol;
+    case "duration":
+      return orderDurationHours(order);
+    case "left":
+      return Date.parse(order.end_date);
+    case "ordered":
+      return order.total_quantity;
+    case "received":
+      return order.player_quantity;
+    case "payable":
+      return (
+        order.kingdom_tax_quantity +
+        order.transport_fee_quantity +
+        order.rental_fee_quantity
+      );
+    case "building":
+      return `${building.name} ${building.plotLabel}`;
+  }
+}
+
+/** Sorts a copy of the player's flat work-order list. */
+export function sortMyQueueOrders(
+  rows: MyQueueOrderRow[],
+  sort: MyQueueSort
+): MyQueueOrderRow[] {
+  return [...rows].sort((a, b) =>
+    compareSortValues(
+      myQueueSortValue(a, sort.key),
+      myQueueSortValue(b, sort.key),
+      sort.dir
+    )
+  );
 }
 
 /** Where a row came from, before the plot read is applied. */
@@ -342,7 +430,6 @@ export interface BuildingSort {
   dir: "asc" | "desc";
 }
 
-/** Missing values sort last whichever the direction. */
 function sortValue(
   row: BuildingRow,
   key: BuildingSortKey
@@ -377,16 +464,9 @@ export function sortBuildingRows(
   sort: BuildingSort | null
 ): BuildingRow[] {
   if (!sort) return rows;
-  const sign = sort.dir === "asc" ? 1 : -1;
-  return [...rows].sort((a, b) => {
-    const va = sortValue(a, sort.key);
-    const vb = sortValue(b, sort.key);
-    if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1;
-    if (typeof va === "string" || typeof vb === "string") {
-      return sign * String(va).localeCompare(String(vb));
-    }
-    return sign * (va - vb);
-  });
+  return [...rows].sort((a, b) =>
+    compareSortValues(sortValue(a, sort.key), sortValue(b, sort.key), sort.dir)
+  );
 }
 
 /** Rows of the selected building types; none selected means all. */

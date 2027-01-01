@@ -14,6 +14,7 @@ const pool = (symbol: string): SplLandPool =>
   }) as SplLandPool;
 
 const POOLS = [pool("GRAIN"), pool("WOOD"), pool("STONE"), pool("IRON")];
+const REFINED_POOLS = [...POOLS, pool("PLANK")];
 
 const region = (uid: string): SplProductionOverviewRegion =>
   ({ region_uid: uid, name: `Region ${uid}` }) as SplProductionOverviewRegion;
@@ -56,6 +57,43 @@ describe("buildPostHarvestOps — transfer_to_region", () => {
     expect(grainFromR1.in_amount).toBe(1000);
     expect(grainFromR1.out_amount_2).toBe(1000 * TRADE_HUB_FEE); // 950 at the 5% fee
     expect(actions).toHaveLength(3);
+  });
+
+  describe("buildPostHarvestOps — refined pool resources", () => {
+    it("pools refined resources when a matching pool exists and skips unsupported ones", () => {
+      const result = buildPostHarvestOps(
+        REGIONS,
+        "player",
+        { "R-1": { PLANK: 100, IBAR: 100 } },
+        REFINED_POOLS,
+        "sell_and_pool",
+        [],
+        0,
+        100
+      );
+
+      expect(result.liquidityOps.map(payload)).toHaveLength(1);
+      expect(payload(result.liquidityOps[0])).toMatchObject({
+        op: "add_liquidity",
+        resource_symbol: "PLANK",
+      });
+    });
+
+    it("does not extend transfers to refined resources", () => {
+      const result = buildPostHarvestOps(
+        REGIONS,
+        "player",
+        { "R-1": { PLANK: 100 } },
+        REFINED_POOLS,
+        "transfer_to_region",
+        [],
+        0,
+        100,
+        "R-3"
+      );
+
+      expect(result.transferOps).toHaveLength(0);
+    });
   });
 
   it("does not transfer excluded resources", () => {

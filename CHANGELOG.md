@@ -14,6 +14,22 @@ Format: `## [vX.Y.Z] - YYYY-MM-DD` followed by categorized entries.
 
 ---
 
+## [v2.8.0] - 2027-01-01
+
+### Added
+
+- Resource Overview: manage the DEC–VOUCHER pool with deposit and withdrawal actions; as with the other pools, only the part past the 30-day lock can be withdrawn.
+- Post-Harvest processing now supports refined resources when a matching liquidity pool is available, with exclusions grouped by resource category.
+
+### Changed
+
+- Account groups can add accounts while logged in as any group member; account cards switch on click, the menu shows up to 25 accounts, and the active account name appears in the desktop top bar.
+- Land Manager no longer repeats the active username; building worker and queue details use compact stacked rows, and My Queue lists individual orders with their time left or finished status and the building actions. Building actions also open the work order history of that building.
+- Configure Plot places Save and Reset below its stats and shows transaction progress and HiveHub links.
+- Placing a work order shows your Time Crystal balance and never lets you spend more than you own.
+
+---
+
 ## [v2.7.1] - 2026-12-31
 
 ### Fixed

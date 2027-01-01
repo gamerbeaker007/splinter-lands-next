@@ -308,6 +308,18 @@ export async function getLandPools(): Promise<{
   }
 }
 
+/** Full pool list, including wallet-level pools that have no regional entry. */
+export async function getLandLiquidityPools(): Promise<{
+  pools: SplLandPool[];
+  error?: string;
+}> {
+  try {
+    return { pools: await splBrowser.fetchLandLiquidityPools() };
+  } catch (error) {
+    return { pools: [], error: formatError(error) };
+  }
+}
+
 // ── Player liquidity positions ────────────────────────────────────────────
 
 const poolPositionCache =

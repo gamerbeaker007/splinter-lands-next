@@ -1,7 +1,6 @@
 "use client";
 
 import { formatHours, formatInt, formatNumber } from "@/lib/formatters";
-import { AffinityIcons, buildingOutputs, MakesIcons } from "./BuildingTraits";
 import {
   levelInfo,
   type WorkOrderCatalog,
@@ -10,18 +9,13 @@ import {
   hoursBetweenMs,
   isOrderFinished,
   MS_PER_HOUR,
+  orderDurationHours,
 } from "@/lib/shared/buildings/work-order-estimate";
 import { resourceIconUrl } from "@/lib/shared/resourceIcons";
-import {
-  getLandManagerProductionLink,
-  getManageLinkPlot,
-} from "@/lib/utils/deedUtil";
+import { getLandManagerProductionLink } from "@/lib/utils/deedUtil";
 import {
   Add as AddIcon,
-  FastForward as FastForwardIcon,
   MoreVert as MoreVertIcon,
-  OpenInNew as OpenInNewIcon,
-  Settings as SettingsIcon,
   Tune as TuneIcon,
 } from "@mui/icons-material";
 import {
@@ -30,10 +24,6 @@ import {
   Chip,
   Collapse,
   IconButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
   Link as MuiLink,
   Stack,
   Table,
@@ -52,13 +42,13 @@ import type {
   BuildingSort,
   BuildingSortKey,
 } from "./buildingRows";
-
-export type BuildingAction =
-  | "place"
-  | "speedUp"
-  | "speedUpConstruction"
-  | "activateConstruction"
-  | "settings";
+import BuildingActionsMenu, {
+  type BuildingMenuTarget,
+  type OnBuildingAction,
+  canPlaceWorkOrder,
+  placeDisabledReason,
+} from "./BuildingActionsMenu";
+import { AffinityIcons, buildingOutputs, MakesIcons } from "./BuildingTraits";
 
 interface Props {
   rows: BuildingRow[];
@@ -75,7 +65,9 @@ interface Props {
   sort: BuildingSort | null;
   onSort: (sort: BuildingSort | null) => void;
   busy: boolean;
-  onAction: (action: BuildingAction, row: BuildingRow) => void;
+  onAction: OnBuildingAction;
+  /** Feeds workers to a building whose construction finished. */
+  onActivate: (row: BuildingRow) => void;
   /** The configure panel of an own building; rows without a deed have none. */
   renderConfigure: (row: BuildingRow) => ReactNode;
 }
@@ -127,14 +119,6 @@ function FreeInTooltip({ row, nowMs }: { row: BuildingRow; nowMs: number }) {
   );
 }
 
-/** Whether another order fits in the queue (finished ones keep their spot). */
-export function canPlaceOn(row: BuildingRow, catalog: WorkOrderCatalog) {
-  const max =
-    row.settings?.max_queue_size ??
-    levelInfo(catalog[row.shorthand], row.level)?.maxQueueSize;
-  return max !== undefined && row.queue.length < max;
-}
-
 /**
  * The one Buildings table, for every view: own buildings, running orders and
  * the item search. Owner-only actions (settings, configure) only show on the
@@ -152,12 +136,10 @@ export default function BuildingTable({
   onSort,
   busy,
   onAction,
+  onActivate,
   renderConfigure,
 }: Props) {
-  const [menu, setMenu] = useState<{
-    anchorEl: HTMLElement;
-    row: BuildingRow;
-  } | null>(null);
+  const [menu, setMenu] = useState<BuildingMenuTarget | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const toggleConfigure = (plotId: number) =>
     setExpanded((prev) => {
@@ -165,26 +147,6 @@ export default function BuildingTable({
       if (!next.delete(plotId)) next.add(plotId);
       return next;
     });
-  const closeMenu = () => setMenu(null);
-  const act = (action: BuildingAction, row: BuildingRow) => {
-    closeMenu();
-    onAction(action, row);
-  };
-  const canPlaceWorkOrder = (row: BuildingRow) =>
-    row.constructionState === null && canPlaceOn(row, catalog);
-  const canSpeedUpConstruction = (row: BuildingRow) =>
-    row.isOwn &&
-    row.constructionState === "building" &&
-    row.deed?.stakingDetail?.active_land_project_id != null;
-  const placeDisabledReason = (row: BuildingRow) => {
-    if (row.constructionState === "building") {
-      return "Building is under construction. Place work orders after construction finishes.";
-    }
-    if (row.constructionState === "readyToFeed") {
-      return "Construction is finished but not activated yet. Feed workers first.";
-    }
-    return null;
-  };
 
   // Click once: sort (numbers high → low, text A → Z); again: flip; third: off.
   const header = (key: BuildingSortKey, label: string, tooltip?: string) => {
@@ -214,11 +176,10 @@ export default function BuildingTable({
   };
 
   const columns =
-    14 +
+    15 +
     (showOwnership ? 1 : 0) +
     (showReady ? 1 : 0) +
     (showConstruction ? 2 : 0);
-  const menuRow = menu?.row;
 
   return (
     <>
@@ -269,6 +230,7 @@ export default function BuildingTable({
               "PP/h",
               "The PP per hour the building works orders with (base PP after the level and foreman cap, plus boosts). Your buildings show their cap in the tooltip."
             )}
+            <TableCell>Workers</TableCell>
             {header("rent", "Rent")}
             <TableCell>Items per order</TableCell>
             <TableCell>Max order time</TableCell>
@@ -285,13 +247,20 @@ export default function BuildingTable({
                 : hoursBetweenMs(nowMs, row.queueEndsAtMs);
             const s = row.settings;
             const level = levelInfo(catalog[row.shorthand], row.level);
+            const maxWorkers =
+              row.settings?.worker_slots ?? level?.workerSlots ?? null;
+            const workers = row.deed?.stakingDetail?.worker_count ?? null;
             const overCap =
               row.basePp !== null &&
               row.basePpCap !== null &&
               row.basePp > row.basePpCap;
+            const basePpLabel =
+              row.basePp === null || row.basePpCap === null
+                ? null
+                : `${formatInt(row.basePp)} / ${formatInt(row.basePpCap)} PP`;
             const canConfigure = row.isOwn && row.deed !== null;
             const placeReason = placeDisabledReason(row);
-            const canPlace = canPlaceWorkOrder(row);
+            const canPlace = canPlaceWorkOrder(row, catalog);
             return (
               <Fragment key={row.plotId}>
                 <TableRow
@@ -383,70 +352,81 @@ export default function BuildingTable({
                   </TableCell>
                   {showOwnership && <TableCell>{row.owner}</TableCell>}
                   <TableCell>
-                    <Stack direction="row" spacing={0.75} alignItems="center">
-                      {row.queue.map((order) => {
-                        const finished = isOrderFinished(order, nowMs);
-                        const running =
-                          !finished && Date.parse(order.start_date) <= nowMs;
-                        const left = hoursBetweenMs(
-                          nowMs,
-                          Date.parse(order.end_date)
-                        );
-                        const mine = order.player === player;
-                        return (
-                          <Tooltip
-                            key={order.id}
-                            title={`${order.item_symbol} × ${formatNumber(order.total_quantity)} · ${
-                              finished
-                                ? "finished, waiting to be claimed"
-                                : `${formatHours(left)} left`
-                            }${mine ? " · yours" : ` · by ${order.player}`}`}
-                          >
-                            <Box
-                              component="img"
-                              src={resourceIconUrl(order.item_symbol)}
-                              alt={order.item_symbol}
-                              sx={{
-                                ...orderIconSx,
-                                borderColor: finished
-                                  ? "success.main"
-                                  : mine
-                                    ? "primary.main"
-                                    : "divider",
-                                opacity: finished || running ? 1 : 0.5,
-                              }}
-                            />
+                    <Stack spacing={0.5} alignItems="flex-start">
+                      <Stack
+                        direction="row"
+                        spacing={0.75}
+                        alignItems="center"
+                        flexWrap="nowrap"
+                        sx={{ width: "100%", minWidth: 0 }}
+                      >
+                        {row.queue.map((order) => {
+                          const finished = isOrderFinished(order, nowMs);
+                          const running =
+                            !finished && Date.parse(order.start_date) <= nowMs;
+                          const mine = order.player === player;
+                          const tooltip = (
+                            <Stack spacing={0.25}>
+                              <Typography variant="caption" component="div">
+                                {order.item_symbol} ·{" "}
+                                {formatHours(orderDurationHours(order))} ·{" "}
+                                {order.player}
+                              </Typography>
+                              <Typography variant="caption" component="div">
+                                Order: {formatNumber(order.total_quantity)} ·
+                                Receive: {formatNumber(order.player_quantity)} ·
+                                Tax: {formatNumber(order.kingdom_tax_quantity)}
+                              </Typography>
+                            </Stack>
+                          );
+                          return (
+                            <Tooltip key={order.id} title={tooltip}>
+                              <Box
+                                component="img"
+                                src={resourceIconUrl(order.item_symbol)}
+                                alt={order.item_symbol}
+                                sx={{
+                                  ...orderIconSx,
+                                  borderColor: finished
+                                    ? "success.main"
+                                    : mine
+                                      ? "primary.main"
+                                      : "divider",
+                                  opacity: finished || running ? 1 : 0.5,
+                                }}
+                              />
+                            </Tooltip>
+                          );
+                        })}
+                        {canPlace ? (
+                          <Tooltip title="Add work order">
+                            <IconButton
+                              size="small"
+                              aria-label={`Add work order on ${row.name} ${row.plotId}`}
+                              disabled={busy}
+                              onClick={() => onAction("place", row)}
+                              sx={orderIconSx}
+                            >
+                              <AddIcon />
+                            </IconButton>
                           </Tooltip>
-                        );
-                      })}
-                      {canPlace ? (
-                        <Tooltip title="Add work order">
-                          <IconButton
-                            size="small"
-                            aria-label={`Add work order on ${row.name} ${row.plotId}`}
-                            disabled={busy}
-                            onClick={() => onAction("place", row)}
-                            sx={orderIconSx}
-                          >
-                            <AddIcon />
-                          </IconButton>
-                        </Tooltip>
-                      ) : (
-                        placeReason && (
-                          <Tooltip title={placeReason}>
-                            <span>
-                              <IconButton
-                                size="small"
-                                aria-label={`Add work order on ${row.name} ${row.plotId}`}
-                                disabled
-                                sx={orderIconSx}
-                              >
-                                <AddIcon />
-                              </IconButton>
-                            </span>
-                          </Tooltip>
-                        )
-                      )}
+                        ) : (
+                          placeReason && (
+                            <Tooltip title={placeReason}>
+                              <span>
+                                <IconButton
+                                  size="small"
+                                  aria-label={`Add work order on ${row.name} ${row.plotId}`}
+                                  disabled
+                                  sx={orderIconSx}
+                                >
+                                  <AddIcon />
+                                </IconButton>
+                              </span>
+                            </Tooltip>
+                          )
+                        )}
+                      </Stack>
                       <Typography variant="caption" color="text.secondary">
                         {row.constructionState === null
                           ? row.queue.length
@@ -495,7 +475,7 @@ export default function BuildingTable({
                               }
                               onClick={(event) => {
                                 event.stopPropagation();
-                                onAction("activateConstruction", row);
+                                onActivate(row);
                               }}
                             >
                               Activate
@@ -532,9 +512,9 @@ export default function BuildingTable({
                   <TableCell>
                     <Tooltip
                       title={
-                        row.basePp === null
+                        basePpLabel === null
                           ? ""
-                          : `Base PP ${formatInt(row.basePp)} / cap ${formatInt(row.basePpCap ?? 0)} (level ${formatInt(level?.basePpCap ?? 0)}, foreman ${formatInt(row.foremanCap ?? 0)})${overCap ? ": base PP above the cap is not used" : ""}`
+                          : `Base PP / cap: ${basePpLabel} (level ${formatInt(level?.basePpCap ?? 0)}, foreman ${formatInt(row.foremanCap ?? 0)})${overCap ? ": base PP above the cap is not used" : ""}`
                       }
                     >
                       <Typography
@@ -545,6 +525,22 @@ export default function BuildingTable({
                         {overCap && " ⚠"}
                       </Typography>
                     </Tooltip>
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    <Stack spacing={0.1}>
+                      <Typography
+                        variant="caption"
+                        color={overCap ? "warning.main" : "text.primary"}
+                      >
+                        {basePpLabel ?? "–"}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {workers === null ? "–" : formatInt(workers)}
+                        {maxWorkers === null
+                          ? ""
+                          : ` / ${formatInt(maxWorkers)}`}
+                      </Typography>
+                    </Stack>
                   </TableCell>
                   <TableCell>
                     {!s
@@ -578,84 +574,12 @@ export default function BuildingTable({
           })}
         </TableBody>
       </Table>
-      <Menu
-        anchorEl={menu?.anchorEl ?? null}
-        open={Boolean(menu)}
-        onClose={closeMenu}
-      >
-        {menuRow && (
-          <MenuItem
-            component="a"
-            href={getManageLinkPlot(menuRow.regionNumber, menuRow.plotId)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={closeMenu}
-          >
-            <ListItemIcon>
-              <OpenInNewIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText>Open in Splinterlands</ListItemText>
-          </MenuItem>
-        )}
-        {menuRow && (
-          <MenuItem
-            disabled={busy || !canPlaceWorkOrder(menuRow)}
-            onClick={() => act("place", menuRow)}
-          >
-            <ListItemIcon>
-              <AddIcon fontSize="small" color="primary" />
-            </ListItemIcon>
-            <ListItemText>
-              Place work order
-              {placeDisabledReason(menuRow)
-                ? ` (${placeDisabledReason(menuRow)})`
-                : ""}
-            </ListItemText>
-          </MenuItem>
-        )}
-        {menuRow && (
-          <MenuItem
-            disabled={busy || menuRow.ownOpenOrders.length === 0}
-            onClick={() => act("speedUp", menuRow)}
-          >
-            <ListItemIcon>
-              <FastForwardIcon fontSize="small" color="secondary" />
-            </ListItemIcon>
-            <ListItemText>
-              Speed up work order
-              {menuRow.ownOpenOrders.length === 0 && " (none of yours open)"}
-            </ListItemText>
-          </MenuItem>
-        )}
-        {menuRow && (
-          <MenuItem
-            disabled={busy || !canSpeedUpConstruction(menuRow)}
-            onClick={() => act("speedUpConstruction", menuRow)}
-          >
-            <ListItemIcon>
-              <FastForwardIcon fontSize="small" color="secondary" />
-            </ListItemIcon>
-            <ListItemText>
-              Speed up construction
-              {menuRow.constructionState !== "building"
-                ? " (not under construction)"
-                : !menuRow.isOwn
-                  ? " (your buildings only)"
-                  : menuRow.deed?.stakingDetail?.active_land_project_id == null
-                    ? " (project unavailable)"
-                    : ""}
-            </ListItemText>
-          </MenuItem>
-        )}
-        {menuRow?.isOwn && menuRow.constructionState === null && (
-          <MenuItem disabled={busy} onClick={() => act("settings", menuRow)}>
-            <ListItemIcon>
-              <SettingsIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText>Change settings</ListItemText>
-          </MenuItem>
-        )}
-      </Menu>
+      <BuildingActionsMenu
+        menu={menu}
+        catalog={catalog}
+        onAction={onAction}
+        onClose={() => setMenu(null)}
+      />
     </>
   );
 }

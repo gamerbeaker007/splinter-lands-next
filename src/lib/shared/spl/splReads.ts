@@ -986,6 +986,12 @@ export function createSplReads(get: SplGet) {
     return data as SplLandPool[];
   }
 
+  async function fetchLandLiquidityPools(): Promise<SplLandPool[]> {
+    const data = vapiData(await get("vapi", SPL_VAPI.LAND_LIQUIDITY_POOLS));
+    if (!Array.isArray(data)) throw new Error(INVALID);
+    return data as SplLandPool[];
+  }
+
   // ── vapi: JWT production reads ─────────────────────────────────────────────
 
   async function fetchProductionOverview(
@@ -1073,6 +1079,7 @@ export function createSplReads(get: SplGet) {
     fetchPlayerPoolInfo,
     fetchPlayerPoolPositions,
     fetchLandResourcesPools,
+    fetchLandLiquidityPools,
     fetchProductionOverview,
     fetchSplHarvestableResources,
     fetchRegionOverview,

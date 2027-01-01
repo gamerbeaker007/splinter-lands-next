@@ -6,7 +6,10 @@ import BlueprintPicker, {
 import { resourceName } from "@/components/resource/ResourceLabel";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { getOwnedResources } from "@/lib/frontend/land-buildings-data";
-import { getCinderBalance } from "@/lib/frontend/land-data";
+import {
+  getCinderBalance,
+  getTimeCrystalBalance,
+} from "@/lib/frontend/land-data";
 import { buildingDefinitions } from "@/lib/shared/buildings/building-data";
 import { blueprintTargets } from "@/lib/shared/buildings/building-static";
 import {
@@ -19,7 +22,7 @@ import {
 import {
   estimateWorkOrderTime,
   maxEndDateFor,
-  maxUsefulTimeCrystals,
+  maxSpendableTimeCrystals,
   maxWorkOrderQty,
   queueWaitHours,
   workOrderFood,
@@ -298,16 +301,22 @@ export default function PlaceWorkOrderDialog({
   const wantedNet = roundQty(Math.max(0, wanted || 0));
   const orderQty = recipe ? workOrderQtyForNet({ ...fees, net: wantedNet }) : 0;
   const waitHours = queueWaitHours(target.queue, now);
+  const crystalBalance = useAsyncData(
+    `time-crystal-balance|${player}`,
+    () => getTimeCrystalBalance(player),
+    { errorMessage: "Failed to load Time Crystal balance" }
+  );
   /** Crystals, time, food and resources for an order of `qty`. */
   const planOrder = (r: WorkOrderRecipe, qty: number) => {
     const ppRequired = workOrderPp(r, qty, level?.ppDiscount ?? 0);
-    const usefulCrystals = maxUsefulTimeCrystals(
+    const maxCrystals = maxSpendableTimeCrystals(
       ppRequired,
-      target.timeCrystalPp
+      target.timeCrystalPp,
+      crystalBalance.data
     );
     const usedCrystals = Math.min(
       Math.max(0, Math.floor(crystals) || 0),
-      usefulCrystals
+      maxCrystals
     );
     const estimate = estimateWorkOrderTime({
       ppRequired,
@@ -320,7 +329,7 @@ export default function PlaceWorkOrderDialog({
       ? workOrderFood(r.foodPerUnit, qty, estimate, target.foodDiscount ?? 0)
       : null;
     return {
-      usefulCrystals,
+      maxCrystals,
       usedCrystals,
       estimate,
       foodAmount,
@@ -328,7 +337,7 @@ export default function PlaceWorkOrderDialog({
     };
   };
   const {
-    usefulCrystals,
+    maxCrystals,
     usedCrystals,
     estimate,
     foodAmount,
@@ -336,7 +345,7 @@ export default function PlaceWorkOrderDialog({
   }: ReturnType<typeof planOrder> = recipe
     ? planOrder(recipe, orderQty)
     : {
-        usefulCrystals: 0,
+        maxCrystals: 0,
         usedCrystals: 0,
         estimate: null,
         foodAmount: null,
@@ -623,18 +632,25 @@ export default function PlaceWorkOrderDialog({
             <TextField
               size="small"
               type="number"
-              label={`Time Crystals (max ${usefulCrystals})`}
+              label={`Time Crystals (max ${maxCrystals})`}
               value={usedCrystals}
-              disabled={tx.busy}
+              disabled={tx.busy || crystalBalance.data === undefined}
+              error={crystalBalance.error !== null}
+              helperText={
+                crystalBalance.error ??
+                (crystalBalance.data === undefined
+                  ? "Checking Time Crystal balance…"
+                  : `Owned: ${fmt(crystalBalance.data)} TC`)
+              }
               onChange={(e) =>
                 setCrystals(
                   Math.min(
-                    usefulCrystals,
+                    maxCrystals,
                     Math.max(0, Math.floor(Number(e.target.value) || 0))
                   )
                 )
               }
-              slotProps={{ htmlInput: { min: 0, max: usefulCrystals } }}
+              slotProps={{ htmlInput: { min: 0, max: maxCrystals } }}
               fullWidth
             />
           </Stack>

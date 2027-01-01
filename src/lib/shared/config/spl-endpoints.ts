@@ -67,6 +67,9 @@ export const SPL_VAPI = {
   /** Every LP position (`positions`) and, on newer SPL, the 30-day locked part (`vestings`). */
   LAND_LIQUIDITY_POOLS_WITH_VESTING: (player: string) =>
     `/land/liquidity/pools/${enc(player)}/all`,
+  /** Full pool list, including wallet-level pools such as VOUCHER. */
+  LAND_LIQUIDITY_POOLS: "/land/liquidity/pools",
+  /** Regional land pools only; wallet-level pools such as VOUCHER are omitted. */
   LAND_LIQUIDITY_LANDPOOLS: "/land/liquidity/landpools",
 
   // Resources
