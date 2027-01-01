@@ -1,7 +1,9 @@
 "use client";
 
 import { resourceIconSrc } from "@/lib/shared/resourceIcons";
-import { REGIONAL_RESOURCES, TRADE_HUB_FEE_PCT } from "@/lib/shared/statics";
+import { TRADE_HUB_FEE_PCT } from "@/lib/shared/statics";
+import { POST_HARVEST_RESOURCES } from "@/lib/shared/postHarvestResources";
+import { groupResources } from "@/lib/shared/resourceGroups";
 import {
   DEFAULT_POST_HARVEST_POOL_PCT,
   DEFAULT_POST_HARVEST_SELL_PCT,
@@ -47,6 +49,9 @@ interface Props {
   regions: LandManagerOwnedRegion[];
   transferRegionUid: string | null;
   onTransferRegionChange: (regionUid: string | null) => void;
+  poolResources: string[];
+  poolResourcesLoading: boolean;
+  poolResourcesError: string | null;
   layout?: LayoutMode;
 }
 
@@ -62,11 +67,19 @@ export default function PostHarvestSection({
   regions,
   transferRegionUid,
   onTransferRegionChange,
+  poolResources,
+  poolResourcesLoading,
+  poolResourcesError,
   layout = "accordion",
 }: Props) {
   const accumulatePct = Math.max(0, 100 - sellPct - poolPct);
   const selectableUids = regions.map((r) => r.region_uid);
   const hasDestination = selectableUids.includes(transferRegionUid ?? "");
+  const excludedGroups = groupResources(
+    POST_HARVEST_RESOURCES.filter((resource) =>
+      poolResources.includes(resource)
+    )
+  );
 
   const content = (
     <>
@@ -76,8 +89,8 @@ export default function PostHarvestSection({
         display="block"
         mb={1}
       >
-        What to do with regional resources ({REGIONAL_RESOURCES.join(", ")})
-        stored in region storage after harvesting. TAX is never included.
+        What to do with supported pool resources stored in region storage after
+        harvesting. TAX is never included.
       </Typography>
       <FormControl component="fieldset">
         <RadioGroup
@@ -250,36 +263,63 @@ export default function PostHarvestSection({
             Checked resources will be kept in storage (accumulated) even when
             the strategy above is active.
           </Typography>
-          <Stack direction="row" flexWrap="wrap" gap={0}>
-            {REGIONAL_RESOURCES.map((r) => (
-              <Tooltip key={r} title={r}>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={excludedResources.includes(r)}
-                      onChange={() =>
-                        onExcludedChange(
-                          excludedResources.includes(r)
-                            ? excludedResources.filter((x) => x !== r)
-                            : [...excludedResources, r]
-                        )
-                      }
-                      size="small"
-                    />
-                  }
-                  label={
-                    <Box
-                      component="img"
-                      src={resourceIconSrc(r)}
-                      alt={r}
-                      sx={{ width: 18, height: 18 }}
-                    />
-                  }
-                  sx={{ mr: 1 }}
-                />
-              </Tooltip>
-            ))}
-          </Stack>
+          {poolResourcesLoading ? (
+            <Typography variant="caption" color="text.secondary">
+              Loading supported pools…
+            </Typography>
+          ) : poolResourcesError ? (
+            <Typography variant="caption" color="error">
+              {poolResourcesError}
+            </Typography>
+          ) : excludedGroups.length === 0 ? (
+            <Typography variant="caption" color="text.secondary">
+              No supported resource pools are available.
+            </Typography>
+          ) : (
+            <Stack gap={1}>
+              {excludedGroups.map((group) => (
+                <Box key={group.id}>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    display="block"
+                  >
+                    {group.label}
+                  </Typography>
+                  <Stack direction="row" flexWrap="wrap" gap={0}>
+                    {group.symbols.map((r) => (
+                      <Tooltip key={r} title={r}>
+                        <FormControlLabel
+                          control={
+                            <Checkbox
+                              checked={excludedResources.includes(r)}
+                              onChange={() =>
+                                onExcludedChange(
+                                  excludedResources.includes(r)
+                                    ? excludedResources.filter((x) => x !== r)
+                                    : [...excludedResources, r]
+                                )
+                              }
+                              size="small"
+                            />
+                          }
+                          label={
+                            <Box
+                              component="img"
+                              src={resourceIconSrc(r)}
+                              alt={r}
+                              sx={{ width: 18, height: 18 }}
+                            />
+                          }
+                          sx={{ mr: 1 }}
+                        />
+                      </Tooltip>
+                    ))}
+                  </Stack>
+                </Box>
+              ))}
+            </Stack>
+          )}
         </Box>
       )}
     </>

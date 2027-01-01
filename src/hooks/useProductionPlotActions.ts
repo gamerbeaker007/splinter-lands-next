@@ -69,7 +69,7 @@ export interface UseProductionPlotActions {
   saveStakeChange: (
     deedUid: string,
     input: StakeChangeInput
-  ) => Promise<{ success: boolean; error?: string }>;
+  ) => Promise<{ success: boolean; error?: string; txIds?: string[] }>;
 }
 
 export function useProductionPlotActions({
@@ -246,7 +246,7 @@ export function useProductionPlotActions({
     async (
       deedUid: string,
       input: StakeChangeInput
-    ): Promise<{ success: boolean; error?: string }> => {
+    ): Promise<{ success: boolean; error?: string; txIds?: string[] }> => {
       if (!username) return { success: false, error: "Not logged in." };
       setBusy(true);
       setError(null);
@@ -260,7 +260,7 @@ export function useProductionPlotActions({
         if (!broadcast.success) {
           const msg = broadcast.error ?? "Broadcast failed";
           setError(msg);
-          return { success: false, error: msg };
+          return { success: false, error: msg, txIds: broadcast.txIds };
         }
         try {
           await waitForTransactions(broadcast.opTxIds);
@@ -270,11 +270,11 @@ export function useProductionPlotActions({
               ? verifyErr.message
               : "Transaction verification failed";
           setError(msg);
-          return { success: false, error: msg };
+          return { success: false, error: msg, txIds: broadcast.txIds };
         }
         invalidatePlayerBrowserCaches(username);
         onSuccess?.();
-        return { success: true };
+        return { success: true, txIds: broadcast.txIds };
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Save failed";
         setError(msg);

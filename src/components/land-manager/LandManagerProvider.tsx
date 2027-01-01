@@ -22,7 +22,6 @@ import {
 } from "@mui/icons-material";
 import {
   Alert,
-  Avatar,
   Box,
   Chip,
   Divider,
@@ -204,19 +203,6 @@ function LandManagerShell({ children }: { children: ReactNode }) {
           mb={1}
         >
           <Stack direction="row" alignItems="center" gap={1}>
-            {auth.username && (
-              <Chip
-                avatar={
-                  <Avatar
-                    src={`https://d36mxiodymuqjm.cloudfront.net/website/icons/avatars/avatar_${auth.username}.jpg`}
-                    alt={auth.username}
-                  />
-                }
-                label={auth.username}
-                variant="outlined"
-                size="small"
-              />
-            )}
             <Tooltip
               title={<ExperimentalNotice />}
               arrow

@@ -5,31 +5,32 @@ import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { UseProductionPlotActions } from "@/hooks/useProductionPlotActions";
 import { useDerivedState } from "@/hooks/useSyncedState";
+import { formatFixed, formatInt, formatNumber } from "@/lib/formatters";
 import {
   getLiveBuildingPlot,
   isFinishedBuilding,
 } from "@/lib/frontend/land-buildings-data";
+import { getDecBalance, getRegionDEC } from "@/lib/frontend/land-data";
 import { getPlotConfigureData } from "@/lib/frontend/land-production-data";
-import { formatFixed, formatInt, formatNumber } from "@/lib/formatters";
+import type { BroadcastResult } from "@/lib/frontend/splBroadcast";
 import { deedToPlotPlannerData } from "@/lib/frontend/utils/deedToPlotPlanner";
 import {
   calcStakedDecNeeded,
   determineBloodlineBoost,
   determineProductionBoost,
 } from "@/lib/frontend/utils/plannerCalcs";
-import { CalculationUnavailableError } from "@/lib/shared/costCalc";
-import { checkBuildingBasePp } from "@/lib/shared/buildings/foreman";
-import { isOrderFinished } from "@/lib/shared/buildings/work-order-estimate";
 import {
+  borrowedCardRestriction,
   buildingRulesApply,
   buildingStakeIssues,
-  borrowedCardRestriction,
   effectiveBuildingPp,
   isBuildingUnderConstruction,
   minAllowedWorkOrderPp,
   projectWorkOrderPp,
 } from "@/lib/shared/buildings/building-staking-rules";
-import { getDecBalance, getRegionDEC } from "@/lib/frontend/land-data";
+import { checkBuildingBasePp } from "@/lib/shared/buildings/foreman";
+import { isOrderFinished } from "@/lib/shared/buildings/work-order-estimate";
+import { CalculationUnavailableError } from "@/lib/shared/costCalc";
 import { DeedComplete } from "@/types/deed";
 import {
   cardFoilOptions,
@@ -54,6 +55,7 @@ import {
 } from "@mui/material";
 import { useCallback, useMemo, useState } from "react";
 import { MdInfo } from "react-icons/md";
+import TxStatus from "../buildings/TxStatus";
 import AssetPickerDialog, {
   PickerKind,
   PickerResult,
@@ -358,6 +360,12 @@ export default function ConfigurePanel({
   const [picker, setPicker] = useState<PickerKind | null>(null);
   // worker selection modal
   const [workerOpen, setWorkerOpen] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<{
+    busy: boolean;
+    error: string | null;
+    result: BroadcastResult | null;
+    confirmed: boolean;
+  }>({ busy: false, error: null, result: null, confirmed: false });
 
   // Projected production impact of the staged config vs the current on-chain
   // state (current and staged scored the same way so the delta is meaningful).
@@ -456,7 +464,21 @@ export default function ConfigurePanel({
       return;
     }
 
+    setSaveStatus({
+      busy: true,
+      error: null,
+      result: null,
+      confirmed: false,
+    });
     const res = await actions.saveStakeChange(deed.deed_uid, input);
+    setSaveStatus({
+      busy: false,
+      error: res.error ?? null,
+      result: res.txIds
+        ? { success: res.success, txIds: res.txIds, opTxIds: [] }
+        : null,
+      confirmed: res.success,
+    });
     if (res.success) {
       reload();
       onSaved();
@@ -1016,32 +1038,6 @@ export default function ConfigurePanel({
         </Alert>
       )}
 
-      <Stack direction="row" gap={1} alignItems="center">
-        <Button
-          variant="contained"
-          size="small"
-          onClick={handleSave}
-          // Wait for the region's DEC (~1 s) so a shortfall is warned about.
-          disabled={
-            !hasChanges || busy || regionDECLoading || stakeIssues.length > 0
-          }
-        >
-          {busy ? "Saving…" : "Save"}
-        </Button>
-        <Button
-          size="small"
-          onClick={() => setStaged(initStagedConfig(data, slotCount))}
-          disabled={!hasChanges || busy}
-        >
-          Reset
-        </Button>
-        {hasChanges && (
-          <Typography variant="caption" color="text.secondary">
-            Unsaved changes
-          </Typography>
-        )}
-      </Stack>
-
       {stakeIssues.length > 0 && (
         <Alert severity="error" sx={{ mt: 0.75 }}>
           SPL would refuse this change:
@@ -1402,6 +1398,37 @@ export default function ConfigurePanel({
           </Box>{" "}
         </Paper>
       )}
+
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        gap={1}
+        alignItems={{ xs: "stretch", sm: "center" }}
+        sx={{ mt: 1 }}
+      >
+        <Button
+          variant="contained"
+          size="small"
+          onClick={handleSave}
+          disabled={
+            !hasChanges || busy || regionDECLoading || stakeIssues.length > 0
+          }
+        >
+          {busy ? "Saving…" : "Save"}
+        </Button>
+        <Button
+          size="small"
+          onClick={() => setStaged(initStagedConfig(data, slotCount))}
+          disabled={!hasChanges || busy}
+        >
+          Reset
+        </Button>
+        {hasChanges && (
+          <Typography variant="caption" color="text.secondary">
+            Unsaved changes
+          </Typography>
+        )}
+        <TxStatus tx={saveStatus} successText="Plot configuration saved." />
+      </Stack>
 
       {picker && (
         <AssetPickerDialog

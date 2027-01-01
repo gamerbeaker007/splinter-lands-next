@@ -6,6 +6,6 @@ export interface AccountGroup {
 }
 
 /** Alt accounts listed in the user menu; the rest are in the account settings. */
-export const MAX_MENU_ALT_ACCOUNTS = 10;
+export const MAX_MENU_ALT_ACCOUNTS = 25;
 
 export const MAX_ALT_ACCOUNTS = 100;

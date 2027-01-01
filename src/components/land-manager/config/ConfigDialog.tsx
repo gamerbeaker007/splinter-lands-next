@@ -10,6 +10,9 @@ import {
   saveRentalConfig,
   saveTopUpPoolStrategies,
 } from "@/lib/backend/actions/land-manager/config-actions";
+import { useAsyncData } from "@/hooks/useAsyncData";
+import { getLandPools } from "@/lib/frontend/land-data";
+import { POST_HARVEST_RESOURCES } from "@/lib/shared/postHarvestResources";
 import {
   BuyConfig,
   DEFAULT_POST_HARVEST_POOL_PCT,
@@ -58,6 +61,8 @@ interface Props {
   focusedSection?: LandManagerConfigSection | null;
 }
 
+const POST_HARVEST_RESOURCE_SET = new Set<string>(POST_HARVEST_RESOURCES);
+
 export default function ConfigDialog({
   open,
   onClose,
@@ -96,6 +101,21 @@ export default function ConfigDialog({
   const [buy, setBuy] = useState<BuyConfig>(config.buy);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const {
+    data: poolResources,
+    loading: poolResourcesLoading,
+    error: poolResourcesError,
+  } = useAsyncData(
+    open ? "land-manager-config|post-harvest-pools" : null,
+    async () => {
+      const result = await getLandPools();
+      if (result.error) throw new Error(result.error);
+      return result.pools
+        .map((pool) => pool.token_symbol)
+        .filter((symbol) => POST_HARVEST_RESOURCE_SET.has(symbol));
+    },
+    { errorMessage: "Could not load supported liquidity pools" }
+  );
   const router = useRouter();
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
@@ -194,6 +214,9 @@ export default function ConfigDialog({
         regions={allRegions}
         transferRegionUid={transferRegionUid}
         onTransferRegionChange={setTransferRegionUid}
+        poolResources={poolResources ?? []}
+        poolResourcesLoading={poolResourcesLoading}
+        poolResourcesError={poolResourcesError}
         layout={useFlatLayout ? "flat" : "accordion"}
       />
     ),

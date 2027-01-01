@@ -33,10 +33,12 @@ const checkMaintenance = async () =>
 
 interface LoginComponentProps {
   compact?: boolean;
+  showNameOnDesktop?: boolean;
 }
 
 export default function LoginComponent({
   compact = false,
+  showNameOnDesktop = false,
 }: LoginComponentProps) {
   const { user, loading } = useAuth();
 
@@ -54,6 +56,7 @@ export default function LoginComponent({
       key={user.username}
       username={user.username.toLowerCase()}
       compact={compact}
+      showNameOnDesktop={showNameOnDesktop}
     />
   ) : (
     <SignIn compact={compact} />
@@ -109,9 +112,14 @@ function SignIn({ compact }: { compact: boolean }) {
 interface UserAccountProps {
   username: string;
   compact: boolean;
+  showNameOnDesktop: boolean;
 }
 
-function UserAccount({ username, compact }: UserAccountProps) {
+function UserAccount({
+  username,
+  compact,
+  showNameOnDesktop,
+}: UserAccountProps) {
   const { logout, requestSplToken, switchAccount } = useAuth();
   const { setSelectedPlayer } = usePlayer();
 
@@ -152,10 +160,11 @@ function UserAccount({ username, compact }: UserAccountProps) {
 
   const handleAddAlt = async (account: string) => {
     // Known answers first, so Keychain doesn't ask for a useless signature.
-    if (account === username) {
+    const normalized = account.toLowerCase();
+    if (group?.main.toLowerCase() === normalized) {
       throw new Error(`@${account} is your main account`);
     }
-    if (group?.alts.includes(account)) {
+    if (group?.alts.some((member) => member.toLowerCase() === normalized)) {
       throw new Error(`@${account} is already one of your alt accounts`);
     }
     const token = await requestSplToken(account);
@@ -185,8 +194,16 @@ function UserAccount({ username, compact }: UserAccountProps) {
           }}
         >
           <HiveAvatar username={username} />
-          {!compact && (
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>
+          {(!compact || showNameOnDesktop) && (
+            <Typography
+              variant="body2"
+              sx={{
+                fontWeight: 500,
+                display: showNameOnDesktop
+                  ? { xs: "none", sm: "block" }
+                  : "block",
+              }}
+            >
               {username}
             </Typography>
           )}

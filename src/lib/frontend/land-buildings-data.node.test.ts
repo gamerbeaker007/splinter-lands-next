@@ -1,4 +1,7 @@
-import { getBuildingsPageData } from "@/lib/frontend/land-buildings-data";
+import {
+  getBuildingsPageData,
+  getPlayerQueuedResourceTotals,
+} from "@/lib/frontend/land-buildings-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -67,5 +70,24 @@ describe("building construction reads", () => {
     const result = await getBuildingsPageData(true);
     expect(result.error).toContain("queue and settings of 1 building");
     expect(result.error).toContain("construction progress for 1 building");
+  });
+
+  it("sums unclaimed work-order received amounts by item without plot reads", async () => {
+    mocks.fetchBuildingWorkOrders.mockResolvedValue({
+      orders: [
+        { item_symbol: "BREAD", player_quantity: 12 },
+        { item_symbol: "BREAD", player_quantity: 8 },
+        { item_symbol: "ORE", player_quantity: 3 },
+      ],
+    });
+
+    await expect(
+      getPlayerQueuedResourceTotals("QueueTotalsTest")
+    ).resolves.toEqual({ BREAD: 20, ORE: 3 });
+    expect(mocks.fetchBuildingWorkOrders).toHaveBeenCalledWith(
+      "queuetotalstest"
+    );
+    expect(mocks.fetchBuildingPlot).not.toHaveBeenCalled();
+    expect(mocks.loadPlayerDeeds).not.toHaveBeenCalled();
   });
 });

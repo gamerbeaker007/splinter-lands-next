@@ -16,11 +16,16 @@ import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { useSplProcessingLag } from "@/hooks/useSplProcessingLag";
 import { formatNumber } from "@/lib/formatters";
-import { getOwnedResources } from "@/lib/frontend/land-buildings-data";
+import {
+  getOwnedResources,
+  type OwnedResources,
+} from "@/lib/frontend/land-buildings-data";
 import {
   getDecBalance,
+  getLandLiquidityPools,
   getLandPools,
   getPlayerPoolPositions,
+  getWalletTokenBalances,
 } from "@/lib/frontend/land-data";
 import { pooledResources } from "@/lib/shared/landManagerUtils";
 import { MIN_WITHDRAW_PCT } from "@/lib/shared/poolPositionUtils";
@@ -95,7 +100,13 @@ const Placeholder = () => (
 );
 
 /** Fixed two-line preview so the dialog keeps its height whatever the action. */
-function ResultPreview({ plan }: { plan: ResourceActionPlan | null }) {
+function ResultPreview({
+  plan,
+  showRegion = true,
+}: {
+  plan: ResourceActionPlan | null;
+  showRegion?: boolean;
+}) {
   const ok = plan && "op" in plan ? plan : null;
   const chip = (symbol: string, amount: number) =>
     renderResourceChip(symbol as Resource, amount, true);
@@ -126,20 +137,22 @@ function ResultPreview({ plan }: { plan: ResourceActionPlan | null }) {
           <Placeholder />
         )}
       </Stack>
-      <Stack direction="row" alignItems="center" gap={1} minHeight={24}>
-        <Typography variant="caption" color="text.secondary" width={96}>
-          {ok ? `${ok.region.uid} after` : "Region after"}
-        </Typography>
-        {ok ? (
-          <>
-            {chip(ok.region.symbol, ok.region.before)}
-            <ArrowForward sx={{ fontSize: 16, color: "text.secondary" }} />
-            {chip(ok.region.symbol, ok.region.after)}
-          </>
-        ) : (
-          <Placeholder />
-        )}
-      </Stack>
+      {showRegion && (
+        <Stack direction="row" alignItems="center" gap={1} minHeight={24}>
+          <Typography variant="caption" color="text.secondary" width={96}>
+            {ok ? `${ok.region.uid} after` : "Region after"}
+          </Typography>
+          {ok ? (
+            <>
+              {chip(ok.region.symbol, ok.region.before)}
+              <ArrowForward sx={{ fontSize: 16, color: "text.secondary" }} />
+              {chip(ok.region.symbol, ok.region.after)}
+            </>
+          ) : (
+            <Placeholder />
+          )}
+        </Stack>
+      )}
     </Stack>
   );
 }
@@ -154,6 +167,7 @@ interface Props {
   refreshKey?: number;
   onClose: () => void;
   onSuccess: () => void;
+  poolOnly?: boolean;
 }
 
 /** One custom-plan action on a single resource, executed on its own. */
@@ -165,8 +179,12 @@ export default function ResourceActionDialog({
   refreshKey = 0,
   onClose,
   onSuccess,
+  poolOnly = false,
 }: Props) {
-  const [action, setAction] = useState<ResourceAction>("buy");
+  const isVoucherPool = poolOnly && symbol === "VOUCHER";
+  const [action, setAction] = useState<ResourceAction>(
+    poolOnly ? "pool" : "buy"
+  );
   const [fields, setFields] = useState(EMPTY_FIELDS);
 
   const toResource = fields.to_resource;
@@ -181,16 +199,32 @@ export default function ResourceActionDialog({
       ? `resource-action:${username}:${symbol}:${toResource}:${refreshKey}`
       : null,
     async () => {
-      // `/land/resources/owned` lists every region holding a resource,
-      // including ones without a plot, which the production overview does not.
-      const [owned, pools, dec, positions] = await Promise.all([
-        getOwnedResources(toResource ? [symbol, toResource] : [symbol]),
-        getLandPools(),
-        getDecBalance(username),
-        getPlayerPoolPositions(username, [symbol], false),
-      ]);
-      if (pools.error) throw new Error(pools.error);
-      return { balances: owned.balances, pools: pools.pools, dec, positions };
+      const ownedPromise = isVoucherPool
+        ? Promise.resolve({
+            balances: {} as OwnedResources["balances"],
+          })
+        : getOwnedResources(toResource ? [symbol, toResource] : [symbol]);
+      const poolListPromise = isVoucherPool
+        ? getLandLiquidityPools()
+        : getLandPools();
+      const [owned, poolList, dec, positions, walletBalances] =
+        await Promise.all([
+          ownedPromise,
+          poolListPromise,
+          getDecBalance(username),
+          getPlayerPoolPositions(username, [symbol], false),
+          isVoucherPool
+            ? getWalletTokenBalances(username, ["VOUCHER"])
+            : Promise.resolve<Record<string, number>>({}),
+        ]);
+      if (poolList.error) throw new Error(poolList.error);
+      return {
+        balances: owned.balances,
+        pools: poolList.pools,
+        dec,
+        positions,
+        walletBalances,
+      };
     },
     { errorMessage: "Failed to load resource data", keepPreviousData: false }
   );
@@ -210,7 +244,6 @@ export default function ResourceActionDialog({
   const isWithdraw = action === "pool_withdraw";
   const pools = loaded?.pools ?? [];
 
-  // Only regions holding the resource can send it; any shown region can receive.
   const options = regions.map((r) => ({
     region_uid: r.uid,
     name: regionLabel(r),
@@ -219,18 +252,21 @@ export default function ResourceActionDialog({
     (r) => (loaded?.balances[r.region_uid]?.[symbol] ?? 0) > 0
   );
   const balanceIn = (uid: string, sym: string) =>
-    loaded?.balances[uid]?.[sym] ?? 0;
+    sym === "VOUCHER" && isVoucherPool
+      ? (loaded?.walletBalances.VOUCHER ?? 0)
+      : (loaded?.balances[uid]?.[sym] ?? 0);
 
   const amount = Number.parseFloat(fields.amount);
   const amountOk = isWithdraw
     ? amount >= MIN_WITHDRAW_PCT && amount <= 100
     : amount > 0;
+  const actionFields = ACTION_FIELDS[action].fields.filter(
+    (field) => !isVoucherPool || field.kind !== "region"
+  );
   // The clicked resource is always set, so only the editable fields can block.
   const complete =
     amountOk &&
-    ACTION_FIELDS[action].fields.every(
-      (f) => f.key === "from_resource" || fields[f.key]
-    );
+    actionFields.every((f) => f.key === "from_resource" || fields[f.key]);
   const plan: ResourceActionPlan | null =
     loaded && complete
       ? planResourceAction({
@@ -243,6 +279,7 @@ export default function ResourceActionDialog({
           amount,
           ...loaded,
           pools,
+          walletBalances: isVoucherPool ? loaded.walletBalances : undefined,
         })
       : null;
   const canExecute =
@@ -290,7 +327,9 @@ export default function ResourceActionDialog({
       maxWidth="xs"
       fullWidth
     >
-      <DialogTitle sx={{ px: 2, py: 1 }}>Resource actions</DialogTitle>
+      <DialogTitle sx={{ px: 2, py: 1 }}>
+        {isVoucherPool ? "Voucher pool" : "Resource actions"}
+      </DialogTitle>
       <DialogContent dividers sx={{ p: 2 }}>
         <Stack gap={2}>
           <ToggleButtonGroup
@@ -301,7 +340,10 @@ export default function ResourceActionDialog({
             onChange={(_, v) => selectAction(v)}
             disabled={tx.busy}
           >
-            {ACTIONS.map((a) => (
+            {ACTIONS.filter(
+              (a) =>
+                !poolOnly || a.value === "pool" || a.value === "pool_withdraw"
+            ).map((a) => (
               <ToggleButton
                 key={a.value}
                 value={a.value}
@@ -330,6 +372,12 @@ export default function ResourceActionDialog({
               {symbol}
             </Typography>
           </Stack>
+          {isVoucherPool && (
+            <Typography variant="caption" color="text.secondary" align="center">
+              Wallet balance:{" "}
+              {formatNumber(loaded?.walletBalances.VOUCHER ?? 0)} VOUCHER
+            </Typography>
+          )}
 
           {loading && !loaded ? (
             <Box display="flex" justifyContent="center" py={2}>
@@ -337,7 +385,7 @@ export default function ResourceActionDialog({
             </Box>
           ) : (
             <Stack gap={1.5}>
-              {ACTION_FIELDS[action].fields
+              {actionFields
                 .filter(
                   (f) => f.key !== "from_resource" || f.kind !== "resource"
                 )
@@ -384,7 +432,7 @@ export default function ResourceActionDialog({
                               tx.busy ||
                               loading ||
                               !!loadError ||
-                              !fields.from_region_uid
+                              (!isVoucherPool && !fields.from_region_uid)
                             }
                             onClick={() =>
                               patch({
@@ -421,7 +469,7 @@ export default function ResourceActionDialog({
               {loadError}
             </Alert>
           )}
-          <ResultPreview plan={plan} />
+          <ResultPreview plan={plan} showRegion={!isVoucherPool} />
           {canExecute && <BroadcastStatusNotice lag={lag} opCount={1} />}
         </Stack>
       </DialogContent>

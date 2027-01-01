@@ -63,7 +63,7 @@ export default function TopBar() {
               <FavoriteIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <LoginComponent compact />
+          <LoginComponent compact showNameOnDesktop />
         </Box>
       </Toolbar>
 

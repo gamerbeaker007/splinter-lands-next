@@ -74,6 +74,7 @@ import SpeedUpWorkOrderDialog from "./SpeedUpWorkOrderDialog";
 import SpeedUpConstructionDialog from "./SpeedUpConstructionDialog";
 import TxStatus from "./TxStatus";
 import WorkOrderHistory from "./WorkOrderHistory";
+import MyQueueTable from "./MyQueueTable";
 import {
   type BuildingRow,
   type BuildingSort,
@@ -83,6 +84,7 @@ import {
   filterAffinityRows,
   filterBuildingRegions,
   filterBuildingRows,
+  myQueueOrders,
   type RowContext,
   rowFromCandidate,
   rowFromDeed,
@@ -448,6 +450,10 @@ export default function BuildingsPage({
       ),
     [allRows, mineTab, selected, affinityKey, sortKey, sortDir]
   );
+  const queueOrders = useMemo(
+    () => (player ? myQueueOrders(rows, player) : []),
+    [rows, player]
+  );
   // Settings change the player's own buildings in the region filter (on
   // "My buildings" also the type filter: exactly the rows shown).
   const bulkRows = rowsOf(bulkData, true);
@@ -637,15 +643,21 @@ export default function BuildingsPage({
         </Typography>
       ) : loading && !data ? (
         <CircularProgress />
+      ) : view.tab === "queue" ? (
+        queueOrders.length === 0 ? (
+          <Typography variant="body2" color="text.secondary">
+            You have no work orders.
+          </Typography>
+        ) : (
+          <MyQueueTable orders={queueOrders} />
+        )
       ) : rows.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
           {findMode && allRows.length > 0
             ? "No buildings with the selected affinity."
             : findMode
               ? `No building can make ${view.qty} × ${view.item}${view.region ? ` in ${view.region.uid}` : ""} right now.`
-              : view.tab === "queue"
-                ? "You have no work orders."
-                : "No buildings."}
+              : "No buildings."}
         </Typography>
       ) : (
         <BuildingTable

@@ -92,6 +92,73 @@ export interface BuildingRow {
   construction: SplBuildingConstruction | null;
 }
 
+export interface MyQueueOrderRow {
+  building: BuildingRow;
+  order: SplBuildingPlotOrder;
+}
+
+export type MyQueueSortKey =
+  "item" | "duration" | "ordered" | "received" | "payable" | "building";
+
+export interface MyQueueSort {
+  key: MyQueueSortKey;
+  dir: "asc" | "desc";
+}
+
+/** One row per order placed by the player, with its assigned building. */
+export function myQueueOrders(
+  rows: BuildingRow[],
+  player: string
+): MyQueueOrderRow[] {
+  const username = player.toLowerCase();
+  return rows.flatMap((building) =>
+    building.queue
+      .filter((order) => order.player.toLowerCase() === username)
+      .map((order) => ({ building, order }))
+  );
+}
+
+function myQueueSortValue(
+  row: MyQueueOrderRow,
+  key: MyQueueSortKey
+): number | string {
+  const { building, order } = row;
+  switch (key) {
+    case "item":
+      return order.item_symbol;
+    case "duration":
+      return Date.parse(order.end_date) - Date.parse(order.start_date);
+    case "ordered":
+      return order.total_quantity;
+    case "received":
+      return order.player_quantity;
+    case "payable":
+      return (
+        order.kingdom_tax_quantity +
+        order.transport_fee_quantity +
+        order.rental_fee_quantity
+      );
+    case "building":
+      return `${building.name} ${building.plotLabel}`;
+  }
+}
+
+/** Sorts a copy of the player's flat work-order list. */
+export function sortMyQueueOrders(
+  rows: MyQueueOrderRow[],
+  sort: MyQueueSort
+): MyQueueOrderRow[] {
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const va = myQueueSortValue(a, sort.key);
+    const vb = myQueueSortValue(b, sort.key);
+    if (typeof va === "string" || typeof vb === "string") {
+      return sign * String(va).localeCompare(String(vb));
+    }
+    return sign * (va - vb);
+  });
+}
+
 /** Where a row came from, before the plot read is applied. */
 interface RowIdentity {
   plotId: number;

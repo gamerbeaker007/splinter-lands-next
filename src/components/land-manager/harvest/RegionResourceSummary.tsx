@@ -1,31 +1,34 @@
 "use client";
 
-import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import ResourceActionDialog from "@/components/land-manager/harvest/ResourceActionDialog";
 import { PageLoadError } from "@/components/land-manager/shared/PageLoadErrors";
 import CustomIconSpinner from "@/components/ui/loaders/CustomIconSpinner";
 import { renderResourceChip } from "@/components/ui/resource/Resource";
 import { Resource } from "@/constants/resource/resource";
 import { useAsyncData } from "@/hooks/useAsyncData";
+import { saveLandManagerConfig } from "@/lib/backend/actions/land-manager/config-actions";
+import { formatCompactNumber } from "@/lib/formatters";
+import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
+import {
+  getOwnedResources,
+  getPlayerQueuedResourceTotals,
+} from "@/lib/frontend/land-buildings-data";
 import {
   getBulkRegionData,
   getWalletTokenBalances,
 } from "@/lib/frontend/land-data";
-import { getOwnedResources } from "@/lib/frontend/land-buildings-data";
 import { RegionOption } from "@/lib/shared/regions/regionOptions";
-import { saveLandManagerConfig } from "@/lib/backend/actions/land-manager/config-actions";
-import { useLandManagerContext } from "@/lib/frontend/context/LandManagerContext";
-import { formatCompactNumber } from "@/lib/formatters";
 import { groupResources } from "@/lib/shared/resourceGroups";
+import { resourceIconUrl } from "@/lib/shared/resourceIcons";
 import { REGIONAL_RESOURCES } from "@/lib/shared/statics";
 import { LandManagerOwnedRegion } from "@/types/landManager";
 import {
   Alert,
   Box,
   Button,
+  CardActionArea,
   Checkbox,
   Chip,
-  CardActionArea,
   CircularProgress,
   FormControlLabel,
   Grow,
@@ -179,6 +182,16 @@ export default function RegionResourceSummary({
     },
     { errorMessage: "Failed to load harvest balances" }
   );
+  const { data: queuedResourceTotals, error: queueError } = useAsyncData(
+    username && fixedAll
+      ? `work-order-resource-totals|${username}|${refreshKey}`
+      : null,
+    () => getPlayerQueuedResourceTotals(username),
+    {
+      keepPreviousData: false,
+      errorMessage: "Failed to load queued work orders",
+    }
+  );
   const visibleRegions: RegionOption[] = data?.regions ?? enabledOptions;
   const balances: Record<string, Record<string, number>> = data?.balances ?? {};
   const dec = data?.dec ?? null;
@@ -198,6 +211,11 @@ export default function RegionResourceSummary({
 
   const totalFor = (symbol: string) =>
     breakdownFor(symbol).reduce((sum, r) => sum + r.amount, 0);
+
+  const queuedFor = (symbol: string): number | null => {
+    if (!fixedAll || queueError || !queuedResourceTotals) return null;
+    return queuedResourceTotals[symbol] ?? 0;
+  };
 
   const sortedRegions = [...regions].sort(
     (a, b) => a.region_number - b.region_number
@@ -384,6 +402,7 @@ export default function RegionResourceSummary({
       )}
 
       <PageLoadError error={balanceError} />
+      <PageLoadError error={queueError} />
 
       <Box
         aria-busy={loading}
@@ -400,6 +419,7 @@ export default function RegionResourceSummary({
                       symbol={symbol}
                       total={totalFor(symbol)}
                       breakdown={breakdownFor(symbol)}
+                      queuedAmount={queuedFor(symbol)}
                       onClick={
                         symbol === "RESEARCH"
                           ? undefined
@@ -410,14 +430,25 @@ export default function RegionResourceSummary({
                 </CardGroup>
               ))}
               <CardGroup label="Player balance">
-                <ResourceSummaryCard symbol={DEC_SYMBOL} total={dec ?? 0} />
+                <ResourceSummaryCard
+                  symbol={DEC_SYMBOL}
+                  total={dec ?? 0}
+                  queuedAmount={queuedFor(DEC_SYMBOL)}
+                />
                 <ResourceSummaryCard
                   symbol={CINDER_SYMBOL}
                   total={cinder ?? 0}
+                  queuedAmount={queuedFor(CINDER_SYMBOL)}
                 />
                 <ResourceSummaryCard
                   symbol={VOUCHER_SYMBOL}
                   total={voucher ?? 0}
+                  queuedAmount={queuedFor(VOUCHER_SYMBOL)}
+                  onClick={
+                    fixedAll && username
+                      ? () => setActionSymbol(VOUCHER_SYMBOL)
+                      : undefined
+                  }
                 />
                 {children}
               </CardGroup>
@@ -452,6 +483,7 @@ export default function RegionResourceSummary({
           symbol={actionSymbol}
           regions={visibleRegions}
           refreshKey={refreshKey}
+          poolOnly={actionSymbol === VOUCHER_SYMBOL}
           onClose={() => setActionSymbol(null)}
           onSuccess={triggerRefresh}
         />
@@ -501,11 +533,18 @@ interface CardProps {
   symbol: string;
   total: number;
   breakdown?: RegionAmount[];
+  queuedAmount?: number | null;
   /** Makes the card clickable. */
   onClick?: () => void;
 }
 
-function ResourceSummaryCard({ symbol, total, breakdown, onClick }: CardProps) {
+function ResourceSummaryCard({
+  symbol,
+  total,
+  breakdown,
+  queuedAmount = null,
+  onClick,
+}: CardProps) {
   const content = (
     <Paper
       variant="outlined"
@@ -524,18 +563,51 @@ function ResourceSummaryCard({ symbol, total, breakdown, onClick }: CardProps) {
         width={20}
         height={20}
       />
-      <Box>
+      <Box
+        minWidth={0}
+        sx={{
+          minHeight: 60,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+        }}
+      >
         <Typography variant="caption" color="text.secondary" display="block">
           {symbol}
         </Typography>
         <Typography variant="body2" fontWeight="bold">
           {formatCompactNumber(total)}
         </Typography>
+        {queuedAmount !== null && queuedAmount > 0 ? (
+          <Stack
+            direction="row"
+            alignItems="center"
+            gap={0.5}
+            title="Received amount from unclaimed work orders"
+            aria-label={`Received from unclaimed work orders: ${formatCompactNumber(queuedAmount)}`}
+          >
+            <Typography variant="caption" color="text.secondary" noWrap>
+              (
+              {formatCompactNumber(queuedAmount + total, {
+                maximumFractionDigits: 2,
+              })}
+              )
+            </Typography>
+          </Stack>
+        ) : (
+          <Box aria-hidden="true" sx={{ height: 20 }} />
+        )}
       </Box>
     </Paper>
   );
   const card = onClick ? (
-    <CardActionArea onClick={onClick} sx={{ width: "auto", borderRadius: 1 }}>
+    <CardActionArea
+      onClick={onClick}
+      sx={{ width: "auto", borderRadius: 1 }}
+      aria-label={
+        symbol === VOUCHER_SYMBOL ? "Open voucher pool actions" : undefined
+      }
+    >
       {content}
     </CardActionArea>
   ) : (

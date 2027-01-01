@@ -1,7 +1,6 @@
 "use client";
 
 import { formatHours, formatInt, formatNumber } from "@/lib/formatters";
-import { AffinityIcons, buildingOutputs, MakesIcons } from "./BuildingTraits";
 import {
   levelInfo,
   type WorkOrderCatalog,
@@ -52,6 +51,7 @@ import type {
   BuildingSort,
   BuildingSortKey,
 } from "./buildingRows";
+import { AffinityIcons, buildingOutputs, MakesIcons } from "./BuildingTraits";
 
 export type BuildingAction =
   | "place"
@@ -214,7 +214,7 @@ export default function BuildingTable({
   };
 
   const columns =
-    14 +
+    15 +
     (showOwnership ? 1 : 0) +
     (showReady ? 1 : 0) +
     (showConstruction ? 2 : 0);
@@ -269,6 +269,7 @@ export default function BuildingTable({
               "PP/h",
               "The PP per hour the building works orders with (base PP after the level and foreman cap, plus boosts). Your buildings show their cap in the tooltip."
             )}
+            <TableCell>Workers</TableCell>
             {header("rent", "Rent")}
             <TableCell>Items per order</TableCell>
             <TableCell>Max order time</TableCell>
@@ -285,6 +286,9 @@ export default function BuildingTable({
                 : hoursBetweenMs(nowMs, row.queueEndsAtMs);
             const s = row.settings;
             const level = levelInfo(catalog[row.shorthand], row.level);
+            const maxWorkers =
+              row.settings?.worker_slots ?? level?.workerSlots ?? null;
+            const workers = row.deed?.stakingDetail?.worker_count ?? null;
             const overCap =
               row.basePp !== null &&
               row.basePpCap !== null &&
@@ -383,70 +387,85 @@ export default function BuildingTable({
                   </TableCell>
                   {showOwnership && <TableCell>{row.owner}</TableCell>}
                   <TableCell>
-                    <Stack direction="row" spacing={0.75} alignItems="center">
-                      {row.queue.map((order) => {
-                        const finished = isOrderFinished(order, nowMs);
-                        const running =
-                          !finished && Date.parse(order.start_date) <= nowMs;
-                        const left = hoursBetweenMs(
-                          nowMs,
-                          Date.parse(order.end_date)
-                        );
-                        const mine = order.player === player;
-                        return (
-                          <Tooltip
-                            key={order.id}
-                            title={`${order.item_symbol} × ${formatNumber(order.total_quantity)} · ${
-                              finished
-                                ? "finished, waiting to be claimed"
-                                : `${formatHours(left)} left`
-                            }${mine ? " · yours" : ` · by ${order.player}`}`}
-                          >
-                            <Box
-                              component="img"
-                              src={resourceIconUrl(order.item_symbol)}
-                              alt={order.item_symbol}
-                              sx={{
-                                ...orderIconSx,
-                                borderColor: finished
-                                  ? "success.main"
-                                  : mine
-                                    ? "primary.main"
-                                    : "divider",
-                                opacity: finished || running ? 1 : 0.5,
-                              }}
-                            />
+                    <Stack spacing={0.5} alignItems="flex-start">
+                      <Stack
+                        direction="row"
+                        spacing={0.75}
+                        alignItems="center"
+                        flexWrap="nowrap"
+                        sx={{ width: "100%", minWidth: 0 }}
+                      >
+                        {row.queue.map((order) => {
+                          const finished = isOrderFinished(order, nowMs);
+                          const running =
+                            !finished && Date.parse(order.start_date) <= nowMs;
+                          const mine = order.player === player;
+                          const tooltip = (
+                            <Stack spacing={0.25}>
+                              <Typography variant="caption" component="div">
+                                {order.item_symbol} ·{" "}
+                                {formatHours(
+                                  (Date.parse(order.end_date) -
+                                    Date.parse(order.start_date)) /
+                                    MS_PER_HOUR
+                                )}{" "}
+                                · {order.player}
+                              </Typography>
+                              <Typography variant="caption" component="div">
+                                Order: {formatNumber(order.total_quantity)} ·
+                                Receive: {formatNumber(order.player_quantity)} ·
+                                Tax: {formatNumber(order.kingdom_tax_quantity)}
+                              </Typography>
+                            </Stack>
+                          );
+                          return (
+                            <Tooltip key={order.id} title={tooltip}>
+                              <Box
+                                component="img"
+                                src={resourceIconUrl(order.item_symbol)}
+                                alt={order.item_symbol}
+                                sx={{
+                                  ...orderIconSx,
+                                  borderColor: finished
+                                    ? "success.main"
+                                    : mine
+                                      ? "primary.main"
+                                      : "divider",
+                                  opacity: finished || running ? 1 : 0.5,
+                                }}
+                              />
+                            </Tooltip>
+                          );
+                        })}
+                        {canPlace ? (
+                          <Tooltip title="Add work order">
+                            <IconButton
+                              size="small"
+                              aria-label={`Add work order on ${row.name} ${row.plotId}`}
+                              disabled={busy}
+                              onClick={() => onAction("place", row)}
+                              sx={orderIconSx}
+                            >
+                              <AddIcon />
+                            </IconButton>
                           </Tooltip>
-                        );
-                      })}
-                      {canPlace ? (
-                        <Tooltip title="Add work order">
-                          <IconButton
-                            size="small"
-                            aria-label={`Add work order on ${row.name} ${row.plotId}`}
-                            disabled={busy}
-                            onClick={() => onAction("place", row)}
-                            sx={orderIconSx}
-                          >
-                            <AddIcon />
-                          </IconButton>
-                        </Tooltip>
-                      ) : (
-                        placeReason && (
-                          <Tooltip title={placeReason}>
-                            <span>
-                              <IconButton
-                                size="small"
-                                aria-label={`Add work order on ${row.name} ${row.plotId}`}
-                                disabled
-                                sx={orderIconSx}
-                              >
-                                <AddIcon />
-                              </IconButton>
-                            </span>
-                          </Tooltip>
-                        )
-                      )}
+                        ) : (
+                          placeReason && (
+                            <Tooltip title={placeReason}>
+                              <span>
+                                <IconButton
+                                  size="small"
+                                  aria-label={`Add work order on ${row.name} ${row.plotId}`}
+                                  disabled
+                                  sx={orderIconSx}
+                                >
+                                  <AddIcon />
+                                </IconButton>
+                              </span>
+                            </Tooltip>
+                          )
+                        )}
+                      </Stack>
                       <Typography variant="caption" color="text.secondary">
                         {row.constructionState === null
                           ? row.queue.length
@@ -545,6 +564,24 @@ export default function BuildingTable({
                         {overCap && " ⚠"}
                       </Typography>
                     </Tooltip>
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    <Stack spacing={0.1}>
+                      <Typography
+                        variant="caption"
+                        color={overCap ? "warning.main" : "text.primary"}
+                      >
+                        {row.basePp === null || row.basePpCap === null
+                          ? "–"
+                          : `${formatInt(row.basePp)} / ${formatInt(row.basePpCap)} PP`}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {workers === null ? "–" : formatInt(workers)}
+                        {maxWorkers === null
+                          ? ""
+                          : ` / ${formatInt(maxWorkers)}`}
+                      </Typography>
+                    </Stack>
                   </TableCell>
                   <TableCell>
                     {!s

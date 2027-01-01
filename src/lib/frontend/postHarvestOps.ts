@@ -14,9 +14,11 @@ import {
 import { SplProductionOverviewRegion } from "@/types/spl/landManager";
 import { SplLandPool } from "@/types/spl/landPools";
 import { REGIONAL_RESOURCES } from "../shared/statics";
+import { POST_HARVEST_RESOURCES } from "@/lib/shared/postHarvestResources";
 
 const MIN_RESOURCE = 10; // skip tiny amounts
 const REGIONAL_RESOURCE_SET = new Set<string>(REGIONAL_RESOURCES);
+const POST_HARVEST_RESOURCE_SET = new Set<string>(POST_HARVEST_RESOURCES);
 
 export interface PostHarvestOpsResult {
   /** All ops in execution order (sell phase, liquidity phase, transfers). Used for dry-run display. */
@@ -79,11 +81,17 @@ export function buildPostHarvestOps(
     const balance = balances[region.region_uid] ?? {};
     for (const [symbol, amount] of Object.entries(balance)) {
       // Only process natural resources; skip TAX and any user-excluded resources
-      if (!REGIONAL_RESOURCE_SET.has(symbol)) continue;
+      if (!POST_HARVEST_RESOURCE_SET.has(symbol)) continue;
+      if (
+        !REGIONAL_RESOURCE_SET.has(symbol) &&
+        !pools.some((pool) => pool.token_symbol === symbol)
+      )
+        continue;
       if (excludedSet.has(symbol)) continue;
       if (amount < MIN_RESOURCE) continue;
 
       if (strategy === "transfer_to_region") {
+        if (!REGIONAL_RESOURCE_SET.has(symbol)) continue;
         // A region never transfers to itself; its resources are already home.
         // The null check is redundant after the guard above, but it is what
         // narrows the uid to a string for the ops below.
@@ -127,6 +135,8 @@ export function buildPostHarvestOps(
       }
 
       if (strategy === "sell_and_pool") {
+        if (!pools.some((pool) => pool.token_symbol === symbol)) continue;
+
         // Sell portion
         const sellAmount = Number.parseFloat(
           ((amount * sellPct) / 100).toFixed(3)

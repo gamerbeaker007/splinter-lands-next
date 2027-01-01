@@ -231,6 +231,23 @@ export async function getBuildingsPageData(
   };
 }
 
+/** Received amounts from the player's unclaimed work orders, grouped by item. */
+export async function getPlayerQueuedResourceTotals(
+  player: string
+): Promise<Record<string, number>> {
+  const username = player.trim().toLowerCase();
+  if (!username) throw new Error("Player is required to load queued resources");
+  const workOrders = await workOrdersCache(
+    `${username}:building-work-orders|`,
+    () => splBrowser.fetchBuildingWorkOrders(username)
+  );
+  return workOrders.orders.reduce<Record<string, number>>((totals, order) => {
+    totals[order.item_symbol] =
+      (totals[order.item_symbol] ?? 0) + order.player_quantity;
+    return totals;
+  }, {});
+}
+
 export interface BuildingAlertsSource {
   /** Building plots whose construction finished: feed workers to activate. */
   ready: DeedComplete[];
